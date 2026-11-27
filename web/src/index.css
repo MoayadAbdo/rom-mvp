@@ -1,0 +1,87 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #0f172a;
+  background: #f8fafc;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+h1 {
+  font-size: 1.25rem;
+  margin: 0 0 12px;
+}
+
+.camera {
+  position: relative;
+  background: #000;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.camera video,
+.camera canvas {
+  display: block;
+  width: 100%;
+}
+
+.camera canvas {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+
+.mirrored {
+  transform: scaleX(-1);
+}
+
+.readout {
+  font-size: 2.5rem;
+  font-weight: 600;
+  margin: 12px 0;
+  min-height: 3rem;
+}
+
+.controls {
+  display: flex;
+  gap: 8px;
+}
+
+.controls select,
+.controls button {
+  font-size: 1rem;
+  padding: 8px 12px;
+}
+
+.readout.dim {
+  color: #94a3b8;
+}
+
+.position {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  font-weight: 500;
+  color: #b45309;
+}
+
+.position.ok {
+  color: #15803d;
+}
+
+.position {
+  min-height: 1.5rem;
+}
+
+.debug {
+  margin: 12px 0 0;
+  font: 0.85rem ui-monospace, monospace;
+  color: #64748b;
+}
