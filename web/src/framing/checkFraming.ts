@@ -1,4 +1,4 @@
-import { MIN_VISIBILITY } from '../config'
+import { MIN_VISIBILITY } from '../thresholds'
 import type { Point3D } from '../geometry/types'
 
 export interface FramingRule {

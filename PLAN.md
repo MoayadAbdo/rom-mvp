@@ -48,6 +48,29 @@ Tested on 200 hand-labeled arms from COCO photos, plus 10 shaky, noisy videos ma
 - Rerun: `tools/run-harness.sh`, scored by `tools/score_images.py` and `tools/score_video.py`
 - Not yet tested: real arm movement, phones, real goniometer readings
 
+## Model comparison (2026-11-27, elbow, same 200 arms + 10 shaky videos)
+
+| Model | Arm found | Median error | Within 10° | Still-arm swing | Video error | Size |
+|---|---|---|---|---|---|---|
+| MediaPipe heavy | 180/200 | 5.1° | 79% | 4° | 3.5° | ~30 MB |
+| RTMPose-m | 200/200 | 4.0° | 88% | 2° | 2.6° | 58 MB |
+| RTMPose-l | 200/200 | 4.0° | 90% | 1° | 3.0° | 114 MB (over the 100 MB Pages limit) |
+| RTMW3D-L, 2D | 200/200 | 3.8° | 86% | - | - | 230 MB |
+| RTMW3D-L, 3D | 200/200 | 6.7° | 62% | - | - | 230 MB |
+
+- RTMPose-m was trained on COCO-style labels, so this photo test may flatter it. Decide after real use.
+- RTMPose gives hidden joints high scores, so the near arm is picked from where the person faces (`nearSide`), not from scores. That rule fails on views from behind.
+- RTMW3D 3D is better than MediaPipe 3D (6.7° vs 14.8°), but worse than 2D even side-on (7.4° vs 4.6°). Kept in the harness only.
+- Mirror averaging and the hand-model wrist added nothing, so they were dropped.
+- Smoothing: a 5-frame median followed by a One Euro filter cuts lag while moving from 24° to 9°, about as steady (`tools/compare_filters.mjs`).
+- Default stays MediaPipe heavy until RTMPose is chosen. Open `?engine=rtmpose` to try it.
+
+## Capture flow (modelled on DIGITS, 2026-11-27)
+
+Their flow, read from digitsrehab.com: lock-in, then for each step a card that fills green while you hold, a demo clip that plays once and stops on the pose, spoken instructions and warnings, 3–5 s holds after a short settling time, "Well done" between steps, "switch hands", skip, and results.
+
+Ours, for the elbow: Start assessment → get into position (checklist, held 1 s) → per arm: straighten and hold 3 s, then bend and hold 3 s → "Well done" (1.5 s) between steps → "Now your right arm, turn around" (3 s) → results for both arms. The demo is our own figure, not their videos. Logic is in `RomSession` (pure, unit tested).
+
 ## Angle formula
 
 ```

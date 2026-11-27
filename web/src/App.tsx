@@ -2,50 +2,88 @@ import { useRef, useState } from 'react'
 import { CameraView } from './components/CameraView'
 import { Controls } from './components/Controls'
 import { DebugReadout } from './components/DebugReadout'
-import { PositionStatus } from './components/PositionStatus'
-import type { ModelName } from './config'
-import { armPoints } from './features/elbow/elbowAngle'
+import { DemoInset } from './components/DemoInset'
+import { SidePanel } from './components/SidePanel'
+import { QualityBanner, StepOverlay } from './components/StageOverlays'
+import { initialEngine, type EngineName } from './config'
+import { armPoints, type Side } from './features/elbow/elbowAngle'
+import { failing, type Camera } from './features/elbow/elbowChecks'
 import type { SideChoice } from './features/elbow/pickSide'
+import { useBrightness } from './hooks/useBrightness'
 import { useCamera } from './hooks/useCamera'
+import { useCameraTilt } from './hooks/useCameraTilt'
 import { useElbowSession } from './hooks/useElbowSession'
 import { usePoseLoop } from './hooks/usePoseLoop'
 import { usePoseTracker } from './hooks/usePoseTracker'
+import { useRomSession } from './hooks/useRomSession'
+import { useVoice } from './hooks/useVoice'
 import { clearOverlay, drawPose } from './overlay/drawPose'
 
 export default function App() {
   const { videoRef, facing, toggleFacing, error } = useCamera()
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const [model, setModel] = useState<ModelName>('heavy')
-  const [sideChoice, setSideChoice] = useState<SideChoice>('auto')
-  const { tracker, error: loadError } = usePoseTracker(model)
-  const { angle, side, issues, debug, handleFrame } = useElbowSession(sideChoice)
+  const [engine, setEngine] = useState<EngineName>(() => initialEngine(location.search))
+  const { tracker, error: loadError, progress } = usePoseTracker(engine)
+  const rom = useRomSession()
+  const s = rom.state
+  const measuring = s.phase !== 'intro' && s.phase !== 'results'
+  const sideChoice: SideChoice = measuring && s.arm ? s.arm : 'auto'
+  const { angle, side, checks, debug, handleFrame } = useElbowSession(sideChoice)
+  const { tilt, requestPermission } = useCameraTilt()
+  const brightness = useBrightness(videoRef)
+
+  const camera = useRef<Camera>({})
+  camera.current = { tilt, brightness }
   const sideRef = useRef(side)
   sideRef.current = side
 
-  usePoseLoop(videoRef, tracker, (frame) => {
+  usePoseLoop(videoRef, tracker, (frame, time) => {
     const video = videoRef.current
     const canvas = canvasRef.current
     if (!video || !canvas) return
     clearOverlay(canvas, video)
     if (frame) drawPose(canvas, frame.image, armPoints(frame.image, sideRef.current))
-    handleFrame(frame, video.videoWidth / video.videoHeight)
+    const now = handleFrame(frame, video.videoWidth / video.videoHeight, time, camera.current)
+    rom.update(now.angle, now.positionOk, time)
   })
 
-  const status = error ?? loadError ?? (tracker ? null : 'Loading model…')
-  const reading = angle === null ? '–' : `${angle.toFixed(0)}°`
+  const issue = failing(checks)[0] ?? null
+  const voice = useVoice(s, issue)
+  const begin = (arms: Side[]) => {
+    voice.unlock()
+    void requestPermission()
+    rom.begin(arms)
+  }
+
+  const loading = progress === null ? 'Loading model…' : `Loading model… ${Math.round(progress * 100)}%`
+  const status = error ?? loadError ?? (tracker ? null : loading)
+  const step = s.phase === 'step' ? s.steps[s.stepIndex] : null
+  const positionOk = checks.length > 0 && checks.every((c) => c.ok)
 
   return (
     <main>
-      <h1>Elbow angle ({side})</h1>
-      <CameraView videoRef={videoRef} canvasRef={canvasRef} facing={facing} />
-      <div className={issues.length ? 'readout dim' : 'readout'}>{status ?? reading}</div>
-      {!status && <PositionStatus issues={issues} />}
+      <h1>
+        Elbow range of motion <span className="side">{side} arm</span>
+      </h1>
+      <div className="stage">
+        <div className="camera-col">
+          <CameraView videoRef={videoRef} canvasRef={canvasRef} facing={facing}>
+            {(s.phase === 'setup' || s.phase === 'step') && <QualityBanner message={issue} />}
+            {step && <DemoInset movement={step.movement} stepKey={String(s.stepIndex)} />}
+            <StepOverlay session={s} />
+          </CameraView>
+          <div className={positionOk ? 'readout' : 'readout dim'}>
+            {status ?? (angle === null ? '–' : `${angle.toFixed(0)}°`)}
+          </div>
+        </div>
+        <SidePanel session={s} checks={checks} onBegin={begin} onSkip={rom.skip} onRestart={rom.restart} />
+      </div>
       <Controls
-        side={sideChoice}
-        onSide={setSideChoice}
-        model={model}
-        onModel={setModel}
+        engine={engine}
+        onEngine={setEngine}
         onSwitchCamera={toggleFacing}
+        muted={voice.muted}
+        onToggleVoice={voice.toggleMute}
       />
       <DebugReadout {...debug} />
     </main>

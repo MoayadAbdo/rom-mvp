@@ -1,0 +1,25 @@
+#!/bin/bash
+# Downloads the RTMDet-nano (person finder) and RTMPose-m (joints) ONNX models into public/models,
+# and checks each file against a fixed SHA-256 so a changed download is refused.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+BASE=https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk
+mkdir -p public/models
+
+fetch() {
+  local zip="$1" out="public/models/$2" sha="$3"
+  if [ ! -f "$out" ]; then
+    local tmp
+    tmp="$(mktemp -d)"
+    curl -sSfL -o "$tmp/model.zip" "$BASE/$zip"
+    unzip -q -j "$tmp/model.zip" '*/end2end.onnx' -d "$tmp"
+    mv "$tmp/end2end.onnx" "$out"
+    rm -rf "$tmp"
+  fi
+  echo "$sha  $out" | shasum -a 256 -c --quiet || { rm -f "$out"; echo "checksum failed: $out" >&2; exit 1; }
+}
+
+fetch rtmdet_nano_8xb32-100e_coco-obj365-person-05d8511e.zip rtmdet-nano.onnx \
+  8297e829ccc5590c8e2d32d5a211f322a0585fb7467eec85eb12c9525b0b95d6
+fetch rtmpose-m_simcc-body7_pt-body7_420e-256x192-e48f03d0_20230504.zip rtmpose-m.onnx \
+  5c0a4bf67953e6d2ac43ce15e77dc9d5d354ae18430a47d2c5963a7bc5683e3c

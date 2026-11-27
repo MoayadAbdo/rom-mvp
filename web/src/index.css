@@ -1,7 +1,16 @@
 :root {
-  font-family: system-ui, sans-serif;
-  color: #0f172a;
-  background: #f8fafc;
+  --paper: #f6f7f5;
+  --ink: #152230;
+  --muted: #5d6b78;
+  --line: #d5dad8;
+  --arm: #f59e0b; /* same amber as the measured arm on the video */
+  --ok: #1e7a4f;
+  --ok-soft: #d7ebdf;
+  --warn: #a8500a;
+  font-family: 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: var(--paper);
 }
 
 body {
@@ -9,21 +18,54 @@ body {
 }
 
 main {
-  max-width: 900px;
+  max-width: 1200px;
   margin: 0 auto;
   padding: 16px;
 }
 
 h1 {
-  font-size: 1.25rem;
+  font-size: 1.15rem;
+  font-weight: 600;
   margin: 0 0 12px;
 }
 
+h1 .side {
+  font-weight: 400;
+  color: var(--muted);
+  margin-left: 8px;
+}
+
+button:focus-visible,
+select:focus-visible {
+  outline: 3px solid var(--arm);
+  outline-offset: 2px;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* Camera on the left, panel on the right; stacked on narrow screens. */
+.stage {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 900px) {
+  .stage {
+    grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr);
+    align-items: start;
+  }
+}
+
+/* Camera and what sits over it */
 .camera {
   position: relative;
   background: #000;
   border-radius: 8px;
   overflow: hidden;
+  min-height: 200px;
 }
 
 .camera video,
@@ -42,46 +84,431 @@ h1 {
   transform: scaleX(-1);
 }
 
-.readout {
-  font-size: 2.5rem;
+.banner {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 24px);
+  padding: 8px 16px;
+  border-radius: 6px;
+  background: var(--warn);
+  color: #fff;
+  font-size: 1.15rem;
   font-weight: 600;
-  margin: 12px 0;
-  min-height: 3rem;
+  text-align: center;
+}
+
+.demo {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  width: 20%;
+  min-width: 80px;
+  max-width: 160px;
+  background: var(--paper);
+  border-radius: 8px;
+  padding: 6px 6px 0;
+}
+
+.demo-play {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.demo-hide,
+.demo-show {
+  font: inherit;
+  font-size: 0.85rem;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  padding: 4px 6px 6px;
+  cursor: pointer;
+}
+
+.demo-show {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  background: var(--paper);
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(21, 34, 48, 0.72);
+  color: #fff;
+  text-align: center;
+  padding: 16px;
+  animation: overlay-in 0.25s ease-out;
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.overlay-check {
+  width: 72px;
+  height: 72px;
+}
+
+.overlay-check circle {
+  fill: var(--ok);
+}
+
+.overlay-check path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.overlay-title {
+  font-size: 2.2rem;
+  font-weight: 700;
+  margin: 12px 0 4px;
+}
+
+.overlay-sub {
+  font-size: 1.3rem;
+  margin: 0;
+  max-width: 28ch;
+}
+
+.readout {
+  font-size: 3rem;
+  font-weight: 600;
+  line-height: 1.1;
+  margin: 12px 0 4px;
+}
+
+.readout.dim {
+  color: #98a3ad;
+}
+
+/* Side panel: large text, readable from 2 m. */
+.panel h2 {
+  font-size: 2rem;
+  line-height: 1.15;
+  margin: 0 0 8px;
+}
+
+.panel h3 {
+  font-size: 1.2rem;
+  margin: 0 0 4px;
+}
+
+.panel p {
+  font-size: 1.15rem;
+  line-height: 1.45;
+  margin: 0 0 12px;
+  max-width: 34ch;
+}
+
+.panel .guide {
+  max-width: 170px;
+  display: block;
+  margin: 0 auto 8px;
+}
+
+.step-count {
+  color: var(--muted);
+  margin: 0 0 8px;
+}
+
+.panel .step-count {
+  font-size: 1rem;
+}
+
+.arm-chip {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--arm);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* The step card is its own progress bar: green fills it while the pose is held. */
+.step-card {
+  position: relative;
+  overflow: hidden;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  padding: 16px 18px 4px;
+  margin: 0 0 14px;
+  background: #fff;
+}
+
+.step-card-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--ok-soft);
+  transition: width 0.1s linear;
+}
+
+.step-card > :not(.step-card-fill) {
+  position: relative;
+}
+
+.checklist {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 16px;
+  font-size: 1.1rem;
+}
+
+.checklist li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 0;
+  color: var(--muted);
+}
+
+.checklist li.ok {
+  color: var(--ink);
+}
+
+.tick {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+
+.tick circle {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 2;
+}
+
+.tick.ok circle {
+  fill: var(--ok);
+  stroke: var(--ok);
+}
+
+.tick path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.card-bar {
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #fff;
+  border: 2px solid var(--line);
+  padding: 10px 14px;
+  font-size: 1.05rem;
+  max-width: 340px;
+}
+
+.card-bar-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--ok-soft);
+}
+
+.card-bar span {
+  position: relative;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 16px;
+  font-size: 1rem;
+  color: var(--muted);
+}
+
+.field select {
+  font: inherit;
+  font-size: 1.05rem;
+  padding: 8px 10px;
+  max-width: 240px;
+  color: var(--ink);
+}
+
+.results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 16px;
+  margin: 0 0 12px;
+}
+
+.result-arm .guide {
+  max-width: 110px;
+  margin: 0 0 4px;
+}
+
+.rom-result {
+  border-collapse: collapse;
+  font-size: 1.15rem;
+}
+
+.rom-result th {
+  text-align: left;
+  font-weight: 500;
+  padding: 3px 16px 3px 0;
+  color: var(--muted);
+}
+
+.rom-result td {
+  font-weight: 600;
+}
+
+.panel p.norm {
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+button.primary,
+button.quiet {
+  font: inherit;
+  font-size: 1.1rem;
+  padding: 10px 20px;
+  border-radius: 6px;
+  margin: 0 8px 8px 0;
+  cursor: pointer;
+}
+
+button.primary {
+  background: var(--ink);
+  color: #fff;
+  border: 0;
+}
+
+button.quiet {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+/* Demo figure */
+.guide {
+  width: 100%;
+}
+
+.guide-body {
+  fill: var(--ink);
+}
+
+.guide-legs {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.guide-edge {
+  stroke: var(--paper);
+  stroke-width: 15;
+  stroke-linecap: round;
+}
+
+.guide-arm {
+  stroke: var(--arm);
+  stroke-width: 9;
+  stroke-linecap: round;
+}
+
+.guide-hand {
+  fill: var(--arm);
+  stroke: var(--paper);
+  stroke-width: 3;
+}
+
+.guide-joint {
+  fill: var(--ink);
+}
+
+.guide-forearm {
+  transform-box: view-box;
+  transform-origin: 100px 136px;
+}
+
+.guide-normal {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 3;
+  stroke-dasharray: 4 5;
+}
+
+.guide-range {
+  fill: none;
+  stroke: var(--arm);
+  stroke-width: 5;
+}
+
+/* Each demo plays once and stays on the pose to hold. */
+.play-straighten {
+  animation: straighten 1.8s ease-in-out 0.3s 1 both;
+}
+
+.play-bend {
+  animation: bend 2s ease-in-out 0.3s 1 both;
+}
+
+@keyframes straighten {
+  from {
+    rotate: -75deg;
+  }
+  to {
+    rotate: 0deg;
+  }
+}
+
+@keyframes bend {
+  from {
+    rotate: 0deg;
+  }
+  to {
+    rotate: -145deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .play-straighten,
+  .play-bend,
+  .overlay {
+    animation: none;
+  }
 }
 
 .controls {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+  margin-top: 20px;
 }
 
 .controls select,
 .controls button {
-  font-size: 1rem;
+  font: inherit;
   padding: 8px 12px;
-}
-
-.readout.dim {
-  color: #94a3b8;
-}
-
-.position {
-  margin: 0 0 12px;
-  padding: 0;
-  list-style: none;
-  font-weight: 500;
-  color: #b45309;
-}
-
-.position.ok {
-  color: #15803d;
-}
-
-.position {
-  min-height: 1.5rem;
 }
 
 .debug {
   margin: 12px 0 0;
-  font: 0.85rem ui-monospace, monospace;
-  color: #64748b;
+  font-size: 0.85rem;
+  color: var(--muted);
 }

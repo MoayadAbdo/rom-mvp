@@ -10,11 +10,13 @@
     "preview": "vite preview",
     "test": "tsc -p tsconfig.test.json && echo '{\"type\":\"commonjs\"}' > build-tests/package.json && node --test tests/",
     "copy-wasm": "node scripts/copy-wasm.mjs",
-    "predev": "npm run copy-wasm",
-    "prebuild": "npm run copy-wasm"
+    "predev": "npm run copy-wasm && npm run fetch-models",
+    "prebuild": "npm run copy-wasm && npm run fetch-models",
+    "fetch-models": "bash scripts/fetch-models.sh"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "^1.2.3",
+    "onnxruntime-web": "^1.31.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

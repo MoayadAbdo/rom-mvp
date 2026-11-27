@@ -4,6 +4,10 @@ Measures elbow angle from a camera, in the browser. Built with React, TypeScript
 
 Video stays on your device. Nothing is uploaded or saved.
 
+## How a measurement works
+
+Start assessment, then get into position (side-on, whole arm and hip in view). For each arm: straighten and hold 3 s, then bend as far as you can and hold 3 s. A voice and a demo figure guide each step.
+
 ## Run
 
 ```
@@ -19,6 +23,11 @@ Open http://localhost:5173 and allow the camera. Stand side-on, 1.5–2 m away, 
 - `npm test` — angle math and smoothing
 - `tools/run-harness.sh` — accuracy on labeled photos (see `PLAN.md`)
 
+## Models
+
+- MediaPipe Pose Landmarker (Google, Apache-2.0), the default
+- RTMPose-m and RTMDet-nano (OpenMMLab, Apache-2.0), optional (`?engine=rtmpose`). Downloaded at build time by `web/scripts/fetch-models.sh`, which checks each file's checksum.
+
 ## Accuracy so far
 
-Median error about 5° on 200 hand-labeled arms from COCO photos. Not yet checked against a goniometer. Not a medical device.
+Median error 5.1° (MediaPipe heavy) and 4.0° (RTMPose-m) on 200 hand-labeled arms from COCO photos. See `PLAN.md`. Not yet checked against a goniometer. Not a medical device.

@@ -8,6 +8,7 @@ import statistics
 import sys
 
 MATCH = 0.5  # model elbow must be within half an upper-arm length of the labeled elbow
+SIDE_ON = 0.35  # shoulder width / torso length, same rule as the app
 
 
 def stats(errors):
@@ -41,12 +42,19 @@ def score(path):
     ms = statistics.median(r["ms"] for r in rows)
     print(f"\n== {result['model']} / {result['delegate']}  ({ms:.0f} ms per picture)")
     print(f"arms={len(rows)}  person found={len(found)}  same arm={len(matched)}  left/right swapped={swapped}  wrong spot={wrong}")
+    has3d = any(r.get("angle3d") is not None for r in matched)
     print("2D (picture points):   ", stats([abs(r["angle2d"] - r["label"]) for r in matched]))
-    print("3D (world points, app):", stats([abs(r["angle3d"] - r["label"]) for r in matched]))
+    if has3d:
+        print("3D (world points):     ", stats([abs(r["angle3d"] - r["label"]) for r in matched]))
+        # Side-on photos: the arm mostly lies flat to the camera, so the 2D label ≈ the true 3D angle.
+        side = [r for r in matched if r["shoulderRatio"] <= SIDE_ON]
+        print(f"  side-on photos only:  2D", stats([abs(r["angle2d"] - r["label"]) for r in side]))
+        print(f"                        3D", stats([abs(r["angle3d"] - r["label"]) for r in side]))
+    scores = sorted(r["visibility"] for r in matched)
+    if scores:
+        print(f"arm score: 10%={scores[len(scores) // 10]:.2f} median={scores[len(scores) // 2]:.2f}")
     good = [r for r in matched if r["visibility"] >= 0.5]
-    print("2D, visibility ≥ 0.5:  ", stats([abs(r["angle2d"] - r["label"]) for r in good]))
-    print("3D, visibility ≥ 0.5:  ", stats([abs(r["angle3d"] - r["label"]) for r in good]))
-
+    print("2D, score ≥ 0.5:       ", stats([abs(r["angle2d"] - r["label"]) for r in good]), f"(shown for {100 * len(good) / len(rows):.0f}% of arms)")
 
 for p in sys.argv[1:]:
     score(p)

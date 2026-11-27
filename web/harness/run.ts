@@ -1,33 +1,27 @@
-// Test page: runs the app's own pose model, angle, smoothing and view-check code
+// Test page: runs a pose source plus the app's own angle, smoothing and view-check code
 // on labeled pictures and shaky "videos" made from them.
-// Query: ?mode=images|video&model=heavy|full&delegate=CPU|GPU&name=<result>&set=<folder>
-import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision'
-import {
-  HOLD_FRAMES,
-  MIN_VISIBILITY,
-  POSE_MODELS,
-  SMOOTHING_WINDOW,
-  WASM_PATH,
-  type ModelName,
-} from '../src/config'
-import {
-  armPoints,
-  armVisibility,
-  elbowFlexion2D,
-  elbowFlexion3D,
-  type Side,
-} from '../src/features/elbow/elbowAngle'
+// Query: ?mode=images|video&source=mp|rtm-m|rtm-l&model=heavy|full&delegate=CPU|GPU
+//        &mirror=1&handwrist=1&name=<result>&set=<folder>
+import { MIN_VISIBILITY } from '../src/config'
+import { armPoints, armVisibility, elbowFlexion2D, elbowFlexion3D, type Side } from '../src/features/elbow/elbowAngle'
 import { shoulderRatio } from '../src/features/elbow/elbowFraming'
+import { nearSide } from '../src/features/elbow/nearSide'
 import type { Point3D } from '../src/geometry/types'
 import { AngleSmoother } from '../src/smoothing/AngleSmoother'
+import { mediapipe, mirrorAveraged, rtm, rtmw3d, withHandWrist, type Source } from './sources'
 
 const DATA = 'http://127.0.0.1:5199/data'
 const q = new URLSearchParams(location.search)
 const mode = q.get('mode') ?? 'images'
-const model = (q.get('model') ?? 'heavy') as ModelName
+const sourceName = q.get('source') ?? 'mp'
+const model = (q.get('model') ?? 'heavy') as 'heavy' | 'full'
 const delegate = (q.get('delegate') ?? 'GPU') as 'CPU' | 'GPU'
-const name = q.get('name') ?? `${mode}-${model}-${delegate}`
+const mirror = q.get('mirror') === '1'
+const handWrist = q.get('handwrist') === '1'
+const name = q.get('name') ?? 'result'
 const set = q.get('set') ?? 'coco-img'
+const ortDevice = (q.get('ortdevice') ?? 'gpu') as 'gpu' | 'cpu'
+const label = `${sourceName === 'mp' ? `mediapipe-${model}` : `${sourceName}-${ortDevice}`}${mirror ? '+mirror' : ''}${handWrist ? '+handwrist' : ''}`
 const log = (msg: string) => console.log(`[harness] ${msg}`)
 
 const loadImage = (src: string) =>
@@ -39,48 +33,59 @@ const loadImage = (src: string) =>
     img.src = src
   })
 
-function armReadings(image: Point3D[], world: Point3D[], side: Side, w: number, h: number) {
+async function makeSource(runningMode: 'IMAGE' | 'VIDEO'): Promise<Source> {
+  const one = () => {
+    if (sourceName === 'mp') return mediapipe(model, runningMode, delegate)
+    if (sourceName === 'rtmw3d') return rtmw3d(ortDevice)
+    return rtm(sourceName === 'rtm-l' ? 'l' : 'm', ortDevice)
+  }
+  let source = mirror ? mirrorAveraged(await one(), await one()) : await one()
+  if (handWrist) source = await withHandWrist(source, runningMode, delegate)
+  return source
+}
+
+function armReadings(image: Point3D[], world: Point3D[] | undefined, side: Side, w: number, h: number) {
   const elbow = armPoints(image, side)[1]
   return {
     angle2d: elbowFlexion2D(image, side, w / h),
-    angle3d: elbowFlexion3D(world, side),
+    angle3d: world ? elbowFlexion3D(world, side) : null,
     visibility: armVisibility(image, side),
     shoulderRatio: shoulderRatio(image, w / h),
+    nearSide: nearSide(image),
     elbowPx: [elbow.x * w, elbow.y * h],
   }
 }
 
-const create = async (runningMode: 'IMAGE' | 'VIDEO') =>
-  PoseLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(WASM_PATH), {
-    baseOptions: { modelAssetPath: POSE_MODELS[model], delegate },
-    runningMode,
-    numPoses: 1,
-  })
+function drawTo(canvas: HTMLCanvasElement, img: HTMLImageElement) {
+  canvas.width = img.width
+  canvas.height = img.height
+  canvas.getContext('2d')!.drawImage(img, 0, 0)
+}
 
 interface Arm { side: Side; label: number; points: number[][] }
 interface Item { file: string; arms: Arm[] }
 
 async function runImages() {
   const manifest: Item[] = await (await fetch(`${DATA}/${set}/manifest.json`)).json()
-  const landmarker = await create('IMAGE')
+  const source = await makeSource('IMAGE')
+  const canvas = document.createElement('canvas')
   const rows = []
   for (const item of manifest) {
-    const img = await loadImage(`${DATA}/${set}/${item.file}`)
+    drawTo(canvas, await loadImage(`${DATA}/${set}/${item.file}`))
     const t0 = performance.now()
-    const result = landmarker.detect(img)
+    const reading = await source.detect(canvas, 0)
     const ms = performance.now() - t0
-    const image = result.landmarks[0] as Point3D[] | undefined
-    const world = result.worldLandmarks[0] as Point3D[] | undefined
     for (const arm of item.arms) {
       const row: Record<string, unknown> = { file: item.file, side: arm.side, label: arm.label, ms, points: arm.points }
-      if (image && world) {
+      if (reading) {
         const other: Side = arm.side === 'left' ? 'right' : 'left'
-        Object.assign(row, armReadings(image, world, arm.side, img.width, img.height))
-        row.swapped = armReadings(image, world, other, img.width, img.height)
+        Object.assign(row, armReadings(reading.image, reading.world, arm.side, canvas.width, canvas.height))
+        row.swapped = armReadings(reading.image, reading.world, other, canvas.width, canvas.height)
       }
       rows.push(row)
     }
   }
+  source.close()
   return rows
 }
 
@@ -98,6 +103,7 @@ function shakyFrame(canvas: HTMLCanvasElement, img: HTMLImageElement, n: number)
   const zoom = 1.1 + 0.05 * Math.sin(n / 23)
   ctx.scale(zoom, zoom)
   ctx.drawImage(img, -w / 2, -h / 2)
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
   const pixels = ctx.getImageData(0, 0, w, h)
   for (let i = 0; i < pixels.data.length; i += 4) {
     const noise = (Math.random() - 0.5) * 20
@@ -112,8 +118,8 @@ async function runVideo() {
   const sequences: Sequence[] = await (await fetch(`${DATA}/${set}/sequences.json`)).json()
   const out = []
   for (const seq of sequences) {
-    const landmarker = await create('VIDEO')
-    const smoother = new AngleSmoother(SMOOTHING_WINDOW, HOLD_FRAMES)
+    const source = await makeSource('VIDEO')
+    const smoother = new AngleSmoother()
     const img = await loadImage(`${DATA}/coco-img/${seq.file}`)
     const canvas = document.createElement('canvas')
     canvas.width = img.width
@@ -121,14 +127,14 @@ async function runVideo() {
     const frames = []
     for (let i = 1; i <= seq.frames; i++) {
       shakyFrame(canvas, img, i)
-      const result = landmarker.detectForVideo(canvas, (i * 1000) / seq.fps)
-      const image = result.landmarks[0] as Point3D[] | undefined
-      const world = result.worldLandmarks[0] as Point3D[] | undefined
-      const reading = image && world ? armReadings(image, world, seq.side, img.width, img.height) : null
+      const t0 = performance.now()
+      const r = await source.detect(canvas, (i * 1000) / seq.fps)
+      const ms = performance.now() - t0
+      const reading = r ? armReadings(r.image, r.world, seq.side, img.width, img.height) : null
       const seen = reading !== null && reading.visibility >= MIN_VISIBILITY
-      frames.push({ ...reading, shown: smoother.update(seen ? reading.angle2d : null) })
+      frames.push({ ...reading, ms, shown: smoother.update(seen ? reading.angle2d : null, (i * 1000) / seq.fps) })
     }
-    landmarker.close()
+    source.close()
     log(`sequence ${seq.name} done`)
     out.push({ ...seq, frames })
   }
@@ -136,13 +142,12 @@ async function runVideo() {
 }
 
 async function main() {
-  // Give the dev server a moment: an early reload would cut off picture loading.
   await new Promise((r) => setTimeout(r, 1500))
   let body: unknown
   try {
-    body = { model, delegate, data: mode === 'video' ? await runVideo() : await runImages() }
+    body = { model: label, delegate, data: mode === 'video' ? await runVideo() : await runImages() }
   } catch (e) {
-    body = { error: String(e) }
+    body = { error: String(e), stack: e instanceof Error ? e.stack : undefined }
   }
   await fetch(`http://127.0.0.1:5199/results/${name}`, { method: 'POST', body: JSON.stringify(body) })
   document.title = 'done'

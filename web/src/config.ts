@@ -1,16 +1,36 @@
-const MODEL_BASE = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker'
+const BASE = import.meta.env.BASE_URL
+const MEDIAPIPE_MODELS = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker'
 
-export type ModelName = 'heavy' | 'full'
+export type EngineName = 'rtmpose' | 'mediapipe-heavy' | 'mediapipe-full'
 
-// Tested on 200 hand-labeled arms: heavy = 79% within 10°, full = 66%.
-export const POSE_MODELS: Record<ModelName, string> = {
-  heavy: `${MODEL_BASE}/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task`,
-  full: `${MODEL_BASE}/pose_landmarker_full/float16/1/pose_landmarker_full.task`,
+// Tested on 200 hand-labeled arms (median error / within 10°):
+// RTMPose-m 4.0° / 88%, MediaPipe heavy 5.1° / 79%, MediaPipe full 5.6° / 66%.
+export const ENGINES: Record<EngineName, { label: string }> = {
+  rtmpose: { label: 'RTMPose (most accurate)' },
+  'mediapipe-heavy': { label: 'MediaPipe heavy' },
+  'mediapipe-full': { label: 'MediaPipe full (fastest)' },
 }
-export const WASM_PATH = `${import.meta.env.BASE_URL}wasm`
 
-export const SMOOTHING_WINDOW = 15
-/** Frames to keep the last value when the arm is briefly lost (~0.5 s). */
-export const HOLD_FRAMES = 15
-export const MIN_VISIBILITY = 0.5
+export const MEDIAPIPE_URLS = {
+  'mediapipe-heavy': `${MEDIAPIPE_MODELS}/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task`,
+  'mediapipe-full': `${MEDIAPIPE_MODELS}/pose_landmarker_full/float16/1/pose_landmarker_full.task`,
+} as const
+
+export const RTM_URLS = {
+  detector: `${BASE}models/rtmdet-nano.onnx`,
+  pose: `${BASE}models/rtmpose-m.onnx`,
+}
+
+export const WASM_PATH = `${BASE}wasm`
+
+export { MIN_VISIBILITY } from './thresholds'
 export const ANGLE_UI_INTERVAL_MS = 100
+
+/** Default stays MediaPipe heavy until RTMPose is tried on real use and chosen. */
+export const DEFAULT_ENGINE: EngineName = 'mediapipe-heavy'
+
+/** Starting model: ?engine=rtmpose in the address picks one, so the two are easy to compare. */
+export function initialEngine(search: string): EngineName {
+  const wanted = new URLSearchParams(search).get('engine')
+  return wanted && wanted in ENGINES ? (wanted as EngineName) : DEFAULT_ENGINE
+}

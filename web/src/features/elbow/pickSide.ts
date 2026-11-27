@@ -1,13 +1,15 @@
-import { MIN_VISIBILITY } from '../../config'
 import type { Point3D } from '../../geometry/types'
-import { armVisibility, type Side } from './elbowAngle'
+import type { Side } from './elbowAngle'
+import { nearSide } from './nearSide'
 
 export type SideChoice = Side | 'auto'
 
-/** In side view only the near arm is seen. Auto keeps the current arm until it is lost. */
+/**
+ * Auto picks the arm nearest the camera, from where the person faces (see nearSide).
+ * Model scores aren't used: RTMPose scores hidden arms as high as visible ones.
+ * When the facing can't be told, it keeps the current arm.
+ */
 export function pickSide(image: Point3D[], choice: SideChoice, current: Side): Side {
   if (choice !== 'auto') return choice
-  const other: Side = current === 'left' ? 'right' : 'left'
-  const keep = armVisibility(image, current) >= MIN_VISIBILITY
-  return keep || armVisibility(image, other) < MIN_VISIBILITY ? current : other
+  return nearSide(image) ?? current
 }

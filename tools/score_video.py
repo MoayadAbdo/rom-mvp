@@ -21,7 +21,7 @@ def screen_current(frames, key):
     """Current app: reset the window on any lost frame; show '–' when empty."""
     window, shown = [], []
     for i, f in enumerate(frames):
-        ok = "angle2d" in f and f["visibility"] >= MIN_VIS
+        ok = "angle2d" in f and f["visibility"] >= MIN_VIS and f.get(key) is not None
         if ok:
             window = (window + [f[key]])[-WINDOW:]
         else:
@@ -58,7 +58,7 @@ def score(path):
     for seq in result["data"]:
         frames = seq["frames"]
         good = [f for f in frames if "angle2d" in f]
-        jit = lambda k: statistics.pstdev([f[k] for f in good]) if len(good) > 1 else float("nan")
+        jit = lambda k: statistics.pstdev([f[k] for f in good if f.get(k) is not None]) if sum(f.get(k) is not None for f in good) > 1 else float("nan")
         now = describe(screen_current(frames, "angle3d"), seq["label"])
         new = describe(screen_app(frames), seq["label"])
         totals["now"].append(now)

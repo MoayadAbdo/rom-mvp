@@ -6,12 +6,17 @@ import '../src/index.css'
 const q = new URLSearchParams(location.search)
 const name = q.get('name') ?? 'live'
 const samples: string[] = []
+const measure = q.get('measure') === '1'
+const click = (label: string) =>
+  [...document.querySelectorAll('button')].find((b) => b.textContent === label)?.click()
 
 createRoot(document.getElementById('root')!).render(<App />)
 
 const timer = setInterval(() => {
   const text = (document.querySelector('main') as HTMLElement | null)?.innerText ?? ''
   samples.push(text.replace(/\n+/g, ' | '))
+  if (measure && samples.length === 10) click('Start measuring')
+  if (measure && samples.length === 16) click('Stop')
   if (samples.length < 20) return
   clearInterval(timer)
   const video = document.querySelector('video')
