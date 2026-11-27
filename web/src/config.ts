@@ -26,8 +26,8 @@ export const WASM_PATH = `${BASE}wasm`
 export { MIN_VISIBILITY } from './thresholds'
 export const ANGLE_UI_INTERVAL_MS = 100
 
-/** Default stays MediaPipe heavy until RTMPose is tried on real use and chosen. */
-export const DEFAULT_ENGINE: EngineName = 'mediapipe-heavy'
+/** RTMPose: chosen after testing (most accurate on the labeled photos). MediaPipe stays in the menu. */
+export const DEFAULT_ENGINE: EngineName = 'rtmpose'
 
 /** Starting model: ?engine=rtmpose in the address picks one, so the two are easy to compare. */
 export function initialEngine(search: string): EngineName {

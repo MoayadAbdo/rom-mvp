@@ -25,8 +25,8 @@ Open http://localhost:5173 and allow the camera. Stand side-on, 1.5–2 m away, 
 
 ## Models
 
-- MediaPipe Pose Landmarker (Google, Apache-2.0), the default
-- RTMPose-m and RTMDet-nano (OpenMMLab, Apache-2.0), optional (`?engine=rtmpose`). Downloaded at build time by `web/scripts/fetch-models.sh`, which checks each file's checksum.
+- RTMPose-m and RTMDet-nano (OpenMMLab, Apache-2.0), the default. Downloaded at build time by `web/scripts/fetch-models.sh`, which checks each file's checksum.
+- MediaPipe Pose Landmarker (Google, Apache-2.0), in the model menu (`?engine=mediapipe-heavy`)
 
 ## Accuracy so far
 

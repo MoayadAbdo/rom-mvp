@@ -63,7 +63,7 @@ Tested on 200 hand-labeled arms from COCO photos, plus 10 shaky, noisy videos ma
 - RTMW3D 3D is better than MediaPipe 3D (6.7° vs 14.8°), but worse than 2D even side-on (7.4° vs 4.6°). Kept in the harness only.
 - Mirror averaging and the hand-model wrist added nothing, so they were dropped.
 - Smoothing: a 5-frame median followed by a One Euro filter cuts lag while moving from 24° to 9°, about as steady (`tools/compare_filters.mjs`).
-- Default stays MediaPipe heavy until RTMPose is chosen. Open `?engine=rtmpose` to try it.
+- Default switched to RTMPose on 2026-11-27, after he tested it. MediaPipe is still in the menu (`?engine=mediapipe-heavy`).
 
 ## Capture flow (modelled on DIGITS, 2026-11-27)
 
