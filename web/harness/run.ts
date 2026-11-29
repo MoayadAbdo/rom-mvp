@@ -8,6 +8,7 @@ import { shoulderRatio } from '../src/features/elbow/elbowFraming'
 import { nearSide } from '../src/features/elbow/nearSide'
 import type { Point3D } from '../src/geometry/types'
 import { AngleSmoother } from '../src/smoothing/AngleSmoother'
+import { runPeople } from './people'
 import { mediapipe, mirrorAveraged, rtm, rtmw3d, withHandWrist, type Source } from './sources'
 
 const DATA = 'http://127.0.0.1:5199/data'
@@ -145,7 +146,8 @@ async function main() {
   await new Promise((r) => setTimeout(r, 1500))
   let body: unknown
   try {
-    body = { model: label, delegate, data: mode === 'video' ? await runVideo() : await runImages() }
+    const data = mode === 'video' ? await runVideo() : mode === 'people' ? await runPeople(set) : await runImages()
+    body = { model: label, delegate, data }
   } catch (e) {
     body = { error: String(e), stack: e instanceof Error ? e.stack : undefined }
   }

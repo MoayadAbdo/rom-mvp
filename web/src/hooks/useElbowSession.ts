@@ -15,6 +15,8 @@ export interface Debug {
 
 export interface ElbowReading {
   angle: number | null
+  /** People in view; only the followed one is measured. */
+  people: number
   side: Side
   checks: Check[]
   debug: Debug
@@ -22,6 +24,7 @@ export interface ElbowReading {
 
 const EMPTY: ElbowReading = {
   angle: null,
+  people: 0,
   side: 'left',
   checks: [],
   debug: { raw2d: null, raw3d: null, fps: 0, visibility: 0 },
@@ -62,6 +65,7 @@ export function useElbowSession(choice: SideChoice) {
       frames.current = 0
       setReading({
         angle,
+        people: frame?.people ?? 0,
         side: side.current,
         checks,
         debug: {

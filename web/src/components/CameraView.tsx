@@ -1,20 +1,29 @@
-import type { ReactNode, RefObject } from 'react'
+import type { MouseEvent, ReactNode, RefObject } from 'react'
 import type { Facing } from '../hooks/useCamera'
 
 interface Props {
   videoRef: RefObject<HTMLVideoElement>
   canvasRef: RefObject<HTMLCanvasElement>
   facing: Facing
+  /** Tap on the video: picture coordinates 0–1 (not mirrored), to pick the person to follow. */
+  onPick?: (x: number, y: number) => void
   /** Overlays drawn over the video (banner, demo, messages). */
   children?: ReactNode
 }
 
-export function CameraView({ videoRef, canvasRef, facing, children }: Props) {
-  const mirror = facing === 'user' ? 'mirrored' : ''
+export function CameraView({ videoRef, canvasRef, facing, onPick, children }: Props) {
+  const mirrored = facing === 'user'
+  const pick = (e: MouseEvent<HTMLDivElement>) => {
+    const video = videoRef.current
+    if (!onPick || !video || e.target !== e.currentTarget.querySelector('canvas')) return
+    const r = video.getBoundingClientRect()
+    const x = (e.clientX - r.left) / r.width
+    onPick(mirrored ? 1 - x : x, (e.clientY - r.top) / r.height)
+  }
   return (
-    <div className="camera">
-      <video ref={videoRef} className={mirror} playsInline muted />
-      <canvas ref={canvasRef} className={mirror} />
+    <div className="camera" onClick={pick}>
+      <video ref={videoRef} className={mirrored ? 'mirrored' : ''} playsInline muted />
+      <canvas ref={canvasRef} className={mirrored ? 'mirrored' : ''} />
       {children}
     </div>
   )

@@ -1,8 +1,8 @@
 import type { InferenceSession } from 'onnxruntime-web'
-import { DET_SIZE, bestPerson, detectorInput, type Box } from './rtmImage'
+import { allPeople, DET_SIZE, detectorInput, type Box } from './rtmImage'
 import type { TensorFactory } from './tensor'
 
-/** RTMDet-nano: finds the most likely person in the picture. */
+/** RTMDet-nano: finds the people in the picture. */
 export class PersonFinder {
   private readonly canvas = new OffscreenCanvas(DET_SIZE, DET_SIZE)
 
@@ -11,12 +11,13 @@ export class PersonFinder {
     private readonly tensor: TensorFactory,
   ) {}
 
-  async find(source: CanvasImageSource, w: number, h: number): Promise<Box | null> {
+  /** All people found, in source pixels. */
+  async findAll(source: CanvasImageSource, w: number, h: number): Promise<Box[]> {
     const input = detectorInput(source, w, h, this.canvas)
     const out = await this.session.run({
       [this.session.inputNames[0]]: this.tensor('float32', input.data, [1, 3, DET_SIZE, DET_SIZE]),
     })
-    return bestPerson(out[this.session.outputNames[0]].data as Float32Array, input.scale)
+    return allPeople(out[this.session.outputNames[0]].data as Float32Array, input.scale)
   }
 
   dispose(): void {

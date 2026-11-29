@@ -1,4 +1,5 @@
 import type { InferenceSession } from 'onnxruntime-web'
+import type { TargetLock } from '../../features/body/TargetLock'
 import type { Point3D } from '../../geometry/types'
 import type { PersonFinder } from './PersonFinder'
 import { cropFor, decodeSimcc, poseInput, type InputSize } from './rtmImage'
@@ -6,7 +7,14 @@ import { COCO_TO_MEDIAPIPE, toMediapipeLayout, type TensorFactory } from './tens
 
 const SIZE: InputSize = { width: 192, height: 256 }
 
-/** RTMPose (2D): 17 body joints for the person the finder picked. */
+export interface RtmResult {
+  /** The followed person's joints in MediaPipe layout (0–1), or null if they aren't seen. */
+  image: Point3D[] | null
+  /** How many people are in view. */
+  people: number
+}
+
+/** RTMPose (2D): 17 body joints for the person the lock follows. Other people are never measured. */
 export class RtmPoseTracker {
   private readonly canvas = new OffscreenCanvas(SIZE.width, SIZE.height)
 
@@ -14,13 +22,15 @@ export class RtmPoseTracker {
     private readonly finder: PersonFinder,
     private readonly pose: InferenceSession,
     private readonly tensor: TensorFactory,
+    private readonly lock: TargetLock,
   ) {}
 
-  /** Joints in MediaPipe layout, normalized 0–1 like MediaPipe's picture points. Null = no person. */
-  async track(source: CanvasImageSource, w: number, h: number): Promise<Point3D[] | null> {
-    const box = await this.finder.find(source, w, h)
-    if (!box) return null
-    const crop = cropFor(box, SIZE)
+  async track(source: CanvasImageSource, w: number, h: number): Promise<RtmResult> {
+    const boxes = await this.finder.findAll(source, w, h)
+    const index = this.lock.choose(boxes.map((b) => ({ x1: b.x1 / w, y1: b.y1 / h, x2: b.x2 / w, y2: b.y2 / h })))
+    if (index < 0) return { image: null, people: boxes.length }
+
+    const crop = cropFor(boxes[index], SIZE)
     const out = await this.pose.run({
       [this.pose.inputNames[0]]: this.tensor('float32', poseInput(source, crop, SIZE, this.canvas), [1, 3, SIZE.height, SIZE.width]),
     })
@@ -32,7 +42,13 @@ export class RtmPoseTracker {
       crop,
       SIZE,
     )
-    return toMediapipeLayout(keypoints.map((k) => ({ x: k.x / w, y: k.y / h, z: 0, visibility: k.score })))
+    const image = toMediapipeLayout(keypoints.map((k) => ({ x: k.x / w, y: k.y / h, z: 0, visibility: k.score })))
+    return { image, people: boxes.length }
+  }
+
+  /** Follow the person at this point (picture coordinates 0–1). */
+  lockAt(x: number, y: number): void {
+    this.lock.lockAt(x, y)
   }
 
   dispose(): void {

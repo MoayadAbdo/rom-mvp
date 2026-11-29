@@ -28,7 +28,8 @@ export class Rtmw3dTracker {
   ) {}
 
   async track(source: CanvasImageSource, w: number, h: number): Promise<Pose3D | null> {
-    const box = await this.finder.find(source, w, h)
+    const boxes = await this.finder.findAll(source, w, h)
+    const box = boxes.reduce<(typeof boxes)[number] | null>((a, b) => (a && a.score >= b.score ? a : b), null)
     if (!box) return null
     const crop = cropFor(box, SIZE)
     const out = await this.pose.run({

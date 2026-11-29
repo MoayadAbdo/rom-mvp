@@ -12,6 +12,16 @@ export function QualityBanner({ message }: { message: string | null }) {
   )
 }
 
+/** Shown when more than one person is in view: only the highlighted one is measured. */
+export function PeopleNote({ people }: { people: number }) {
+  if (people < 2) return null
+  return (
+    <div className="people-note" role="status">
+      {people} people in view. Tap the person to measure.
+    </div>
+  )
+}
+
 /** "Well done" between steps, and "turn around" between arms, over the video. */
 export function StepOverlay({ session }: { session: SessionState }) {
   if (session.phase === 'celebrate') {

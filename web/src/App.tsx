@@ -4,7 +4,7 @@ import { Controls } from './components/Controls'
 import { DebugReadout } from './components/DebugReadout'
 import { DemoInset } from './components/DemoInset'
 import { SidePanel } from './components/SidePanel'
-import { QualityBanner, StepOverlay } from './components/StageOverlays'
+import { PeopleNote, QualityBanner, StepOverlay } from './components/StageOverlays'
 import { initialEngine, type EngineName } from './config'
 import { armPoints, type Side } from './features/elbow/elbowAngle'
 import { failing, type Camera } from './features/elbow/elbowChecks'
@@ -28,7 +28,7 @@ export default function App() {
   const s = rom.state
   const measuring = s.phase !== 'intro' && s.phase !== 'results'
   const sideChoice: SideChoice = measuring && s.arm ? s.arm : 'auto'
-  const { angle, side, checks, debug, handleFrame } = useElbowSession(sideChoice)
+  const { angle, people, side, checks, debug, handleFrame } = useElbowSession(sideChoice)
   const { tilt, requestPermission } = useCameraTilt()
   const brightness = useBrightness(videoRef)
 
@@ -67,9 +67,10 @@ export default function App() {
       </h1>
       <div className="stage">
         <div className="camera-col">
-          <CameraView videoRef={videoRef} canvasRef={canvasRef} facing={facing}>
+          <CameraView videoRef={videoRef} canvasRef={canvasRef} facing={facing} onPick={(x, y) => tracker?.lockAt(x, y)}>
             {(s.phase === 'setup' || s.phase === 'step') && <QualityBanner message={issue} />}
             {step && <DemoInset movement={step.movement} stepKey={String(s.stepIndex)} />}
+            <PeopleNote people={people} />
             <StepOverlay session={s} />
           </CameraView>
           <div className={positionOk ? 'readout' : 'readout dim'}>

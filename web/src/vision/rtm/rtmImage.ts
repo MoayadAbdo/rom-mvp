@@ -68,15 +68,15 @@ export function detectorInput(source: CanvasImageSource, w: number, h: number, c
   return { data: toPlanes(rgba, [2, 1, 0], DET_MEAN_BGR, DET_STD_BGR), scale }
 }
 
-/** Best person box (boxes are in detector pixels; scale maps back to source pixels). */
-export function bestPerson(dets: Float32Array, scale: number, minScore = 0.3): Box | null {
-  let best: Box | null = null
+/** Every person box above minScore (boxes are in detector pixels; scale maps back to source pixels). */
+export function allPeople(dets: Float32Array, scale: number, minScore = 0.3): Box[] {
+  const boxes: Box[] = []
   for (let i = 0; i + 4 < dets.length; i += 5) {
     const score = dets[i + 4]
-    if (score < minScore || (best && score <= best.score)) continue
-    best = { x1: dets[i] / scale, y1: dets[i + 1] / scale, x2: dets[i + 2] / scale, y2: dets[i + 3] / scale, score }
+    if (score < minScore) continue
+    boxes.push({ x1: dets[i] / scale, y1: dets[i + 1] / scale, x2: dets[i + 2] / scale, y2: dets[i + 3] / scale, score })
   }
-  return best
+  return boxes
 }
 
 /** Pads the box by 25% and widens or heightens it to the model's shape. */

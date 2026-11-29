@@ -44,7 +44,7 @@ export async function rtm(size: 'm' | 'l', device: Device): Promise<Source> {
   const tracker = await createRtmPoseTracker(`${DATA}/rtm/rtmdet/end2end.onnx`, `${DATA}/rtm/rtmpose-${size}/end2end.onnx`, device)
   return {
     async detect(canvas) {
-      const image = await tracker.track(canvas, canvas.width, canvas.height)
+      const { image } = await tracker.track(canvas, canvas.width, canvas.height)
       return image ? { image } : null
     },
     close: () => tracker.dispose(),
