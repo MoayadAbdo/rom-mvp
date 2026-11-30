@@ -13,13 +13,14 @@ export interface SmootherOptions {
   beta: number
 }
 
-// Chosen by tools/compare_filters.mjs: about as steady as a 15-frame median, 3× less lag.
+// For the number on screen only (readings use the raw angle). Chosen on real exercise videos
+// (tools/tune_stabilizer.mjs): almost as steady as the stronger setting, with less lag.
 export const DEFAULT_SMOOTHING: SmootherOptions = {
-  medianFrames: 5,
+  medianFrames: 3,
   holdFrames: 15,
-  minSamples: 5,
-  minCutoff: 0.5,
-  beta: 0.05,
+  minSamples: 3,
+  minCutoff: 1,
+  beta: 0.1,
 }
 
 /** Short median (drops bad frames) → One Euro filter (steady when still, quick when moving). */

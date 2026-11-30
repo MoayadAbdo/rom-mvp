@@ -23,7 +23,8 @@ test('setup waits for a good position held 1 s', () => {
   const s = new RomSession()
   s.begin(['left'])
   assert.equal(run(s, 2, 5, false).phase, 'setup')
-  assert.equal(run(s, 1.1, 5).phase, 'step')
+  // 0.1 s for the quality vote to agree the position is good, then the 1 s lock-in
+  assert.equal(run(s, 1.2, 5).phase, 'step')
 })
 
 test('one arm: straighten, well done, bend, well done, results', () => {
@@ -116,4 +117,97 @@ test('losing the position resets the hold', () => {
   const st = run(s, 0.1, 0, false)
   assert.equal(st.holdProgress, 0)
   assert.equal(st.phase, 'step')
+})
+
+test('a single bad position frame does not restart the hold', () => {
+  const s = new RomSession()
+  s.begin(['left'])
+  run(s, 1.1, 0)
+  run(s, 1.5 + 1.5, 0)
+  run(s, 1 / 30, 0, false)
+  const st = run(s, 1.6, 0)
+  assert.equal(st.phase, 'celebrate')
+})
+
+test('small wobble (±5°) while holding still completes the hold', () => {
+  const s = new RomSession()
+  s.begin(['left'])
+  run(s, 1.1, 3)
+  run(s, 4.6, 3)
+  run(s, 1.6, 3)
+  const st = run(s, 1.5 + 3.2, (t) => 130 + 5 * Math.sin(t * 9))
+  assert.ok(st.phase === 'celebrate' || st.phase === 'step' && st.results.left.flexion !== null, st.phase)
+  assert.ok(Math.abs(s.state().results.left.flexion - 130) <= 5, `${s.state().results.left.flexion}`)
+})
+
+test('a bent arm is not taken as the straight reading', () => {
+  const s = new RomSession()
+  s.begin(['left'])
+  run(s, 1.1, 85)
+  const st = run(s, 5, 85)
+  assert.equal(st.phase, 'step')
+  assert.equal(st.holdProgress, 0)
+})
+
+test('test switch: the old hold rule still restarts on one bad frame', () => {
+  const s = new RomSession({ holds: 'old' })
+  s.begin(['left'])
+  run(s, 1.1, 0)
+  run(s, 1.5 + 2, 0)
+  const st = run(s, 1 / 30, 0, false)
+  assert.equal(st.holdProgress, 0)
+})
+
+test('raw readings: a single frame with the arm unseen does not restart the hold', () => {
+  const s = new RomSession()
+  s.begin(['left'])
+  run(s, 1.1, 0)
+  run(s, 1.5 + 1.5, 0)
+  run(s, 1 / 30, null)
+  assert.equal(run(s, 1.6, 0).phase, 'celebrate')
+})
+
+test('a frame or two just outside the zone does not restart the hold', () => {
+  const s = new RomSession()
+  s.begin(['left'])
+  run(s, 1.1, 0)
+  run(s, 4.6, 0)
+  run(s, 1.6, 0)
+  run(s, 1.5 + 1.5, 120)
+  run(s, 2 / 30, 25) // jitter dips below the 30° zone for two frames
+  const st = run(s, 1.6, 120)
+  assert.equal(st.phase, 'celebrate')
+  assert.equal(s.state().results.left.flexion, 120)
+})
+
+test('really leaving the zone does restart the hold', () => {
+  const s = new RomSession()
+  s.begin(['left'])
+  run(s, 1.1, 0)
+  run(s, 4.6, 0)
+  run(s, 1.6, 0)
+  run(s, 1.5 + 2, 120)
+  const st = run(s, 0.5, 10)
+  assert.equal(st.holdProgress, 0)
+})
+
+test('short gaps where the arm is not seen (up to 5 frames, often) do not stop the hold', () => {
+  const s = new RomSession()
+  s.begin(['left'])
+  run(s, 1.1, 0)
+  run(s, 4.6, 0)
+  run(s, 1.6, 0)
+  // seen 7 frames, unseen 5, repeatedly: about 40% of frames missing
+  const st = run(s, 1.5 + 4, (t) => (Math.round(t * 30) % 12 < 7 ? 160 : null))
+  assert.ok(s.state().results.left.flexion !== null, st.phase)
+  assert.ok(Math.abs(s.state().results.left.flexion - 160) < 1)
+})
+
+test('the arm unseen for over half a second restarts the hold', () => {
+  const s = new RomSession()
+  s.begin(['left'])
+  run(s, 1.1, 0)
+  run(s, 1.5 + 2, 0)
+  const st = run(s, 0.7, null)
+  assert.equal(st.holdProgress, 0)
 })

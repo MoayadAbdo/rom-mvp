@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import type { Side } from '../features/elbow/elbowAngle'
-import { RomSession, type SessionState } from '../features/rom/RomSession'
+import { RomSession, type SessionOptions, type SessionState } from '../features/rom/RomSession'
 
 const same = (a: SessionState, b: SessionState) =>
   a.phase === b.phase &&
@@ -10,9 +10,10 @@ const same = (a: SessionState, b: SessionState) =>
   Math.abs(a.holdProgress - b.holdProgress) < 0.03
 
 /** The guided assessment, fed with the shown angle every frame. Re-renders only on visible change. */
-export function useRomSession() {
-  const session = useRef(new RomSession())
-  const [state, setState] = useState<SessionState>(() => session.current.state())
+export function useRomSession(options: Partial<SessionOptions> = {}) {
+  const session = useRef<RomSession>()
+  session.current ??= new RomSession(options)
+  const [state, setState] = useState<SessionState>(() => session.current!.state())
   const last = useRef(state)
 
   const publish = useCallback((next: SessionState, force = false) => {
@@ -23,20 +24,20 @@ export function useRomSession() {
 
   const update = useCallback(
     (angle: number | null, positionOk: boolean, timeMs: number) =>
-      publish(session.current.update(angle, positionOk, timeMs)),
+      publish(session.current!.update(angle, positionOk, timeMs)),
     [publish],
   )
   const begin = useCallback((arms: Side[]) => {
-    session.current.begin(arms)
-    publish(session.current.state(), true)
+    session.current!.begin(arms)
+    publish(session.current!.state(), true)
   }, [publish])
   const skip = useCallback(() => {
-    session.current.skip()
-    publish(session.current.state(), true)
+    session.current!.skip()
+    publish(session.current!.state(), true)
   }, [publish])
   const restart = useCallback(() => {
-    session.current.restart()
-    publish(session.current.state(), true)
+    session.current!.restart()
+    publish(session.current!.state(), true)
   }, [publish])
 
   return { state, update, begin, skip, restart }

@@ -1,21 +1,19 @@
 const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]
 
 /**
- * Times a still hold: the angle must stay within `tolerance` for `holdMs`.
- * Returns the held (median) angle once complete. Any wobble, lost frame or
- * bad position starts it over.
+ * The earlier hold rule, kept only so it can be compared live (?holds=old):
+ * the angle must stay within ±tolerance of where the hold started, and any bad frame restarts it.
  */
-export class HoldDetector {
+export class StrictHold {
   private start: number | null = null
   private anchor = 0
   private values: number[] = []
 
   constructor(
-    private readonly holdMs: number,
-    private readonly tolerance: number,
+    private readonly holdMs = 3000,
+    private readonly tolerance = 3,
   ) {}
 
-  /** Feed a frame. `angle` null means "doesn't count right now". */
   update(angle: number | null, timeMs: number): { progress: number; held: number | null } {
     if (angle === null) {
       this.reset()

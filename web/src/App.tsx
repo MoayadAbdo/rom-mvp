@@ -5,7 +5,7 @@ import { DebugReadout } from './components/DebugReadout'
 import { DemoInset } from './components/DemoInset'
 import { SidePanel } from './components/SidePanel'
 import { PeopleNote, QualityBanner, StepOverlay } from './components/StageOverlays'
-import { initialEngine, type EngineName } from './config'
+import { initialEngine, testSettings, type EngineName } from './config'
 import { armPoints, type Side } from './features/elbow/elbowAngle'
 import { failing, type Camera } from './features/elbow/elbowChecks'
 import type { SideChoice } from './features/elbow/pickSide'
@@ -24,7 +24,8 @@ export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [engine, setEngine] = useState<EngineName>(() => initialEngine(location.search))
   const { tracker, error: loadError, progress } = usePoseTracker(engine)
-  const rom = useRomSession()
+  const [test] = useState(() => testSettings(location.search))
+  const rom = useRomSession({ holds: test.holds })
   const s = rom.state
   const measuring = s.phase !== 'intro' && s.phase !== 'results'
   const sideChoice: SideChoice = measuring && s.arm ? s.arm : 'auto'
@@ -44,7 +45,7 @@ export default function App() {
     clearOverlay(canvas, video)
     if (frame) drawPose(canvas, frame.image, armPoints(frame.image, sideRef.current))
     const now = handleFrame(frame, video.videoWidth / video.videoHeight, time, camera.current)
-    rom.update(now.angle, now.positionOk, time)
+    rom.update(test.smoothReadings ? now.angle : now.raw, now.positionOk, time)
   })
 
   const issue = failing(checks)[0] ?? null
@@ -87,6 +88,11 @@ export default function App() {
         onToggleVoice={voice.toggleMute}
       />
       <DebugReadout {...debug} />
+      {(test.smoothReadings || test.holds === 'old') && (
+        <p className="debug">
+          Test settings: readings from the {test.smoothReadings ? 'stabilized' : 'raw'} angle, {test.holds} hold rule
+        </p>
+      )}
     </main>
   )
 }

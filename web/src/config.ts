@@ -29,6 +29,17 @@ export const ANGLE_UI_INTERVAL_MS = 100
 /** RTMPose: chosen after testing (most accurate on the labeled photos). MediaPipe stays in the menu. */
 export const DEFAULT_ENGINE: EngineName = 'rtmpose'
 
+export type HoldRule = 'new' | 'old'
+
+/**
+ * Test switches in the address, for comparing live:
+ * ?readings=smoothed takes readings from the stabilized angle (the earlier way), ?holds=old the old hold rule.
+ */
+export function testSettings(search: string): { smoothReadings: boolean; holds: HoldRule } {
+  const q = new URLSearchParams(search)
+  return { smoothReadings: q.get('readings') === 'smoothed', holds: q.get('holds') === 'old' ? 'old' : 'new' }
+}
+
 /** Starting model: ?engine=rtmpose in the address picks one, so the two are easy to compare. */
 export function initialEngine(search: string): EngineName {
   const wanted = new URLSearchParams(search).get('engine')

@@ -55,6 +55,7 @@ export function useElbowSession(choice: SideChoice) {
     const visibility = frame ? armVisibility(frame.image, side.current) : 0
     const seen = frame !== null && visibility >= MIN_VISIBILITY
     const raw2d = seen ? elbowFlexion2D(frame.image, side.current, aspect) : null
+    // The steadied angle is for the screen; readings use the raw angle (no delay).
     const angle = smoother.current.update(raw2d, timeMs)
     const checks = elbowChecks(frame?.image ?? null, side.current, aspect, camera)
 
@@ -76,7 +77,7 @@ export function useElbowSession(choice: SideChoice) {
         },
       })
     }
-    return { angle, positionOk: checks.every((c) => c.ok) }
+    return { angle, raw: raw2d, positionOk: checks.every((c) => c.ok) }
   }, [])
 
   return { ...reading, handleFrame }

@@ -71,6 +71,34 @@ Their flow, read from digitsrehab.com: lock-in, then for each step a card that f
 
 Ours, for the elbow: Start assessment → get into position (checklist, held 1 s) → per arm: straighten and hold 3 s, then bend and hold 3 s → "Well done" (1.5 s) between steps → "Now your right arm, turn around" (3 s) → results for both arms. The demo is our own figure, not their videos. Logic is in `RomSession` (pure, unit tested).
 
+## Holds and the stabilizer (2026-11-29)
+
+The old hold (stay within ±3°, any bad frame restarts) almost never finished with normal sway. The hold now works like DIGITS':
+- The 3 s clock runs while the pose stays in its zone.
+- It only stops when 3 of the last 5 frames agree something is wrong (position, arm not seen, or out of the zone).
+- The reading is the best position held for 1.5 s.
+
+| Test | Old rule + steadied readings | New rule + raw readings |
+|---|---|---|
+| Simulated ±4° sway | 0% finish | 100%, 2.5° |
+| Real model output, 10 still-arm clips (RTMPose) | 8/10 | 9/10, median 1.5° |
+| Same clips (MediaPipe) | 7/10 | 10/10 |
+
+On 16 real Penn Action exercise videos (joints marked on every frame), the stabilizer added lag: 7.6° raw against 11.4° steadied, for moving arms with RTMPose. So readings use the raw angle, and the screen uses a lighter stabilizer (3-frame median, then One Euro at 1 Hz with β 0.1): 9.2° on moving arms, 0.10° frame-to-frame jump on a still arm.
+
+Bigger test (same day), with real model output:
+
+| Test | Before (old rule, strong-stabilized readings) | Now (new rule, raw readings) |
+|---|---|---|
+| 40 hold clips, RTMPose | 30/40 finished | 37/40, median 4.0° |
+| 40 hold clips, MediaPipe | 19/40 | 26/40, median 3.1° |
+| 100 elbow videos (122 arms), RTMPose, every frame | 9.5° | 7.7° (raw better for 89% of arms; stabilizer adds 5.7°, 95% range 4.3–7.2) |
+| 40 jumping-jack videos (78 arms), RTMPose, shoulder | 21.8° | 5.9° (raw better for 100% of arms) |
+
+Readings skip frames where the arm isn't seen, unless that lasts more than 0.5 s. Without this, raw readings failed holds on arms whose confidence score hovers near 0.5.
+
+To compare live: `?readings=smoothed` and `?holds=old`. Tools: `tools/compare_holds.mjs`, `replay_holds.mjs`, `score_penn.mjs`, `tune_stabilizer.mjs`.
+
 ## Angle formula
 
 ```
