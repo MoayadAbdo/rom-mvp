@@ -1,0 +1,94 @@
+import type { Point3D } from '../../geometry/types'
+import { facingSign } from '../body/nearSide'
+import type { Side } from '../body/side'
+import { spineDown } from './shoulderAngle'
+
+const SHOULDER = { left: 11, right: 12 } as const
+const ELBOW = { left: 13, right: 14 } as const
+const WRIST = { left: 15, right: 16 } as const
+const HIP = { left: 23, right: 24 } as const
+/** A backward or inward reading past this is really the arm raised over the top the other way. */
+const OVER_THE_TOP = 120
+
+type Vec = { x: number; y: number }
+const vec = (from: Point3D, to: Point3D, aspect: number): Vec => ({ x: (to.x - from.x) * aspect, y: to.y - from.y })
+const length = (v: Vec) => Math.hypot(v.x, v.y)
+const degrees = (rad: number) => (rad * 180) / Math.PI
+
+/**
+ * Signed angle from `down` to `limb`, in (-180, 180]: positive when the limb turns toward
+ * `toward` (+1 = the picture's right). Picture y points down.
+ */
+export function signedFrom(down: Vec, limb: Vec, toward: 1 | -1): number {
+  const cross = down.x * limb.y - down.y * limb.x
+  const dot = down.x * limb.x + down.y * limb.y
+  return -toward * degrees(Math.atan2(cross, dot))
+}
+
+/** Upper arm against the trunk line (shoulder → hip), signed toward `toward`. */
+function armFromTrunk(image: Point3D[], side: Side, aspect: number, toward: 1 | -1) {
+  const shoulder = image[SHOULDER[side]]
+  return signedFrom(vec(shoulder, image[HIP[side]], aspect), vec(shoulder, image[ELBOW[side]], aspect), toward)
+}
+
+/** Turns a raise the usual way (+) into one the other way: negative means the usual way. */
+function otherWay(signed: number): number {
+  const back = -signed
+  return back > OVER_THE_TOP ? back - 360 : back
+}
+
+/**
+ * Backward raise seen from the side (extension), in degrees. Negative = the arm is in front
+ * of the body. NaN if the facing can't be told.
+ */
+export function shoulderExtension2D(image: Point3D[], side: Side, aspect: number): number {
+  const forward = facingSign(image, aspect)
+  return forward === null ? NaN : otherWay(armFromTrunk(image, side, aspect, forward))
+}
+
+/**
+ * The arm's outward direction in a front view, for a person facing the camera: their left arm
+ * is on the picture's right (camera frames are not mirrored).
+ */
+const outward = (side: Side): 1 | -1 => (side === 'left' ? 1 : -1)
+
+/**
+ * Arm moved in toward and across the body, seen from the front (adduction), against a line
+ * parallel to the spine. Negative = out to the side.
+ */
+export function shoulderAdduction2D(image: Point3D[], side: Side, aspect: number): number {
+  const shoulder = image[SHOULDER[side]]
+  return otherWay(signedFrom(spineDown(image, aspect), vec(shoulder, image[ELBOW[side]], aspect), outward(side)))
+}
+
+/**
+ * Rotation in the 90/90 position seen from the side: arm out at shoulder height, elbow bent,
+ * forearm pointing forward = 0. Positive = forearm turned up (external), negative = down (internal).
+ */
+export function shoulderRotation2D(image: Point3D[], side: Side, aspect: number): number {
+  const forward = facingSign(image, aspect)
+  if (forward === null) return NaN
+  const down = vec(image[SHOULDER[side]], image[HIP[side]], aspect)
+  const fromDown = signedFrom(down, vec(image[ELBOW[side]], image[WRIST[side]], aspect), forward)
+  // Turned up past straight up reads as about -180; keep it as just over +180.
+  const turned = fromDown < -OVER_THE_TOP ? fromDown + 360 : fromDown
+  return turned - 90
+}
+
+export const shoulderExternalRotation2D = (image: Point3D[], side: Side, aspect: number) =>
+  shoulderRotation2D(image, side, aspect)
+
+export const shoulderInternalRotation2D = (image: Point3D[], side: Side, aspect: number) =>
+  -shoulderRotation2D(image, side, aspect)
+
+/**
+ * Is the arm out to the side at shoulder height, pointing at the camera? Seen from the side the
+ * upper arm then looks short and the elbow sits level with the shoulder. Sizes are shares of
+ * the torso on screen.
+ */
+export function armOutTowardCamera(image: Point3D[], side: Side, aspect: number, level = 0.2, short = 0.4): boolean {
+  const shoulder = image[SHOULDER[side]]
+  const torso = length(vec(shoulder, image[HIP[side]], aspect))
+  const upperArm = vec(shoulder, image[ELBOW[side]], aspect)
+  return torso > 0 && Math.abs(upperArm.y) <= level * torso && length(upperArm) <= short * torso
+}

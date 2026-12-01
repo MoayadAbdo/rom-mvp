@@ -1,5 +1,5 @@
 import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision'
-import { MEDIAPIPE_URLS, RTM_URLS, WASM_PATH, type EngineName } from '../config'
+import { MEDIAPIPE_URLS, RTM_DETECTOR_URL, RTM_POSE_MODELS, WASM_PATH, type EngineName } from '../config'
 import { TargetLock } from '../features/body/TargetLock'
 import { MediapipeTracker } from './MediapipeTracker'
 import type { PoseTracker } from './PoseTracker'
@@ -18,12 +18,15 @@ async function createMediapipe(engine: keyof typeof MEDIAPIPE_URLS) {
   return new MediapipeTracker(await create('GPU').catch(() => create('CPU')), new TargetLock())
 }
 
-async function createRtm(onProgress?: OnProgress) {
+async function createRtm(engine: keyof typeof RTM_POSE_MODELS, onProgress?: OnProgress) {
   // Loaded only when chosen, so the ONNX runtime isn't downloaded for MediaPipe users.
   const { createRtmPoseTracker } = await import('./rtm/createRtmPoseTracker')
-  return new RtmVideoTracker(await createRtmPoseTracker(RTM_URLS.detector, RTM_URLS.pose, 'gpu', onProgress))
+  const { url, size } = RTM_POSE_MODELS[engine]
+  return new RtmVideoTracker(await createRtmPoseTracker(RTM_DETECTOR_URL, url, 'gpu', onProgress, size))
 }
 
 export function createPoseTracker(engine: EngineName, onProgress?: OnProgress): Promise<PoseTracker> {
-  return engine === 'rtmpose' ? createRtm(onProgress) : createMediapipe(engine)
+  return engine in RTM_POSE_MODELS
+    ? createRtm(engine as keyof typeof RTM_POSE_MODELS, onProgress)
+    : createMediapipe(engine as keyof typeof MEDIAPIPE_URLS)
 }

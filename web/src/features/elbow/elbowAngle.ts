@@ -1,7 +1,9 @@
 import { flexionAngle } from '../../geometry/angle'
 import type { Point3D } from '../../geometry/types'
 
-export type Side = 'left' | 'right'
+import type { Side } from '../body/side'
+
+export type { Side }
 
 // MediaPipe Pose landmark numbers.
 export const ARM = {

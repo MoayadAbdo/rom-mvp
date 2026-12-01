@@ -4,10 +4,12 @@
 //        &mirror=1&handwrist=1&name=<result>&set=<folder>
 import { MIN_VISIBILITY } from '../src/config'
 import { armPoints, armVisibility, elbowFlexion2D, elbowFlexion3D, type Side } from '../src/features/elbow/elbowAngle'
-import { shoulderRatio } from '../src/features/elbow/elbowFraming'
-import { nearSide } from '../src/features/elbow/nearSide'
+import { nearSide } from '../src/features/body/nearSide'
+import { shoulderRatio } from '../src/features/body/view'
+import { shoulderPoints, shoulderRaise2D } from '../src/features/shoulder/shoulderAngle'
 import type { Point3D } from '../src/geometry/types'
 import { AngleSmoother } from '../src/smoothing/AngleSmoother'
+import { runClips } from './clips'
 import { runPeople } from './people'
 import { mediapipe, mirrorAveraged, rtm, rtmw3d, withHandWrist, type Source } from './sources'
 
@@ -22,6 +24,7 @@ const handWrist = q.get('handwrist') === '1'
 const name = q.get('name') ?? 'result'
 const set = q.get('set') ?? 'coco-img'
 const ortDevice = (q.get('ortdevice') ?? 'gpu') as 'gpu' | 'cpu'
+const joint = q.get('joint') === 'shoulder' ? 'shoulder' : 'elbow'
 const label = `${sourceName === 'mp' ? `mediapipe-${model}` : `${sourceName}-${ortDevice}`}${mirror ? '+mirror' : ''}${handWrist ? '+handwrist' : ''}`
 const log = (msg: string) => console.log(`[harness] ${msg}`)
 
@@ -46,14 +49,15 @@ async function makeSource(runningMode: 'IMAGE' | 'VIDEO'): Promise<Source> {
 }
 
 function armReadings(image: Point3D[], world: Point3D[] | undefined, side: Side, w: number, h: number) {
-  const elbow = armPoints(image, side)[1]
+  const points = joint === 'shoulder' ? shoulderPoints(image, side) : armPoints(image, side)
+  const middle = points[1]
   return {
-    angle2d: elbowFlexion2D(image, side, w / h),
-    angle3d: world ? elbowFlexion3D(world, side) : null,
-    visibility: armVisibility(image, side),
+    angle2d: joint === 'shoulder' ? shoulderRaise2D(image, side, w / h) : elbowFlexion2D(image, side, w / h),
+    angle3d: world && joint === 'elbow' ? elbowFlexion3D(world, side) : null,
+    visibility: joint === 'shoulder' ? Math.min(...points.map((p) => p.visibility)) : armVisibility(image, side),
     shoulderRatio: shoulderRatio(image, w / h),
-    nearSide: nearSide(image),
-    elbowPx: [elbow.x * w, elbow.y * h],
+    nearSide: nearSide(image, w / h),
+    jointPx: [middle.x * w, middle.y * h],
   }
 }
 
@@ -146,7 +150,11 @@ async function main() {
   await new Promise((r) => setTimeout(r, 1500))
   let body: unknown
   try {
-    const data = mode === 'video' ? await runVideo() : mode === 'people' ? await runPeople(set) : await runImages()
+    const data =
+      mode === 'video' ? await runVideo()
+      : mode === 'people' ? await runPeople(set)
+      : mode === 'clips' ? await runClips(set, () => makeSource('VIDEO'))
+      : await runImages()
     body = { model: label, delegate, data }
   } catch (e) {
     body = { error: String(e), stack: e instanceof Error ? e.stack : undefined }

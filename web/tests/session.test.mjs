@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { RomSession } from '../build-tests/features/rom/RomSession.js'
 
+const ELBOW = { maxStart: 60, minChange: 30, minEndAlone: 60 }
+
 const FPS = 30
 /** Plays frames of [angle, positionOk] for some seconds; returns the last state. */
 function run(session, seconds, angle, ok = true) {
@@ -21,32 +23,31 @@ test('starts in the intro and does nothing until begin', () => {
 
 test('setup waits for a good position held 1 s', () => {
   const s = new RomSession()
-  s.begin(['left'])
+  s.begin(['left'], ELBOW)
   assert.equal(run(s, 2, 5, false).phase, 'setup')
-  // 0.1 s for the quality vote to agree the position is good, then the 1 s lock-in
   assert.equal(run(s, 1.2, 5).phase, 'step')
 })
 
-test('one arm: straighten, well done, bend, well done, results', () => {
+test('one arm: start pose, well done, end pose, well done, results', () => {
   const s = new RomSession()
-  s.begin(['right'])
+  s.begin(['right'], ELBOW)
   run(s, 1.1, 2) // setup
   let st = run(s, 1.5 + 3.1, 2) // settle + hold
   assert.equal(st.phase, 'celebrate')
   assert.equal(st.lastReading, 2)
   st = run(s, 1.6, 2)
   assert.equal(st.phase, 'step')
-  assert.equal(st.steps[st.stepIndex].movement, 'bend')
+  assert.equal(st.steps[st.stepIndex].pose, 'end')
   st = run(s, 1.5 + 3.1, 135)
   assert.equal(st.phase, 'celebrate')
   st = run(s, 1.6, 135)
   assert.equal(st.phase, 'results')
-  assert.deepEqual(st.results.right, { extension: 2, flexion: 135 })
+  assert.deepEqual(st.results.right, { start: 2, end: 135 })
 })
 
 test('holds during the settling time do not count', () => {
   const s = new RomSession()
-  s.begin(['left'])
+  s.begin(['left'], ELBOW)
   run(s, 1.1, 0)
   const st = run(s, 1.4, 0)
   assert.equal(st.settling, true)
@@ -55,18 +56,18 @@ test('holds during the settling time do not count', () => {
 
 test('moving through angles never records them', () => {
   const s = new RomSession()
-  s.begin(['left'])
+  s.begin(['left'], ELBOW)
   run(s, 1.1, 0)
   run(s, 1.5 + 3.1, 0)
   run(s, 1.6, 0)
   const st = run(s, 6, (t) => 70 * (1 - Math.cos(t * 2)))
   assert.equal(st.phase, 'step')
-  assert.equal(st.results.left.flexion, null)
+  assert.equal(st.results.left.end, null)
 })
 
-test('a barely bent hold does not count as the bend', () => {
+test('a small change does not count as the end pose', () => {
   const s = new RomSession()
-  s.begin(['left'])
+  s.begin(['left'], ELBOW)
   run(s, 1.1, 5)
   run(s, 4.6, 5)
   run(s, 1.6, 5)
@@ -77,7 +78,7 @@ test('a barely bent hold does not count as the bend', () => {
 
 test('both arms: a turn-around pause, then setup again for the second arm', () => {
   const s = new RomSession()
-  s.begin(['left', 'right'])
+  s.begin(['left', 'right'], ELBOW)
   run(s, 1.1, 0)
   run(s, 4.6, 0)
   run(s, 1.6, 0)
@@ -92,17 +93,17 @@ test('both arms: a turn-around pause, then setup again for the second arm', () =
 
 test('skip moves on without a reading', () => {
   const s = new RomSession()
-  s.begin(['left'])
+  s.begin(['left'], ELBOW)
   run(s, 1.1, 0)
   s.skip()
   const st = run(s, 0.1, 0)
-  assert.equal(st.steps[st.stepIndex].movement, 'bend')
-  assert.equal(st.results.left.extension, null)
+  assert.equal(st.steps[st.stepIndex].pose, 'end')
+  assert.equal(st.results.left.start, null)
 })
 
-test('after a skipped straighten, the bend still needs a clear bend', () => {
+test('after a skipped start, the end still needs a clear change', () => {
   const s = new RomSession()
-  s.begin(['left'])
+  s.begin(['left'], ELBOW)
   run(s, 1.1, 0)
   s.skip()
   assert.equal(run(s, 5, 40).holdProgress, 0)
@@ -111,7 +112,7 @@ test('after a skipped straighten, the bend still needs a clear bend', () => {
 
 test('losing the position resets the hold', () => {
   const s = new RomSession()
-  s.begin(['left'])
+  s.begin(['left'], ELBOW)
   run(s, 1.1, 0)
   run(s, 1.5 + 2, 0)
   const st = run(s, 0.1, 0, false)
@@ -119,95 +120,127 @@ test('losing the position resets the hold', () => {
   assert.equal(st.phase, 'step')
 })
 
-test('a single bad position frame does not restart the hold', () => {
+test('shoulder limits: the raise must be at least 60° past arm-down', () => {
   const s = new RomSession()
-  s.begin(['left'])
-  run(s, 1.1, 0)
-  run(s, 1.5 + 1.5, 0)
-  run(s, 1 / 30, 0, false)
-  const st = run(s, 1.6, 0)
-  assert.equal(st.phase, 'celebrate')
+  s.begin(['left'], { maxStart: 45, minChange: 60, minEndAlone: 90 })
+  run(s, 1.1, 10)
+  run(s, 4.6, 10)
+  run(s, 1.6, 10)
+  assert.equal(run(s, 5, 50).holdProgress, 0)
+  assert.equal(run(s, 3.2, 165).phase, 'celebrate')
+  assert.equal(s.state().results.left.end, 165)
 })
 
-test('small wobble (±5°) while holding still completes the hold', () => {
+test('a half-raised arm is not taken as the start pose', () => {
   const s = new RomSession()
-  s.begin(['left'])
-  run(s, 1.1, 3)
-  run(s, 4.6, 3)
-  run(s, 1.6, 3)
-  const st = run(s, 1.5 + 3.2, (t) => 130 + 5 * Math.sin(t * 9))
-  assert.ok(st.phase === 'celebrate' || st.phase === 'step' && st.results.left.flexion !== null, st.phase)
-  assert.ok(Math.abs(s.state().results.left.flexion - 130) <= 5, `${s.state().results.left.flexion}`)
-})
-
-test('a bent arm is not taken as the straight reading', () => {
-  const s = new RomSession()
-  s.begin(['left'])
-  run(s, 1.1, 85)
-  const st = run(s, 5, 85)
+  s.begin(['left'], { maxStart: 45, minChange: 60, minEndAlone: 90 })
+  run(s, 1.1, 100)
+  const st = run(s, 5, 100)
   assert.equal(st.phase, 'step')
   assert.equal(st.holdProgress, 0)
+  assert.equal(st.results.left.start, null)
 })
 
-test('test switch: the old hold rule still restarts on one bad frame', () => {
-  const s = new RomSession({ holds: 'old' })
-  s.begin(['left'])
-  run(s, 1.1, 0)
-  run(s, 1.5 + 2, 0)
-  const st = run(s, 1 / 30, 0, false)
-  assert.equal(st.holdProgress, 0)
-})
+// ---- DIGITS-style hold rule (elbow v2) ----
 
-test('raw readings: a single frame with the arm unseen does not restart the hold', () => {
+test('a single bad position frame does not restart the hold', () => {
   const s = new RomSession()
-  s.begin(['left'])
-  run(s, 1.1, 0)
+  s.begin(['left'], ELBOW)
+  run(s, 1.2, 0)
   run(s, 1.5 + 1.5, 0)
-  run(s, 1 / 30, null)
+  run(s, 1 / 30, 0, false)
   assert.equal(run(s, 1.6, 0).phase, 'celebrate')
 })
 
-test('a frame or two just outside the zone does not restart the hold', () => {
+test('small wobble (±5°) while holding completes the hold', () => {
   const s = new RomSession()
-  s.begin(['left'])
-  run(s, 1.1, 0)
-  run(s, 4.6, 0)
-  run(s, 1.6, 0)
-  run(s, 1.5 + 1.5, 120)
-  run(s, 2 / 30, 25) // jitter dips below the 30° zone for two frames
-  const st = run(s, 1.6, 120)
-  assert.equal(st.phase, 'celebrate')
-  assert.equal(s.state().results.left.flexion, 120)
+  s.begin(['left'], ELBOW)
+  run(s, 1.2, 3)
+  run(s, 4.6, 3)
+  run(s, 1.6, 3)
+  run(s, 1.5 + 3.2, (t) => 130 + 5 * Math.sin(t * 9))
+  assert.ok(Math.abs(s.state().results.left.end - 130) <= 5, `${s.state().results.left.end}`)
 })
 
-test('really leaving the zone does restart the hold', () => {
+test('raw readings: short gaps with the arm unseen do not stop the hold', () => {
   const s = new RomSession()
-  s.begin(['left'])
-  run(s, 1.1, 0)
+  s.begin(['left'], ELBOW)
+  run(s, 1.2, 0)
   run(s, 4.6, 0)
   run(s, 1.6, 0)
-  run(s, 1.5 + 2, 120)
-  const st = run(s, 0.5, 10)
-  assert.equal(st.holdProgress, 0)
-})
-
-test('short gaps where the arm is not seen (up to 5 frames, often) do not stop the hold', () => {
-  const s = new RomSession()
-  s.begin(['left'])
-  run(s, 1.1, 0)
-  run(s, 4.6, 0)
-  run(s, 1.6, 0)
-  // seen 7 frames, unseen 5, repeatedly: about 40% of frames missing
-  const st = run(s, 1.5 + 4, (t) => (Math.round(t * 30) % 12 < 7 ? 160 : null))
-  assert.ok(s.state().results.left.flexion !== null, st.phase)
-  assert.ok(Math.abs(s.state().results.left.flexion - 160) < 1)
+  run(s, 1.5 + 4, (t) => (Math.round(t * 30) % 12 < 7 ? 160 : null))
+  assert.ok(Math.abs(s.state().results.left.end - 160) < 1)
 })
 
 test('the arm unseen for over half a second restarts the hold', () => {
   const s = new RomSession()
-  s.begin(['left'])
-  run(s, 1.1, 0)
+  s.begin(['left'], ELBOW)
+  run(s, 1.2, 0)
   run(s, 1.5 + 2, 0)
-  const st = run(s, 0.7, null)
+  assert.equal(run(s, 0.7, null).holdProgress, 0)
+})
+
+test('a frame or two just outside the zone does not restart; really leaving it does', () => {
+  const s = new RomSession()
+  s.begin(['left'], ELBOW)
+  run(s, 1.2, 0)
+  run(s, 4.6, 0)
+  run(s, 1.6, 0)
+  run(s, 1.5 + 1.5, 120)
+  run(s, 2 / 30, 25)
+  run(s, 1.6, 120)
+  assert.equal(s.state().results.left.end, 120)
+  const t = new RomSession()
+  t.begin(['left'], ELBOW)
+  run(t, 1.2, 0)
+  run(t, 4.6, 0)
+  run(t, 1.6, 0)
+  run(t, 1.5 + 2, 120)
+  assert.equal(run(t, 0.5, 10).holdProgress, 0)
+})
+
+test('shoulder: a raise held with sway is read as the best 1.5 s', () => {
+  const s = new RomSession()
+  s.begin(['right'], { maxStart: 45, minChange: 60, minEndAlone: 90 })
+  run(s, 1.2, 8)
+  run(s, 4.6, 8)
+  run(s, 1.6, 8)
+  run(s, 1.5 + 3.2, (t) => 165 + 3 * Math.sin(t * 3))
+  const end = s.state().results.right.end
+  assert.ok(end >= 163 && end <= 168.5, `${end}`)
+})
+
+test('test switch: the old hold rule still restarts on one bad frame', () => {
+  const s = new RomSession({ holds: 'old' })
+  s.begin(['left'], ELBOW)
+  run(s, 1.2, 0)
+  run(s, 1.5 + 2, 0)
+  assert.equal(run(s, 1 / 30, 0, false).holdProgress, 0)
+})
+
+test('signed movements: a start pose a little the other way counts; far the other way does not', () => {
+  const EXTENSION = { maxStart: 30, minChange: 20, minEndAlone: 25 }
+  const s = new RomSession()
+  s.begin(['right'], EXTENSION)
+  run(s, 1.1, -6) // setup
+  let st = run(s, 1.5 + 3.1, -6)
+  assert.equal(st.phase, 'celebrate')
+  assert.equal(st.lastReading, -6)
+  st = run(s, 1.6, -6)
+  // Arm raised forward 90°: the wrong way for this movement, so never the end pose.
+  st = run(s, 1.5 + 4, -90)
+  assert.equal(st.phase, 'step')
+  assert.equal(st.holdProgress, 0)
+  st = run(s, 3.2, 45)
+  assert.equal(st.phase, 'celebrate')
+  assert.equal(st.lastReading, 45)
+})
+
+test('a start pose far the other way never records', () => {
+  const s = new RomSession()
+  s.begin(['right'], { maxStart: 30, minChange: 20, minEndAlone: 25 })
+  run(s, 1.1, -90)
+  const st = run(s, 1.5 + 4, -90)
+  assert.equal(st.phase, 'step')
   assert.equal(st.holdProgress, 0)
 })

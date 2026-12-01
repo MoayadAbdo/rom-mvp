@@ -5,7 +5,8 @@ import type { PersonFinder } from './PersonFinder'
 import { cropFor, decodeSimcc, poseInput, type InputSize } from './rtmImage'
 import { COCO_TO_MEDIAPIPE, toMediapipeLayout, type TensorFactory } from './tensor'
 
-const SIZE: InputSize = { width: 192, height: 256 }
+/** The joint model's input size; each RTMPose download is made for one size. */
+export const SMALL_INPUT: InputSize = { width: 192, height: 256 }
 
 export interface RtmResult {
   /** The followed person's joints in MediaPipe layout (0–1), or null if they aren't seen. */
@@ -16,23 +17,27 @@ export interface RtmResult {
 
 /** RTMPose (2D): 17 body joints for the person the lock follows. Other people are never measured. */
 export class RtmPoseTracker {
-  private readonly canvas = new OffscreenCanvas(SIZE.width, SIZE.height)
+  private readonly canvas: OffscreenCanvas
 
   constructor(
     private readonly finder: PersonFinder,
     private readonly pose: InferenceSession,
     private readonly tensor: TensorFactory,
     private readonly lock: TargetLock,
-  ) {}
+    private readonly size: InputSize = SMALL_INPUT,
+  ) {
+    this.canvas = new OffscreenCanvas(size.width, size.height)
+  }
 
   async track(source: CanvasImageSource, w: number, h: number): Promise<RtmResult> {
     const boxes = await this.finder.findAll(source, w, h)
     const index = this.lock.choose(boxes.map((b) => ({ x1: b.x1 / w, y1: b.y1 / h, x2: b.x2 / w, y2: b.y2 / h })))
     if (index < 0) return { image: null, people: boxes.length }
 
-    const crop = cropFor(boxes[index], SIZE)
+    const size = this.size
+    const crop = cropFor(boxes[index], size)
     const out = await this.pose.run({
-      [this.pose.inputNames[0]]: this.tensor('float32', poseInput(source, crop, SIZE, this.canvas), [1, 3, SIZE.height, SIZE.width]),
+      [this.pose.inputNames[0]]: this.tensor('float32', poseInput(source, crop, size, this.canvas), [1, 3, size.height, size.width]),
     })
     const [xName, yName] = this.pose.outputNames
     const keypoints = decodeSimcc(
@@ -40,7 +45,7 @@ export class RtmPoseTracker {
       out[yName].data as Float32Array,
       COCO_TO_MEDIAPIPE.length,
       crop,
-      SIZE,
+      size,
     )
     const image = toMediapipeLayout(keypoints.map((k) => ({ x: k.x / w, y: k.y / h, z: 0, visibility: k.score })))
     return { image, people: boxes.length }

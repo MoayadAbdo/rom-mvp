@@ -1,5 +1,5 @@
 #!/bin/bash
-# Downloads the RTMDet-nano (person finder) and RTMPose-m (joints) ONNX models into public/models,
+# Downloads the RTMDet-nano (person finder) and RTMPose-m (joints, two input sizes) ONNX models into public/models,
 # and checks each file against a fixed SHA-256 so a changed download is refused.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -23,3 +23,5 @@ fetch rtmdet_nano_8xb32-100e_coco-obj365-person-05d8511e.zip rtmdet-nano.onnx \
   8297e829ccc5590c8e2d32d5a211f322a0585fb7467eec85eb12c9525b0b95d6
 fetch rtmpose-m_simcc-body7_pt-body7_420e-256x192-e48f03d0_20230504.zip rtmpose-m.onnx \
   5c0a4bf67953e6d2ac43ce15e77dc9d5d354ae18430a47d2c5963a7bc5683e3c
+fetch rtmpose-m_simcc-body7_pt-body7_420e-384x288-65e718c4_20230504.zip rtmpose-m-384.onnx \
+  a4c4f6fd983c0be353042a7a6b3845b0894ada22b8c02964373554afcdcd6e8e

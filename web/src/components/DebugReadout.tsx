@@ -1,4 +1,4 @@
-import type { Debug } from '../hooks/useElbowSession'
+import type { Debug } from '../hooks/useJointSession'
 
 const deg = (v: number | null) => (v === null ? '–' : `${v.toFixed(0)}°`)
 

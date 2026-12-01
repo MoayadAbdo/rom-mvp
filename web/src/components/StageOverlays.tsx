@@ -1,4 +1,6 @@
+import type { MovementSpec } from '../features/movements/types'
 import type { SessionState } from '../features/rom/RomSession'
+import { switchText } from '../features/rom/prompts'
 
 const deg = (v: number) => `${Math.round(v)}°`
 
@@ -23,7 +25,7 @@ export function PeopleNote({ people }: { people: number }) {
 }
 
 /** "Well done" between steps, and "turn around" between arms, over the video. */
-export function StepOverlay({ session }: { session: SessionState }) {
+export function StepOverlay({ session, spec }: { session: SessionState; spec: MovementSpec }) {
   if (session.phase === 'celebrate') {
     return (
       <div className="overlay" role="status">
@@ -37,10 +39,11 @@ export function StepOverlay({ session }: { session: SessionState }) {
     )
   }
   if (session.phase === 'switch' && session.arm) {
+    const text = switchText(spec, session.arm)
     return (
       <div className="overlay" role="status">
-        <p className="overlay-title">Now your {session.arm} arm</p>
-        <p className="overlay-sub">Turn around so your {session.arm} arm faces the camera</p>
+        <p className="overlay-title">{text.title}</p>
+        <p className="overlay-sub">{text.sub}</p>
       </div>
     )
   }

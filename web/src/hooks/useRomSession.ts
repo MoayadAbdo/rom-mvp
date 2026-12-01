@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
-import type { Side } from '../features/elbow/elbowAngle'
-import { RomSession, type SessionOptions, type SessionState } from '../features/rom/RomSession'
+import type { Side } from '../features/body/side'
+import { RomSession, type EndLimits, type SessionOptions, type SessionState } from '../features/rom/RomSession'
 
 const same = (a: SessionState, b: SessionState) =>
   a.phase === b.phase &&
@@ -27,8 +27,8 @@ export function useRomSession(options: Partial<SessionOptions> = {}) {
       publish(session.current!.update(angle, positionOk, timeMs)),
     [publish],
   )
-  const begin = useCallback((arms: Side[]) => {
-    session.current!.begin(arms)
+  const begin = useCallback((arms: Side[], limits: EndLimits) => {
+    session.current!.begin(arms, limits)
     publish(session.current!.state(), true)
   }, [publish])
   const skip = useCallback(() => {

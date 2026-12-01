@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ANGLE_UI_INTERVAL_MS, MIN_VISIBILITY } from '../config'
-import { armVisibility, elbowFlexion2D, elbowFlexion3D, type Side } from '../features/elbow/elbowAngle'
-import { elbowChecks, type Camera, type Check } from '../features/elbow/elbowChecks'
-import { pickSide, type SideChoice } from '../features/elbow/pickSide'
+import { pickSide, type SideChoice } from '../features/body/pickSide'
+import type { Side } from '../features/body/side'
+import { movementChecks, type Camera, type Check } from '../features/movements/movementChecks'
+import type { MovementSpec } from '../features/movements/types'
 import { AngleSmoother } from '../smoothing/AngleSmoother'
 import type { PoseFrame } from '../vision/PoseTracker'
 
@@ -13,7 +14,7 @@ export interface Debug {
   visibility: number
 }
 
-export interface ElbowReading {
+export interface JointReading {
   angle: number | null
   /** People in view; only the followed one is measured. */
   people: number
@@ -22,7 +23,7 @@ export interface ElbowReading {
   debug: Debug
 }
 
-const EMPTY: ElbowReading = {
+const EMPTY: JointReading = {
   angle: null,
   people: 0,
   side: 'left',
@@ -31,11 +32,13 @@ const EMPTY: ElbowReading = {
 }
 
 /**
- * Turns pose frames into a steady elbow angle and the position checklist.
- * handleFrame returns the values for this frame; the screen copy updates 10× a second.
+ * Turns pose frames into a steady angle for the chosen movement, and its position checklist.
+ * handleFrame returns this frame's values; the screen copy updates 10× a second.
  */
-export function useElbowSession(choice: SideChoice) {
-  const [reading, setReading] = useState<ElbowReading>(EMPTY)
+export function useJointSession(spec: MovementSpec, choice: SideChoice) {
+  const [reading, setReading] = useState<JointReading>(EMPTY)
+  const specRef = useRef(spec)
+  specRef.current = spec
   const choiceRef = useRef(choice)
   choiceRef.current = choice
   const side = useRef<Side>('left')
@@ -43,21 +46,25 @@ export function useElbowSession(choice: SideChoice) {
   const lastUpdate = useRef(0)
   const frames = useRef(0)
 
-  useEffect(() => smoother.current.reset(), [choice])
+  useEffect(() => smoother.current.reset(), [choice, spec])
 
   const handleFrame = useCallback((frame: PoseFrame | null, aspect: number, timeMs: number, camera: Camera = {}) => {
+    const s = specRef.current
     frames.current += 1
     if (frame) {
-      const next = pickSide(frame.image, choiceRef.current, side.current)
+      const next = pickSide(frame.image, choiceRef.current, side.current, aspect)
       if (next !== side.current) smoother.current.reset()
       side.current = next
     }
-    const visibility = frame ? armVisibility(frame.image, side.current) : 0
+    const points = s.measured(side.current)
+    const visibility = frame ? Math.min(...points.map((i) => frame.image[i]?.visibility ?? 0)) : 0
     const seen = frame !== null && visibility >= MIN_VISIBILITY
-    const raw2d = seen ? elbowFlexion2D(frame.image, side.current, aspect) : null
+    // NaN = this frame can't give the angle (e.g. the facing can't be told): same as not seen.
+    const measuredAngle = seen ? s.angle(frame.image, side.current, aspect) : NaN
+    const raw2d = Number.isFinite(measuredAngle) ? measuredAngle : null
     // The steadied angle is for the screen; readings use the raw angle (no delay).
     const angle = smoother.current.update(raw2d, timeMs)
-    const checks = elbowChecks(frame?.image ?? null, side.current, aspect, camera)
+    const checks = movementChecks(frame?.image ?? null, s, side.current, aspect, camera)
 
     const elapsed = timeMs - lastUpdate.current
     if (elapsed >= ANGLE_UI_INTERVAL_MS) {
@@ -71,7 +78,7 @@ export function useElbowSession(choice: SideChoice) {
         checks,
         debug: {
           raw2d,
-          raw3d: seen && frame.world ? elbowFlexion3D(frame.world, side.current) : null,
+          raw3d: seen && frame.world && s.angle3d ? s.angle3d(frame.world, side.current) : null,
           fps,
           visibility,
         },

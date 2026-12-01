@@ -9,6 +9,7 @@ const { RomSession } = require('../web/build-tests/features/rom/RomSession.js')
 const { AngleSmoother } = require('../web/build-tests/smoothing/AngleSmoother.js')
 
 const FPS = 30
+const ELBOW_LIMITS = { maxStart: 60, minChange: 30, minEndAlone: 60 }
 // The stabilizer that was live before (readings were taken from it).
 const STRONG = { medianFrames: 5, holdFrames: 15, minSamples: 5, minCutoff: 0.5, beta: 0.05 }
 const COMBOS = [
@@ -21,8 +22,8 @@ const COMBOS = [
 function replay(seq, holds, stabilizer) {
   const session = new RomSession({ holds })
   const smoother = stabilizer && new AngleSmoother(stabilizer)
-  session.begin([seq.side])
-  // Clips with a bent arm are measured as the "bend" step; straight ones as "straighten".
+  session.begin([seq.side], ELBOW_LIMITS)
+  // Clips with a bent arm are measured as the end step; straight ones as the start step.
   const wantBend = seq.label >= 60
   let stepStart = null
   for (let i = 0; i < seq.frames.length; i++) {
@@ -32,7 +33,7 @@ function replay(seq, holds, stabilizer) {
     const angle = stabilizer ? smoother.update(raw, t) : raw
     // Position checks aren't part of this test; an unseen arm arrives as a missing angle.
     let s = session.update(angle, holds === 'old' ? raw !== null : true, t)
-    if (s.phase === 'step' && wantBend && s.steps[s.stepIndex].movement === 'straighten') {
+    if (s.phase === 'step' && wantBend && s.steps[s.stepIndex].pose === 'start') {
       session.skip()
       s = session.update(angle, holds === 'old' ? raw !== null : true, t)
     }

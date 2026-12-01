@@ -6,13 +6,15 @@ import { DemoInset } from './components/DemoInset'
 import { SidePanel } from './components/SidePanel'
 import { PeopleNote, QualityBanner, StepOverlay } from './components/StageOverlays'
 import { initialEngine, testSettings, type EngineName } from './config'
-import { armPoints, type Side } from './features/elbow/elbowAngle'
-import { failing, type Camera } from './features/elbow/elbowChecks'
-import type { SideChoice } from './features/elbow/pickSide'
+import type { SideChoice } from './features/body/pickSide'
+import type { Side } from './features/body/side'
+import { initialMovement, MOVEMENTS } from './features/movements/catalog'
+import { failing, type Camera } from './features/movements/movementChecks'
+import type { MovementId } from './features/movements/types'
 import { useBrightness } from './hooks/useBrightness'
 import { useCamera } from './hooks/useCamera'
 import { useCameraTilt } from './hooks/useCameraTilt'
-import { useElbowSession } from './hooks/useElbowSession'
+import { useJointSession } from './hooks/useJointSession'
 import { usePoseLoop } from './hooks/usePoseLoop'
 import { usePoseTracker } from './hooks/usePoseTracker'
 import { useRomSession } from './hooks/useRomSession'
@@ -23,37 +25,40 @@ export default function App() {
   const { videoRef, facing, toggleFacing, error } = useCamera()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [engine, setEngine] = useState<EngineName>(() => initialEngine(location.search))
-  const { tracker, error: loadError, progress } = usePoseTracker(engine)
+  const [movement, setMovement] = useState<MovementId>(() => initialMovement(location.search))
   const [test] = useState(() => testSettings(location.search))
+  const spec = MOVEMENTS[movement]
+  const { tracker, error: loadError, progress } = usePoseTracker(engine)
   const rom = useRomSession({ holds: test.holds })
   const s = rom.state
   const measuring = s.phase !== 'intro' && s.phase !== 'results'
   const sideChoice: SideChoice = measuring && s.arm ? s.arm : 'auto'
-  const { angle, people, side, checks, debug, handleFrame } = useElbowSession(sideChoice)
+  const { angle, people, side, checks, debug, handleFrame } = useJointSession(spec, sideChoice)
   const { tilt, requestPermission } = useCameraTilt()
   const brightness = useBrightness(videoRef)
 
   const camera = useRef<Camera>({})
   camera.current = { tilt, brightness }
-  const sideRef = useRef(side)
-  sideRef.current = side
+  const highlight = useRef<number[]>([])
+  highlight.current = spec.measured(side)
 
   usePoseLoop(videoRef, tracker, (frame, time) => {
     const video = videoRef.current
     const canvas = canvasRef.current
     if (!video || !canvas) return
     clearOverlay(canvas, video)
-    if (frame) drawPose(canvas, frame.image, armPoints(frame.image, sideRef.current))
+    if (frame) drawPose(canvas, frame.image, highlight.current.map((i) => frame.image[i]))
     const now = handleFrame(frame, video.videoWidth / video.videoHeight, time, camera.current)
+    // Readings use the raw angle; ?readings=smoothed uses the steadied one (the earlier way).
     rom.update(test.smoothReadings ? now.angle : now.raw, now.positionOk, time)
   })
 
   const issue = failing(checks)[0] ?? null
-  const voice = useVoice(s, issue)
+  const voice = useVoice(s, spec, issue)
   const begin = (arms: Side[]) => {
     voice.unlock()
     void requestPermission()
-    rom.begin(arms)
+    rom.begin(arms, { maxStart: spec.maxStart, minChange: spec.minChange, minEndAlone: spec.minEndAlone })
   }
 
   const loading = progress === null ? 'Loading model…' : `Loading model… ${Math.round(progress * 100)}%`
@@ -64,21 +69,31 @@ export default function App() {
   return (
     <main>
       <h1>
-        Elbow range of motion <span className="side">{side} arm</span>
+        {spec.name} <span className="side">{side} arm</span>
       </h1>
       <div className="stage">
         <div className="camera-col">
           <CameraView videoRef={videoRef} canvasRef={canvasRef} facing={facing} onPick={(x, y) => tracker?.lockAt(x, y)}>
-            {(s.phase === 'setup' || s.phase === 'step') && <QualityBanner message={issue} />}
-            {step && <DemoInset movement={step.movement} stepKey={String(s.stepIndex)} />}
+            {measuring && <QualityBanner message={issue} />}
+            {step && (
+              <DemoInset figure={spec.figure} pose={step.pose} normalEnd={spec.normal?.end} stepKey={String(s.stepIndex)} />
+            )}
             <PeopleNote people={people} />
-            <StepOverlay session={s} />
+            <StepOverlay session={s} spec={spec} />
           </CameraView>
           <div className={positionOk ? 'readout' : 'readout dim'}>
             {status ?? (angle === null ? '–' : `${angle.toFixed(0)}°`)}
           </div>
         </div>
-        <SidePanel session={s} checks={checks} onBegin={begin} onSkip={rom.skip} onRestart={rom.restart} />
+        <SidePanel
+          session={s}
+          spec={spec}
+          checks={checks}
+          onMovement={setMovement}
+          onBegin={begin}
+          onSkip={rom.skip}
+          onRestart={rom.restart}
+        />
       </div>
       <Controls
         engine={engine}

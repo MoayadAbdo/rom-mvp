@@ -441,9 +441,8 @@ button.quiet {
   fill: var(--ink);
 }
 
-.guide-forearm {
+.swing {
   transform-box: view-box;
-  transform-origin: 100px 136px;
 }
 
 .guide-normal {
@@ -460,35 +459,21 @@ button.quiet {
 }
 
 /* Each demo plays once and stays on the pose to hold. */
-.play-straighten {
-  animation: straighten 1.8s ease-in-out 0.3s 1 both;
+.swing.play {
+  animation: swing 2s ease-in-out 0.3s 1 both;
 }
 
-.play-bend {
-  animation: bend 2s ease-in-out 0.3s 1 both;
-}
-
-@keyframes straighten {
+@keyframes swing {
   from {
-    rotate: -75deg;
+    rotate: var(--from);
   }
   to {
-    rotate: 0deg;
-  }
-}
-
-@keyframes bend {
-  from {
-    rotate: 0deg;
-  }
-  to {
-    rotate: -145deg;
+    rotate: var(--to);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .play-straighten,
-  .play-bend,
+  .swing.play,
   .overlay {
     animation: none;
   }

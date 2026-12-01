@@ -1,9 +1,16 @@
 import { useState } from 'react'
-import type { Movement } from '../features/rom/RomSession'
+import type { Figure, Pose } from '../features/movements/types'
 import { MoveGuide } from './MoveGuide'
 
-/** Small demo over the camera: plays the movement once and holds the end pose. Tap to replay. */
-export function DemoInset({ movement, stepKey }: { movement: Movement; stepKey: string }) {
+interface Props {
+  figure: Figure
+  pose: Pose
+  normalEnd?: number
+  stepKey: string
+}
+
+/** Small demo over the camera: plays the movement once and holds the pose. Tap to replay. */
+export function DemoInset({ figure, pose, normalEnd, stepKey }: Props) {
   const [replays, setReplays] = useState(0)
   const [hidden, setHidden] = useState(false)
 
@@ -17,7 +24,7 @@ export function DemoInset({ movement, stepKey }: { movement: Movement; stepKey: 
   return (
     <div className="demo">
       <button className="demo-play" onClick={() => setReplays((n) => n + 1)} aria-label="Replay the demo">
-        <MoveGuide key={`${stepKey}-${replays}`} movement={movement} />
+        <MoveGuide key={`${stepKey}-${replays}`} figure={figure} pose={pose} normalEnd={normalEnd} />
       </button>
       <button className="demo-hide" onClick={() => setHidden(true)}>
         Hide

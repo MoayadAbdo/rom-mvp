@@ -1,19 +1,30 @@
-import type { Side } from '../elbow/elbowAngle'
+import type { Side } from '../body/side'
+import type { Pose } from '../movements/types'
 import { QualityVote } from './QualityVote'
 import { StrictHold } from './StrictHold'
 import { ZoneHold } from './ZoneHold'
 
 export type Phase = 'intro' | 'setup' | 'step' | 'celebrate' | 'switch' | 'results'
-export type Movement = 'straighten' | 'bend'
 
 export interface StepDef {
   arm: Side
-  movement: Movement
+  pose: Pose
 }
 
+/** Held readings for one arm: where the movement starts, and as far as it goes. */
 export interface ArmResult {
-  extension: number | null
-  flexion: number | null
+  start: number | null
+  end: number | null
+}
+
+/** Which held angles count for each pose (from the movement). */
+export interface EndLimits {
+  /** The start pose only counts below this, so a half-raised arm isn't taken as the start. */
+  maxStart: number
+  /** The end pose only counts this far past the start reading... */
+  minChange: number
+  /** ...or above this when the start step was skipped. */
+  minEndAlone: number
 }
 
 export interface SessionState {
@@ -39,16 +50,10 @@ export interface SessionOptions {
   switchMs: number
   /** The reading is the best position held at least this long within the hold. */
   sustainMs: number
-  /** Straighten holds only count below this, so a bent arm isn't taken as "straightest". */
-  maxStraight: number
-  /** Bend holds only count this far past the straight reading. */
-  minBend: number
-  /** Bend holds only count above this when the straight step was skipped. */
-  minBendAlone: number
-  /** 'new' = DIGITS-style zone hold with a quality vote; 'old' = ±3°, any bad frame restarts. */
-  holds: 'new' | 'old'
   /** Frames the arm may go unseen in a row (~0.5 s) before the hold restarts; shorter gaps are skipped. */
   unseenFrames: number
+  /** 'new' = DIGITS-style zone hold with a quality vote; 'old' = ±3°, any bad frame restarts. */
+  holds: 'new' | 'old'
 }
 
 // Timings follow DIGITS' hand assessment: 3 s holds after a 1.5 s grace, 1.5 s "well done".
@@ -61,31 +66,28 @@ export const SESSION_DEFAULTS: SessionOptions = {
   // Half the hold: long enough to average out sway, short enough to catch a limit reached late
   // (tools/compare_holds.mjs).
   sustainMs: 1500,
-  maxStraight: 60,
-  minBend: 30,
-  minBendAlone: 60,
-  holds: 'new',
   unseenFrames: 15,
+  holds: 'new',
 }
 
 const emptyResults = (): Record<Side, ArmResult> => ({
-  left: { extension: null, flexion: null },
-  right: { extension: null, flexion: null },
+  left: { start: null, end: null },
+  right: { start: null, end: null },
 })
 
 /**
- * The whole guided assessment: get in position, then for each arm straighten and hold,
- * bend and hold, with a short "well done" between steps and a pause to turn around
- * between arms. Pure logic: fed one frame at a time, so it can be tested without a camera.
+ * The whole guided assessment: get in position, then for each arm hold the start pose and
+ * the end pose, with a short "well done" between steps and a pause between arms.
+ * Pure logic: fed one frame at a time, so it can be tested without a camera.
  */
 export class RomSession {
   private readonly options: SessionOptions
   private readonly hold: ZoneHold
   private readonly setupHold: ZoneHold
+  private readonly strict: StrictHold
   private readonly vote = new QualityVote()
   private readonly zoneVote = new QualityVote()
   private unseen = 0
-  private readonly strict: StrictHold
   private phase: Phase = 'intro'
   private steps: StepDef[] = []
   private stepIndex = 0
@@ -94,6 +96,7 @@ export class RomSession {
   private results = emptyResults()
   private lastReading: number | null = null
   private now = 0
+  private limits: EndLimits = { maxStart: 60, minChange: 30, minEndAlone: 60 }
 
   constructor(options: Partial<SessionOptions> = {}) {
     this.options = { ...SESSION_DEFAULTS, ...options }
@@ -102,10 +105,11 @@ export class RomSession {
     this.strict = new StrictHold(this.options.holdMs)
   }
 
-  begin(arms: Side[]): void {
+  begin(arms: Side[], limits: EndLimits = this.limits): void {
+    this.limits = limits
     this.steps = arms.flatMap((arm) => [
-      { arm, movement: 'straighten' as const },
-      { arm, movement: 'bend' as const },
+      { arm, pose: 'start' as const },
+      { arm, pose: 'end' as const },
     ])
     this.results = emptyResults()
     this.lastReading = null
@@ -136,27 +140,11 @@ export class RomSession {
     const ok = o.holds === 'old' ? positionOk : voted
 
     if (this.phase === 'setup') {
-      const r = this.setupHold.update(ok ? 0 : null, timeMs, 'min')
+      const r = this.setupHold.update(ok ? 0 : null, timeMs, 'nearZero')
       this.progress = r.progress
       if (r.held !== null) this.enter('step')
     } else if (this.phase === 'step') {
-      const settled = elapsed >= o.settleMs
-      const inZone = angle !== null && this.eligible(angle)
-      const best = this.steps[this.stepIndex].movement === 'straighten' ? 'min' : 'max'
-      let r: { progress: number; held: number | null }
-      if (o.holds === 'old') {
-        r = this.strict.update(settled && positionOk && inZone ? angle : null, timeMs)
-      } else {
-        // DIGITS-style: the hold runs while the pose is in its zone, and only stops when most
-        // recent frames agree it left the zone or the position is wrong. Frames where the arm
-        // isn't seen are skipped, unless that lasts more than ~0.5 s.
-        this.unseen = angle === null ? this.unseen + 1 : 0
-        const zoneOk = angle === null ? true : this.zoneVote.update(inZone)
-        const lost = this.unseen > o.unseenFrames
-        if (!settled || !ok || !zoneOk || lost) r = this.hold.update(null, timeMs, best)
-        else if (inZone) r = this.hold.update(angle, timeMs, best)
-        else r = { progress: this.progress, held: null }
-      }
+      const r = this.stepFrame(angle, ok, positionOk, elapsed >= o.settleMs, timeMs)
       this.progress = r.progress
       if (r.held !== null) this.record(r.held)
     } else if (this.phase === 'celebrate' && elapsed >= o.celebrateMs) {
@@ -167,18 +155,34 @@ export class RomSession {
     return this.state()
   }
 
+  private stepFrame(angle: number | null, ok: boolean, positionOk: boolean, settled: boolean, timeMs: number) {
+    const inZone = angle !== null && this.eligible(angle)
+    const best = this.steps[this.stepIndex].pose === 'start' ? 'nearZero' : 'max'
+    if (this.options.holds === 'old') {
+      return this.strict.update(settled && positionOk && inZone ? angle : null, timeMs)
+    }
+    // DIGITS-style: the hold runs while the pose is in its zone, and only stops when most
+    // recent frames agree it left the zone or the position is wrong. Frames where the arm
+    // isn't seen are skipped, unless that lasts more than ~0.5 s.
+    this.unseen = angle === null ? this.unseen + 1 : 0
+    const zoneOk = angle === null ? true : this.zoneVote.update(inZone)
+    const lost = this.unseen > this.options.unseenFrames
+    if (!settled || !ok || !zoneOk || lost) return this.hold.update(null, timeMs, best)
+    if (inZone) return this.hold.update(angle, timeMs, best)
+    return { progress: this.progress, held: null }
+  }
+
   private eligible(angle: number): boolean {
     const step = this.steps[this.stepIndex]
-    if (step.movement === 'straighten') return angle <= this.options.maxStraight
-    const extension = this.results[step.arm].extension
-    return extension === null ? angle >= this.options.minBendAlone : angle >= extension + this.options.minBend
+    // Start poses sit near 0°; some movements read negative when the arm goes the other way.
+    if (step.pose === 'start') return Math.abs(angle) <= this.limits.maxStart
+    const start = this.results[step.arm].start
+    return start === null ? angle >= this.limits.minEndAlone : angle >= start + this.limits.minChange
   }
 
   private record(held: number) {
     const step = this.steps[this.stepIndex]
-    const result = this.results[step.arm]
-    if (step.movement === 'straighten') result.extension = held
-    else result.flexion = held
+    this.results[step.arm][step.pose] = held
     this.lastReading = held
     this.enter('celebrate')
   }

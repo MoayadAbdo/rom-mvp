@@ -2,7 +2,8 @@ import * as ort from 'onnxruntime-web'
 import { TargetLock } from '../../features/body/TargetLock'
 import { fetchModels, type OnProgress } from './fetchModel'
 import { PersonFinder } from './PersonFinder'
-import { RtmPoseTracker } from './RtmPoseTracker'
+import { RtmPoseTracker, SMALL_INPUT } from './RtmPoseTracker'
+import type { InputSize } from './rtmImage'
 import { Rtmw3dTracker } from './Rtmw3dTracker'
 import type { TensorFactory } from './tensor'
 
@@ -25,9 +26,10 @@ export async function createRtmPoseTracker(
   poseUrl: string,
   device: Device = 'gpu',
   onProgress?: OnProgress,
+  size: InputSize = SMALL_INPUT,
 ) {
   const { finder, pose } = await load(detectorUrl, poseUrl, device, onProgress)
-  return new RtmPoseTracker(finder, pose, tensor, new TargetLock())
+  return new RtmPoseTracker(finder, pose, tensor, new TargetLock(), size)
 }
 
 /** Just the person finder, for testing how people are picked. */

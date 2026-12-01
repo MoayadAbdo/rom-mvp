@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import type { Side } from '../features/elbow/elbowAngle'
-import type { Check } from '../features/elbow/elbowChecks'
-import { ELBOW_NORMAL } from '../features/elbow/elbowNorms'
+import type { Side } from '../features/body/side'
+import { MOVEMENT_ORDER, MOVEMENTS } from '../features/movements/catalog'
+import type { Check } from '../features/movements/movementChecks'
+import type { MovementId, MovementSpec } from '../features/movements/types'
 import type { SessionState } from '../features/rom/RomSession'
-import { armName, MOVEMENT_TEXT } from '../features/rom/prompts'
+import { armName } from '../features/rom/prompts'
 import { MoveGuide } from './MoveGuide'
 
 const deg = (v: number | null) => (v === null ? '–' : `${Math.round(v)}°`)
@@ -14,15 +15,31 @@ const ARM_CHOICES: Record<string, Side[]> = {
   right: ['right'],
 }
 
-function Intro({ onBegin }: { onBegin: (arms: Side[]) => void }) {
+interface IntroProps {
+  spec: MovementSpec
+  onMovement: (id: MovementId) => void
+  onBegin: (arms: Side[]) => void
+}
+
+function Intro({ spec, onMovement, onBegin }: IntroProps) {
   const [arms, setArms] = useState('both')
+  const stance = spec.view === 'side' ? 'Stand side-on to the camera' : 'Face the camera'
   return (
     <>
-      <MoveGuide />
-      <h2>Elbow range of motion</h2>
+      <MoveGuide figure={spec.figure} normalEnd={spec.normal?.end} />
+      <h2>{spec.name}</h2>
       <p>
-        You'll straighten and bend each arm, holding each position for 3 seconds. A voice guides you through it.
+        {stance}. For each arm you'll hold the starting position, then move as far as you can, holding each for 3
+        seconds. A voice guides you through it.
       </p>
+      <label className="field">
+        What to measure
+        <select value={spec.id} onChange={(e) => onMovement(e.target.value as MovementId)}>
+          {MOVEMENT_ORDER.map((id) => (
+            <option key={id} value={id}>{MOVEMENTS[id].name}</option>
+          ))}
+        </select>
+      </label>
       <label className="field">
         Arms to measure
         <select value={arms} onChange={(e) => setArms(e.target.value)}>
@@ -48,7 +65,7 @@ function CheckIcon({ ok }: { ok: boolean }) {
 }
 
 function Setup({ session, checks }: { session: SessionState; checks: Check[] }) {
-  const allOk = checks.every((c) => c.ok)
+  const allOk = checks.length > 0 && checks.every((c) => c.ok)
   return (
     <>
       <p className="step-count">{session.arm && armName(session.arm)}</p>
@@ -69,9 +86,9 @@ function Setup({ session, checks }: { session: SessionState; checks: Check[] }) 
   )
 }
 
-function Step({ session, onSkip }: { session: SessionState; onSkip: () => void }) {
+function Step({ session, spec, onSkip }: { session: SessionState; spec: MovementSpec; onSkip: () => void }) {
   const step = session.steps[session.stepIndex]
-  const text = MOVEMENT_TEXT[step.movement]
+  const text = spec[step.pose]
   const done = session.phase === 'celebrate'
   const fill = done ? 1 : session.holdProgress
   const holding = session.holdProgress > 0
@@ -95,28 +112,25 @@ function Step({ session, onSkip }: { session: SessionState; onSkip: () => void }
   )
 }
 
-function Results({ session, onRestart }: { session: SessionState; onRestart: () => void }) {
+function Results({ session, spec, onRestart }: { session: SessionState; spec: MovementSpec; onRestart: () => void }) {
   const arms = [...new Set(session.steps.map((s) => s.arm))]
   return (
     <>
       <h2>Results</h2>
+      <p className="step-count">{spec.name}</p>
       <div className="results">
         {arms.map((arm) => {
-          const r = session.results[arm]
+          const { start, end } = session.results[arm]
+          const range = start !== null && end !== null ? { start, end } : undefined
           return (
             <section key={arm} className="result-arm">
-              <MoveGuide
-                range={r.extension !== null && r.flexion !== null ? { extension: r.extension, flexion: r.flexion } : undefined}
-              />
+              <MoveGuide figure={spec.figure} normalEnd={spec.normal?.end} range={range} />
               <h3>{armName(arm)}</h3>
               <table className="rom-result">
                 <tbody>
-                  <tr><th>Straightest</th><td>{deg(r.extension)}</td></tr>
-                  <tr><th>Most bent</th><td>{deg(r.flexion)}</td></tr>
-                  <tr>
-                    <th>Range</th>
-                    <td>{r.extension !== null && r.flexion !== null ? deg(r.flexion - r.extension) : '–'}</td>
-                  </tr>
+                  <tr><th>{spec.start.result}</th><td>{deg(start)}</td></tr>
+                  <tr><th>{spec.end.result}</th><td>{deg(end)}</td></tr>
+                  <tr><th>Range</th><td>{range ? deg(range.end - range.start) : '–'}</td></tr>
                 </tbody>
               </table>
             </section>
@@ -124,7 +138,10 @@ function Results({ session, onRestart }: { session: SessionState; onRestart: () 
         })}
       </div>
       <p className="norm">
-        Typical adult: {ELBOW_NORMAL.extension}–{ELBOW_NORMAL.flexion}° ({ELBOW_NORMAL.source}). A dash means the step was skipped.
+        {spec.normal
+          ? `Typical adult: ${spec.normal.start}–${spec.normal.end}° (${spec.normal.source}).`
+          : 'No typical adult value is listed for this movement.'}{' '}
+        A dash means the step was skipped.
       </p>
       <button className="primary" onClick={onRestart}>
         Measure again
@@ -135,21 +152,23 @@ function Results({ session, onRestart }: { session: SessionState; onRestart: () 
 
 interface Props {
   session: SessionState
+  spec: MovementSpec
   checks: Check[]
+  onMovement: (id: MovementId) => void
   onBegin: (arms: Side[]) => void
   onSkip: () => void
   onRestart: () => void
 }
 
 /** The right-hand panel: what to do now, for each part of the assessment. */
-export function SidePanel({ session, checks, onBegin, onSkip, onRestart }: Props) {
+export function SidePanel({ session, spec, checks, onMovement, onBegin, onSkip, onRestart }: Props) {
+  const inStep = session.phase === 'step' || session.phase === 'celebrate' || session.phase === 'switch'
   return (
     <aside className="panel">
-      {session.phase === 'intro' && <Intro onBegin={onBegin} />}
+      {session.phase === 'intro' && <Intro spec={spec} onMovement={onMovement} onBegin={onBegin} />}
       {session.phase === 'setup' && <Setup session={session} checks={checks} />}
-      {(session.phase === 'step' || session.phase === 'celebrate' || session.phase === 'switch') &&
-        session.steps[session.stepIndex] && <Step session={session} onSkip={onSkip} />}
-      {session.phase === 'results' && <Results session={session} onRestart={onRestart} />}
+      {inStep && session.steps[session.stepIndex] && <Step session={session} spec={spec} onSkip={onSkip} />}
+      {session.phase === 'results' && <Results session={session} spec={spec} onRestart={onRestart} />}
     </aside>
   )
 }

@@ -1,0 +1,131 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { MOVEMENTS } from '../build-tests/features/movements/catalog.js'
+import { movementChecks } from '../build-tests/features/movements/movementChecks.js'
+import {
+  armOutTowardCamera,
+  shoulderAdduction2D,
+  shoulderExtension2D,
+  shoulderExternalRotation2D,
+  shoulderInternalRotation2D,
+} from '../build-tests/features/shoulder/shoulderPlanes.js'
+import { bestSustained } from '../build-tests/features/rom/ZoneHold.js'
+
+const ASPECT = 16 / 9
+const point = (x, y, visibility = 0.9) => ({ x, y, z: 0, visibility })
+const blank = () => Array.from({ length: 33 }, () => point(0.5, 0.5, 0))
+const rad = (deg) => (deg * Math.PI) / 180
+/** Picture point `len` (in picture heights) from `from`, at `deg` from straight down toward +x. */
+const toward = (from, deg, len) => point(from.x + (len * Math.sin(rad(deg))) / ASPECT, from.y + len * Math.cos(rad(deg)))
+const close = (actual, expected, tol = 0.5) =>
+  assert.ok(Math.abs(actual - expected) <= tol, `expected ${expected}, got ${actual}`)
+
+/**
+ * Side-on, right arm toward the camera. `facing` +1 = looking at the picture's right.
+ * `arm` = upper arm angle from straight down, toward the face (forward) when positive.
+ * `forearm` = forearm angle from straight down, forward when positive.
+ */
+function sideOn({ facing = 1, arm = 0, forearm = arm, nose = true } = {}) {
+  const p = blank()
+  const shoulder = point(0.5, 0.4)
+  p[11] = point(0.5, 0.4)
+  p[12] = shoulder
+  p[23] = point(0.5, 0.7)
+  p[24] = point(0.5, 0.7)
+  p[0] = nose ? point(0.5 + facing * 0.05, 0.3) : point(0.5, 0.3, 0)
+  p[14] = toward(shoulder, facing * arm, 0.16)
+  p[16] = toward(p[14], facing * forearm, 0.14)
+  p[13] = p[14]
+  p[15] = p[16]
+  return p
+}
+
+/** Facing the camera; the left arm (picture right) at `arm` degrees, outward when positive. */
+function front(arm) {
+  const p = blank()
+  p[0] = point(0.5, 0.3)
+  p[11] = point(0.56, 0.4)
+  p[12] = point(0.44, 0.4)
+  p[23] = point(0.56, 0.7)
+  p[24] = point(0.44, 0.7)
+  p[13] = toward(p[11], arm, 0.16)
+  p[15] = toward(p[13], arm, 0.14)
+  p[14] = toward(p[12], 0, 0.16)
+  p[16] = toward(p[14], 0, 0.14)
+  return p
+}
+
+test('extension reads the backward raise, whichever way the person faces', () => {
+  for (const facing of [1, -1]) {
+    close(shoulderExtension2D(sideOn({ facing, arm: -50 }), 'right', ASPECT), 50)
+    close(shoulderExtension2D(sideOn({ facing, arm: 0 }), 'right', ASPECT), 0)
+  }
+})
+
+test('extension reads negative when the arm is in front, even raised over the top', () => {
+  close(shoulderExtension2D(sideOn({ arm: 40 }), 'right', ASPECT), -40)
+  close(shoulderExtension2D(sideOn({ arm: 170 }), 'right', ASPECT), -170)
+  // Just past straight up still counts as forward, not as a huge backward raise.
+  close(shoulderExtension2D(sideOn({ arm: 190 }), 'right', ASPECT), -190)
+})
+
+test('extension is unknown without the face', () => {
+  assert.ok(Number.isNaN(shoulderExtension2D(sideOn({ arm: -50, nose: false }), 'right', ASPECT)))
+})
+
+test('adduction reads the arm across the body, negative out to the side', () => {
+  close(shoulderAdduction2D(front(-30), 'left', ASPECT), 30)
+  close(shoulderAdduction2D(front(0), 'left', ASPECT), 0)
+  close(shoulderAdduction2D(front(60), 'left', ASPECT), -60)
+  // Raised out to the side and over the head is not adduction.
+  close(shoulderAdduction2D(front(175), 'left', ASPECT), -175)
+})
+
+test('rotation at 90/90: forearm forward 0, up = external, down = internal', () => {
+  const at = (forearm) => sideOn({ arm: 90, forearm })
+  close(shoulderExternalRotation2D(at(90), 'right', ASPECT), 0)
+  close(shoulderExternalRotation2D(at(180), 'right', ASPECT), 90)
+  close(shoulderExternalRotation2D(at(200), 'right', ASPECT), 110)
+  close(shoulderInternalRotation2D(at(20), 'right', ASPECT), 70)
+  close(shoulderInternalRotation2D(at(-10), 'right', ASPECT), 100)
+  close(shoulderInternalRotation2D(at(180), 'right', ASPECT), -90)
+  for (const facing of [1, -1]) close(shoulderExternalRotation2D(sideOn({ facing, arm: 90, forearm: 150 }), 'right', ASPECT), 60)
+})
+
+/** Side-on with the upper arm out to the side toward the camera: elbow level, upper arm short. */
+function armOut({ drop = 0, shortBy = 0.05 } = {}) {
+  const p = sideOn({ arm: 90, forearm: 90 })
+  p[14] = point(0.5 + shortBy / ASPECT, 0.4 + drop)
+  p[16] = toward(p[14], 90, 0.14)
+  return p
+}
+
+test('arm out toward the camera: level and short upper arm only', () => {
+  assert.equal(armOutTowardCamera(armOut(), 'right', ASPECT), true)
+  assert.equal(armOutTowardCamera(armOut({ drop: 0.12 }), 'right', ASPECT), false, 'elbow dropped')
+  assert.equal(armOutTowardCamera(sideOn({ arm: 90, forearm: 90 }), 'right', ASPECT), false, 'arm forward, not out')
+})
+
+test('rotation and extension add the face and arm position checks', () => {
+  const ids = (checks) => checks.map((c) => c.id)
+  const er = movementChecks(armOut(), MOVEMENTS['shoulder-external-rotation'], 'right', ASPECT)
+  assert.ok(ids(er).includes('facing') && ids(er).includes('position'))
+  assert.equal(er.find((c) => c.id === 'position').ok, true)
+  const ext = movementChecks(sideOn({ nose: false }), MOVEMENTS['shoulder-extension'], 'right', ASPECT)
+  assert.equal(ext.find((c) => c.id === 'facing').ok, false)
+  assert.ok(!ids(movementChecks(front(0), MOVEMENTS['shoulder-abduction'], 'left', ASPECT)).includes('position'))
+})
+
+test('start readings keep the position nearest 0°, from either side', () => {
+  const samples = [-12, -12, -12, -4, -4, -4, 9, 9, 9].map((angle, i) => ({ t: i * 100, angle }))
+  assert.equal(bestSustained(samples, 250, 'nearZero'), -4)
+})
+
+test('adduction is measured from the spine line, so narrower hips do not move 0°', () => {
+  for (const arm of [-40, 0, 30]) {
+    const p = front(arm)
+    p[23] = point(0.54, 0.7)
+    p[24] = point(0.46, 0.7)
+    close(shoulderAdduction2D(p, 'left', ASPECT), -arm)
+  }
+})

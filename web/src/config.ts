@@ -1,12 +1,14 @@
 const BASE = import.meta.env.BASE_URL
 const MEDIAPIPE_MODELS = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker'
 
-export type EngineName = 'rtmpose' | 'mediapipe-heavy' | 'mediapipe-full'
+export type EngineName = 'rtmpose' | 'rtmpose-light' | 'mediapipe-heavy' | 'mediapipe-full'
 
 // Tested on 200 hand-labeled arms (median error / within 10°):
 // RTMPose-m 4.0° / 88%, MediaPipe heavy 5.1° / 79%, MediaPipe full 5.6° / 66%.
+// RTMPose-m at 384×288 beat 256×192 on shoulder photos (−1.1°) and side videos (−0.5 to −1.3°).
 export const ENGINES: Record<EngineName, { label: string }> = {
   rtmpose: { label: 'RTMPose (most accurate)' },
+  'rtmpose-light': { label: 'RTMPose light (earlier default)' },
   'mediapipe-heavy': { label: 'MediaPipe heavy' },
   'mediapipe-full': { label: 'MediaPipe full (fastest)' },
 }
@@ -16,10 +18,13 @@ export const MEDIAPIPE_URLS = {
   'mediapipe-full': `${MEDIAPIPE_MODELS}/pose_landmarker_full/float16/1/pose_landmarker_full.task`,
 } as const
 
-export const RTM_URLS = {
-  detector: `${BASE}models/rtmdet-nano.onnx`,
-  pose: `${BASE}models/rtmpose-m.onnx`,
-}
+export const RTM_DETECTOR_URL = `${BASE}models/rtmdet-nano.onnx`
+
+/** The same RTMPose-m joints model, made for two input sizes (width × height in pixels). */
+export const RTM_POSE_MODELS = {
+  rtmpose: { url: `${BASE}models/rtmpose-m-384.onnx`, size: { width: 288, height: 384 } },
+  'rtmpose-light': { url: `${BASE}models/rtmpose-m.onnx`, size: { width: 192, height: 256 } },
+} as const
 
 export const WASM_PATH = `${BASE}wasm`
 

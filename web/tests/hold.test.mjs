@@ -35,5 +35,5 @@ test('best sustained: a brief spike does not win, a reached limit held 0.5 s doe
     samples.push({ t: at(i), angle: i === 20 ? 175 : creep })
   }
   assert.equal(bestSustained(samples, 500, 'max'), 140)
-  assert.equal(bestSustained(samples.map((s) => ({ ...s, angle: 200 - s.angle })), 500, 'min'), 60)
+  assert.equal(bestSustained(samples.map((s) => ({ ...s, angle: 200 - s.angle })), 500, 'nearZero'), 60)
 })

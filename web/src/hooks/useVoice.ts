@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { MovementSpec } from '../features/movements/types'
 import type { SessionState } from '../features/rom/RomSession'
 import { spokenPrompt } from '../features/rom/prompts'
 import { browserSpeech, Speaker } from '../features/voice/Speaker'
@@ -9,13 +10,13 @@ const WARN_AFTER_MS = 1500
 const WARN_GAP_MS = 6000
 
 /** Speaks each new step, and position warnings that persist. */
-export function useVoice(session: SessionState, firstIssue: string | null) {
+export function useVoice(session: SessionState, spec: MovementSpec, firstIssue: string | null) {
   const speaker = useRef(new Speaker(browserSpeech()))
   const [muted, setMuted] = useState(false)
 
   const key = `${session.phase}:${session.stepIndex}`
   useEffect(() => {
-    const prompt = spokenPrompt(session)
+    const prompt = spokenPrompt(session, spec)
     if (prompt) speaker.current.say(prompt, { interrupt: true })
     // Only when the phase or step changes, not on every hold update.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -36,6 +37,7 @@ export function useVoice(session: SessionState, firstIssue: string | null) {
 
   /** Browsers only allow speech after a tap; call this from the Start button. */
   const unlock = useCallback(() => speaker.current.say(' '), [])
+  const say = useCallback((text: string) => speaker.current.say(text, { interrupt: true }), [])
 
-  return { muted, toggleMute, unlock }
+  return { muted, toggleMute, unlock, say }
 }

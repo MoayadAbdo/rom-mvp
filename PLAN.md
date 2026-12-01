@@ -99,6 +99,38 @@ Readings skip frames where the arm isn't seen, unless that lasts more than 0.5 s
 
 To compare live: `?readings=smoothed` and `?holds=old`. Tools: `tools/compare_holds.mjs`, `replay_holds.mjs`, `score_penn.mjs`, `tune_stabilizer.mjs`.
 
+## Shoulder movements (2026-11-30)
+
+New: backward raise (extension, side view), across the body (adduction, front view), turn out and turn in (external and internal rotation, side view, arm out at shoulder height pointing at the camera, elbow bent, forearm forward = 0°).
+Angles are signed against the trunk line (shoulder → hip): negative means the arm went the other way, so a forward raise can never count as a backward one. Facing comes from the nose and needs the nose at least 0.08 × torso length off the shoulders (on 376 labeled people: keeps 92%, never wrong).
+
+Default model is now RTMPose-m 384×288; the 256×192 one stays in the menu as "RTMPose light".
+
+Photos: COCO people cropped one at a time; label = the app's own angle on the human-labeled points. Val pictures are unseen by RTMPose; train pictures were in its training, so their numbers are optimistic.
+
+| Movement, RTMPose 384×288 | Val: measured, median, within 10°, right direction | Train (optimistic) |
+|---|---|---|
+| Extension | 59/67 arms, 3.0°, 93%, 100% | 85/92, 3.3°, 92%, 100% |
+| Adduction | 117/136, 2.4°, 98%, 98% | 138/150, 2.6°, 95%, 100% |
+| Rotation | 5/5, 2.2°, 100%, 100% | 32/38, 3.9°, 94%, 100% |
+
+MediaPipe heavy on the same val arms: extension 4.9°, adduction 3.9° (only 75/136 measured), rotation 7.0°.
+Extension and adduction only need hip, shoulder and elbow seen (the wrist is often hidden across the body): 117 instead of 99 adduction arms, same error.
+
+Still-arm hold clips (10 s shaky video of each photo, app hold rule, 384×288):
+
+| | Finished | Reading error (median / worst) |
+|---|---|---|
+| Extension start / end | 5/6, 6/6 | 1.7° / 6.4°, 2.0° / 4.3° |
+| Adduction start / end | 6/6, 5/6 | 4.7° / 7.1°, 3.1° / 5.4° |
+| Rotation start / out / in | 2/5, 3/3, 2/5 | 1.8°, 0.6° / 0.8°, 4.1° |
+
+Rotation is the weak one: when the upper arm points at the camera the model's elbow is less sure, so the arm-position check or the facing drops out and holds don't finish. COCO has no real 90/90 poses (5 of 18 picked photos weren't the test pose even by their labels), so rotation needs a recorded test with someone in the real position.
+Textbook check (Pedretti OT, Ch. 7, sent 2026-12-01): abduction and adduction now use a 0° line parallel to the spine, where the goniometer goes. The same-side shoulder→hip line leaned in by a median 8.5° on 4,954 upright COCO arms facing the camera, so side raises read about 8° high. Model error with the spine line: abduction 2.8° median on 103 val arms (same-side line 3.2°), adduction 2.7°. The form lists no normal value for adduction, so none is shown. Movements use the book names, in the form's order.
+Left out on the therapist's marked-up form: horizontal abduction/adduction, the alternative rotation positions, thumb CM flexion/extension, palmar and radial abduction, opposition, and finger abduction/adduction. Kept for the hand: thumb MP and IP; finger MP 0–90, PIP 0–100, DIP 0–90 for all four fingers.
+
+Tools: `tools/select_planes.py`, `make_plane_sequences.py` (main tree), `score_planes.mjs`, `replay_planes.mjs` (shoulder tree).
+
 ## Angle formula
 
 ```
