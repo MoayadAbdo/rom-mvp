@@ -7,7 +7,14 @@ interface Point {
 }
 
 interface FigureSpec {
-  body: 'side' | 'front'
+  /** 'none' = just the forearm and hand (wrist figures). */
+  body: 'side' | 'front' | 'none'
+  /** A table edge drawn under the forearm (path). */
+  table?: string
+  /** Draw the still part (upperArm) as body, so only the moving hand stands out. */
+  stillAsBody?: boolean
+  /** A faint head and body beside the forearm, to show where the arm goes. */
+  person?: boolean
   /** Drawing area; shoulder figures get room above the head for a raised arm. */
   viewBox: string
   /** The joint the moving part turns around. */
@@ -27,6 +34,36 @@ interface FigureSpec {
   zero?: number
   /** -1 draws readings the other way: backward, or in across the body. */
   direction?: 1 | -1
+}
+
+/** Wrist figures: the forearm drawn still, the hand turning at the wrist. */
+function wristFigure(setup: 'up' | 'table', way: 1 | -1, end: number, kind: 'side' | 'top' = 'side'): FigureSpec {
+  const up = setup === 'up'
+  return {
+    body: 'none',
+    stillAsBody: true,
+    person: up,
+    viewBox: '0 0 200 250',
+    table: up ? 'M 40 236 L 160 236' : kind === 'side' ? 'M 10 142 L 122 142 L 122 210' : undefined,
+    pivot: up ? { x: 100, y: 135 } : { x: 125, y: 130 },
+    upperArm: up ? [{ x: 100, y: 225 }, { x: 100, y: 135 }] : [{ x: 30, y: 130 }, { x: 125, y: 130 }],
+    length: 58,
+    demo: { start: [20, 0], end: [0, end] },
+    radius: 36,
+    zero: up ? 180 : 90,
+    direction: way,
+  }
+}
+
+const WRIST_FIGURES: Record<Extract<Figure, `wrist-${string}`>, FigureSpec> = {
+  'wrist-up-flex': wristFigure('up', -1, 75),
+  'wrist-up-ext': wristFigure('up', 1, 65),
+  'wrist-up-ulnar': wristFigure('up', -1, 28),
+  'wrist-up-radial': wristFigure('up', 1, 18),
+  'wrist-table-flex': wristFigure('table', -1, 75),
+  'wrist-table-ext': wristFigure('table', 1, 65),
+  'wrist-table-ulnar': wristFigure('table', -1, 28, 'top'),
+  'wrist-table-radial': wristFigure('table', 1, 18, 'top'),
 }
 
 const FIGURES: Record<Figure, FigureSpec> = {
@@ -87,6 +124,7 @@ const FIGURES: Record<Figure, FigureSpec> = {
     radius: 34,
     zero: 90,
   },
+...WRIST_FIGURES,
   'shoulder-turn-down': {
     body: 'side',
     viewBox: '0 0 200 250',
@@ -178,8 +216,17 @@ export function MoveGuide({ figure, pose, range, normalEnd = null }: Props) {
     <svg className="guide" viewBox={f.viewBox} role="img" aria-label={label}>
       {normalEnd !== null && <path className="guide-normal" d={arc(f.pivot, drawn(0), drawn(normalEnd), f.radius)} />}
       {range && <path className="guide-range" d={arc(f.pivot, drawn(range.start), drawn(range.end), f.radius)} />}
-      {f.body === 'side' ? <SideBody /> : <FrontBody />}
-      {f.upperArm && <Limb a={f.upperArm[0]} b={f.upperArm[1]} />}
+      {f.person && (
+        <g className="guide-person">
+          <circle cx="58" cy="118" r="17" />
+          <rect x="30" y="142" width="56" height="86" rx="14" />
+        </g>
+      )}
+      {f.table && <path className="guide-table" d={f.table} />}
+      {f.body === 'side' && <SideBody />}
+      {f.body === 'front' && <FrontBody />}
+      {f.upperArm && f.stillAsBody && <path className="guide-legs guide-forearm" d={`M ${f.upperArm[0].x} ${f.upperArm[0].y} L ${f.upperArm[1].x} ${f.upperArm[1].y}`} />}
+      {f.upperArm && !f.stillAsBody && <Limb a={f.upperArm[0]} b={f.upperArm[1]} />}
       {f.armTowardViewer && <circle className="guide-hand" cx={f.pivot.x} cy={f.pivot.y} r="10" />}
       <g className={pose ? 'swing play' : 'swing'} style={swing}>
         <Limb a={f.pivot} b={hand} />

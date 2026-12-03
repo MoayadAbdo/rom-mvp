@@ -1,6 +1,7 @@
 import { ARM, elbowFlexion2D, elbowFlexion3D } from '../elbow/elbowAngle'
 import { SHOULDER_MOVEMENTS } from './shoulderMovements'
-import type { MovementId, MovementSpec } from './types'
+import type { MovementId, MovementSpec, WristSetup } from './types'
+import { isWrist, WRIST_MOVEMENTS } from './wristMovements'
 
 const HIP = { left: 23, right: 24 } as const
 
@@ -34,6 +35,7 @@ export const MOVEMENTS: Record<MovementId, MovementSpec> = {
     figure: 'elbow',
   },
   ...SHOULDER_MOVEMENTS,
+  ...WRIST_MOVEMENTS.upright,
 }
 
 // Same order as the OT recording form (Pedretti, Fig. 7-5).
@@ -45,10 +47,22 @@ export const MOVEMENT_ORDER: MovementId[] = [
   'shoulder-internal-rotation',
   'shoulder-external-rotation',
   'elbow-flexion',
+  'wrist-flexion',
+  'wrist-extension',
+  'wrist-ulnar-deviation',
+  'wrist-radial-deviation',
 ]
 
-/** Starting movement: ?movement=shoulder-flexion in the address picks one. */
-export function initialMovement(search: string): MovementId {
-  const wanted = new URLSearchParams(search).get('movement')
-  return wanted && wanted in MOVEMENTS ? (wanted as MovementId) : 'elbow-flexion'
+/** Starting movement within a joint: ?movement=… in the address if it belongs to it, else the joint's first. */
+export function initialMovement(search: string, movements: MovementId[]): MovementId {
+  const wanted = new URLSearchParams(search).get('movement') as MovementId | null
+  return wanted && movements.includes(wanted) ? wanted : movements[0]
+}
+
+/** The movement as measured in the chosen wrist setup (other movements have one setup). */
+export const movementSpec = (id: MovementId, setup: WristSetup): MovementSpec => (isWrist(id) ? WRIST_MOVEMENTS[setup][id] : MOVEMENTS[id])
+
+/** Wrist setup: ?wrist=table in the address picks the textbook one; upright is the default. */
+export function initialWristSetup(search: string): WristSetup {
+  return new URLSearchParams(search).get('wrist') === 'table' ? 'table' : 'upright'
 }

@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import type { Side } from '../features/body/side'
-import { MOVEMENT_ORDER, MOVEMENTS } from '../features/movements/catalog'
+import { MOVEMENTS } from '../features/movements/catalog'
 import type { Check } from '../features/movements/movementChecks'
-import type { MovementId, MovementSpec } from '../features/movements/types'
+import type { MovementId, MovementSpec, WristSetup } from '../features/movements/types'
 import type { SessionState } from '../features/rom/RomSession'
 import { armName } from '../features/rom/prompts'
 import { MoveGuide } from './MoveGuide'
@@ -17,13 +17,18 @@ const ARM_CHOICES: Record<string, Side[]> = {
 
 interface IntroProps {
   spec: MovementSpec
+  movements: MovementId[]
+  wristSetup: WristSetup
   onMovement: (id: MovementId) => void
+  onWristSetup: (setup: WristSetup) => void
   onBegin: (arms: Side[]) => void
 }
 
-function Intro({ spec, onMovement, onBegin }: IntroProps) {
+const STANCE = { side: 'Stand side-on to the camera', front: 'Face the camera', hand: 'Sit with your forearm and hand in view' }
+
+function Intro({ spec, movements, wristSetup, onMovement, onWristSetup, onBegin }: IntroProps) {
   const [arms, setArms] = useState('both')
-  const stance = spec.view === 'side' ? 'Stand side-on to the camera' : 'Face the camera'
+  const stance = spec.stance ?? STANCE[spec.view]
   return (
     <>
       <MoveGuide figure={spec.figure} normalEnd={spec.normal?.end} />
@@ -32,14 +37,25 @@ function Intro({ spec, onMovement, onBegin }: IntroProps) {
         {stance}. For each arm you'll hold the starting position, then move as far as you can, holding each for 3
         seconds. A voice guides you through it.
       </p>
-      <label className="field">
-        What to measure
-        <select value={spec.id} onChange={(e) => onMovement(e.target.value as MovementId)}>
-          {MOVEMENT_ORDER.map((id) => (
-            <option key={id} value={id}>{MOVEMENTS[id].name}</option>
-          ))}
-        </select>
-      </label>
+      {movements.length > 1 && (
+        <label className="field">
+          What to measure
+          <select value={spec.id} onChange={(e) => onMovement(e.target.value as MovementId)}>
+            {movements.map((id) => (
+              <option key={id} value={id}>{MOVEMENTS[id].name}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      {spec.usesHand && (
+        <label className="field">
+          Wrist setup
+          <select value={wristSetup} onChange={(e) => onWristSetup(e.target.value as WristSetup)}>
+            <option value="upright">Upright, camera in front</option>
+            <option value="table">On the table (textbook)</option>
+          </select>
+        </label>
+      )}
       <label className="field">
         Arms to measure
         <select value={arms} onChange={(e) => setArms(e.target.value)}>
@@ -154,18 +170,21 @@ interface Props {
   session: SessionState
   spec: MovementSpec
   checks: Check[]
+  movements: MovementId[]
+  wristSetup: WristSetup
   onMovement: (id: MovementId) => void
+  onWristSetup: (setup: WristSetup) => void
   onBegin: (arms: Side[]) => void
   onSkip: () => void
   onRestart: () => void
 }
 
 /** The right-hand panel: what to do now, for each part of the assessment. */
-export function SidePanel({ session, spec, checks, onMovement, onBegin, onSkip, onRestart }: Props) {
+export function SidePanel({ session, spec, checks, movements, wristSetup, onMovement, onWristSetup, onBegin, onSkip, onRestart }: Props) {
   const inStep = session.phase === 'step' || session.phase === 'celebrate' || session.phase === 'switch'
   return (
     <aside className="panel">
-      {session.phase === 'intro' && <Intro spec={spec} onMovement={onMovement} onBegin={onBegin} />}
+      {session.phase === 'intro' && <Intro spec={spec} movements={movements} wristSetup={wristSetup} onMovement={onMovement} onWristSetup={onWristSetup} onBegin={onBegin} />}
       {session.phase === 'setup' && <Setup session={session} checks={checks} />}
       {inStep && session.steps[session.stepIndex] && <Step session={session} spec={spec} onSkip={onSkip} />}
       {session.phase === 'results' && <Results session={session} spec={spec} onRestart={onRestart} />}

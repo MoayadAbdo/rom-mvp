@@ -9,7 +9,14 @@ export type MovementId =
   | 'shoulder-adduction'
   | 'shoulder-external-rotation'
   | 'shoulder-internal-rotation'
-export type View = 'side' | 'front'
+  | 'wrist-flexion'
+  | 'wrist-extension'
+  | 'wrist-ulnar-deviation'
+  | 'wrist-radial-deviation'
+/** How the person stands to the camera; 'hand' = only the forearm and hand matter. */
+export type View = 'side' | 'front' | 'hand'
+/** Wrist setups to compare: forearm on the table (textbook), or upright with the camera in front. */
+export type WristSetup = 'table' | 'upright'
 /** Each movement is measured at two held poses: where it starts and as far as it goes. */
 export type Pose = 'start' | 'end'
 export type Figure =
@@ -20,6 +27,14 @@ export type Figure =
   | 'shoulder-across'
   | 'shoulder-turn-up'
   | 'shoulder-turn-down'
+  | 'wrist-up-flex'
+  | 'wrist-up-ext'
+  | 'wrist-up-ulnar'
+  | 'wrist-up-radial'
+  | 'wrist-table-flex'
+  | 'wrist-table-ext'
+  | 'wrist-table-ulnar'
+  | 'wrist-table-radial'
 
 export interface PoseText {
   title: string
@@ -31,6 +46,8 @@ export interface PoseText {
 
 /** A body position the movement needs besides the camera setup, e.g. the arm out at shoulder height. */
 export interface PositionRule {
+  /** Short name, unique within a movement. */
+  id: string
   label: string
   fix: string
   ok(image: Point3D[], side: Side, aspect: number): boolean
@@ -52,7 +69,11 @@ export interface MovementSpec {
   headroom: boolean
   /** The angle's direction depends on which way the person faces, told from the nose. */
   needsFacing?: boolean
-  position?: PositionRule
+  positions?: PositionRule[]
+  /** Runs the hand model too (its points follow the body's in the picture-point list). */
+  usesHand?: boolean
+  /** How to stand or sit, shown before starting; defaults from the view. */
+  stance?: string
   start: PoseText
   end: PoseText
   /** The start pose only counts below this angle. */

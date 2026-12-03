@@ -4,12 +4,12 @@ import { createRoot } from 'react-dom/client'
 import { DemoInset } from '../src/components/DemoInset'
 import { SidePanel } from '../src/components/SidePanel'
 import { QualityBanner, StepOverlay } from '../src/components/StageOverlays'
-import { initialMovement, MOVEMENTS } from '../src/features/movements/catalog'
+import { MOVEMENTS, MOVEMENT_ORDER, initialMovement } from '../src/features/movements/catalog'
 import type { Check } from '../src/features/movements/movementChecks'
 import type { SessionState, StepDef } from '../src/features/rom/RomSession'
 import '../src/index.css'
 
-const spec = MOVEMENTS[initialMovement(location.search)]
+const spec = MOVEMENTS[initialMovement(location.search, MOVEMENT_ORDER)]
 const steps: StepDef[] = [
   { arm: 'left', pose: 'start' },
   { arm: 'left', pose: 'end' },
@@ -51,7 +51,10 @@ createRoot(document.getElementById('root')!).render(
           session={s}
           spec={spec}
           checks={checks}
+          movements={[spec.id]}
+          wristSetup="upright"
           onMovement={noop}
+          onWristSetup={noop}
           onBegin={noop}
           onSkip={noop}
           onRestart={noop}

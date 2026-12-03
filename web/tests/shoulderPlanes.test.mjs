@@ -109,11 +109,11 @@ test('arm out toward the camera: level and short upper arm only', () => {
 test('rotation and extension add the face and arm position checks', () => {
   const ids = (checks) => checks.map((c) => c.id)
   const er = movementChecks(armOut(), MOVEMENTS['shoulder-external-rotation'], 'right', ASPECT)
-  assert.ok(ids(er).includes('facing') && ids(er).includes('position'))
-  assert.equal(er.find((c) => c.id === 'position').ok, true)
+  assert.ok(ids(er).includes('facing') && ids(er).includes('position-arm-out'))
+  assert.equal(er.find((c) => c.id === 'position-arm-out').ok, true)
   const ext = movementChecks(sideOn({ nose: false }), MOVEMENTS['shoulder-extension'], 'right', ASPECT)
   assert.equal(ext.find((c) => c.id === 'facing').ok, false)
-  assert.ok(!ids(movementChecks(front(0), MOVEMENTS['shoulder-abduction'], 'left', ASPECT)).includes('position'))
+  assert.ok(!ids(movementChecks(front(0), MOVEMENTS['shoulder-abduction'], 'left', ASPECT)).includes('position-arm-out'))
 })
 
 test('start readings keep the position nearest 0°, from either side', () => {

@@ -40,8 +40,10 @@ export async function mediapipe(model: ModelName, mode: Mode, delegate: 'CPU' | 
   }
 }
 
-export async function rtm(size: 'm' | 'l', device: Device): Promise<Source> {
-  const tracker = await createRtmPoseTracker(`${DATA}/rtm/rtmdet/end2end.onnx`, `${DATA}/rtm/rtmpose-${size}/end2end.onnx`, device)
+/** RTMPose body: 'm' or 'l' at 256×192, 'm384' or 'l384' at 384×288. */
+export async function rtm(variant: string, device: Device): Promise<Source> {
+  const size = variant.endsWith('384') ? { width: 288, height: 384 } : undefined
+  const tracker = await createRtmPoseTracker(`${DATA}/rtm/rtmdet/end2end.onnx`, `${DATA}/rtm/rtmpose-${variant}/end2end.onnx`, device, undefined, size)
   return {
     async detect(canvas) {
       const { image } = await tracker.track(canvas, canvas.width, canvas.height)

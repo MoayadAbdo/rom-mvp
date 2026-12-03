@@ -26,6 +26,9 @@ export const RTM_POSE_MODELS = {
   'rtmpose-light': { url: `${BASE}models/rtmpose-m.onnx`, size: { width: 192, height: 256 } },
 } as const
 
+/** RTMPose-m hand (256×256), loaded only for wrist movements. */
+export const RTM_HAND_URL = `${BASE}models/rtmpose-hand.onnx`
+
 export const WASM_PATH = `${BASE}wasm`
 
 export { MIN_VISIBILITY } from './thresholds'

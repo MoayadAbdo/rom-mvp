@@ -10,6 +10,10 @@ import { shoulderPoints, shoulderRaise2D } from '../src/features/shoulder/should
 import type { Point3D } from '../src/geometry/types'
 import { AngleSmoother } from '../src/smoothing/AngleSmoother'
 import { runClips } from './clips'
+import { shakyFrame } from './shaky'
+import { runWristClips } from './wristClips'
+import { runHandCrops } from './handCrops'
+import { handModel, runHands } from './hands'
 import { runPeople } from './people'
 import { mediapipe, mirrorAveraged, rtm, rtmw3d, withHandWrist, type Source } from './sources'
 
@@ -25,7 +29,7 @@ const name = q.get('name') ?? 'result'
 const set = q.get('set') ?? 'coco-img'
 const ortDevice = (q.get('ortdevice') ?? 'gpu') as 'gpu' | 'cpu'
 const joint = q.get('joint') === 'shoulder' ? 'shoulder' : 'elbow'
-const label = `${sourceName === 'mp' ? `mediapipe-${model}` : `${sourceName}-${ortDevice}`}${mirror ? '+mirror' : ''}${handWrist ? '+handwrist' : ''}`
+const label = `${sourceName === 'mp' ? `mediapipe-${model}` : `${sourceName}-${ortDevice}`}${mirror ? '+mirror' : ''}${handWrist ? '+handwrist' : ''}${mode === 'handcrops' ? `hand-${q.get('hand') ?? 'rtm'} only` : ''}${mode === 'hands' ? ` + hand-${q.get('hand') ?? 'rtm'}${q.get('roi') ? ` (box: ${q.get('roi')})` : ''}` : ''}`
 const log = (msg: string) => console.log(`[harness] ${msg}`)
 
 const loadImage = (src: string) =>
@@ -41,7 +45,7 @@ async function makeSource(runningMode: 'IMAGE' | 'VIDEO'): Promise<Source> {
   const one = () => {
     if (sourceName === 'mp') return mediapipe(model, runningMode, delegate)
     if (sourceName === 'rtmw3d') return rtmw3d(ortDevice)
-    return rtm(sourceName === 'rtm-l' ? 'l' : 'm', ortDevice)
+    return rtm(sourceName.replace('rtm-', ''), ortDevice)
   }
   let source = mirror ? mirrorAveraged(await one(), await one()) : await one()
   if (handWrist) source = await withHandWrist(source, runningMode, delegate)
@@ -96,29 +100,6 @@ async function runImages() {
 
 interface Sequence { name: string; file: string; side: Side; label: number; frames: number; fps: number }
 
-/** Frame n of a shaky, noisy "video" of a still picture. Shifts, zoom and tilt keep angles the same. */
-function shakyFrame(canvas: HTMLCanvasElement, img: HTMLImageElement, n: number) {
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
-  const { width: w, height: h } = canvas
-  ctx.setTransform(1, 0, 0, 1, 0, 0)
-  ctx.fillStyle = '#000'
-  ctx.fillRect(0, 0, w, h)
-  ctx.translate(w / 2 + 0.06 * w * Math.sin(n / 9), h / 2 + 0.06 * h * Math.cos(n / 13))
-  ctx.rotate(0.05 * Math.sin(n / 17))
-  const zoom = 1.1 + 0.05 * Math.sin(n / 23)
-  ctx.scale(zoom, zoom)
-  ctx.drawImage(img, -w / 2, -h / 2)
-  ctx.setTransform(1, 0, 0, 1, 0, 0)
-  const pixels = ctx.getImageData(0, 0, w, h)
-  for (let i = 0; i < pixels.data.length; i += 4) {
-    const noise = (Math.random() - 0.5) * 20
-    pixels.data[i] += noise
-    pixels.data[i + 1] += noise
-    pixels.data[i + 2] += noise
-  }
-  ctx.putImageData(pixels, 0, 0)
-}
-
 async function runVideo() {
   const sequences: Sequence[] = await (await fetch(`${DATA}/${set}/sequences.json`)).json()
   const out = []
@@ -153,6 +134,9 @@ async function main() {
     const data =
       mode === 'video' ? await runVideo()
       : mode === 'people' ? await runPeople(set)
+      : mode === 'wristclips' ? await runWristClips(set, () => makeSource('VIDEO'), () => handModel(q.get('hand') ?? 'rtm', ortDevice))
+      : mode === 'handcrops' ? await runHandCrops(set, await handModel(q.get('hand') ?? 'rtm', ortDevice))
+      : mode === 'hands' ? await runHands(set, await makeSource('IMAGE'), await handModel(q.get('hand') ?? 'rtm', ortDevice), q.get('roi') ?? 'model')
       : mode === 'clips' ? await runClips(set, () => makeSource('VIDEO'))
       : await runImages()
     body = { model: label, delegate, data }

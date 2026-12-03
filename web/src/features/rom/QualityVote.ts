@@ -18,6 +18,12 @@ export class QualityVote {
     return bad < this.failShare * this.recent.length
   }
 
+  /** The agreed result so far, without adding a frame (true until enough frames say otherwise). */
+  current(): boolean {
+    const bad = this.recent.filter((r) => !r).length
+    return bad < this.failShare * this.recent.length || this.recent.length === 0
+  }
+
   reset(): void {
     this.recent = []
   }

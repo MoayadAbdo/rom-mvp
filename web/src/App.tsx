@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { CameraView } from './components/CameraView'
 import { Controls } from './components/Controls'
 import { DebugReadout } from './components/DebugReadout'
@@ -8,32 +8,50 @@ import { PeopleNote, QualityBanner, StepOverlay } from './components/StageOverla
 import { initialEngine, testSettings, type EngineName } from './config'
 import type { SideChoice } from './features/body/pickSide'
 import type { Side } from './features/body/side'
-import { initialMovement, MOVEMENTS } from './features/movements/catalog'
+import { initialMovement, initialWristSetup, movementSpec } from './features/movements/catalog'
 import { failing, type Camera } from './features/movements/movementChecks'
-import type { MovementId } from './features/movements/types'
+import { offered, type Joint } from './features/movements/joints'
+import type { MovementId, WristSetup } from './features/movements/types'
 import { useBrightness } from './hooks/useBrightness'
 import { useCamera } from './hooks/useCamera'
 import { useCameraTilt } from './hooks/useCameraTilt'
+import { useHandModel } from './hooks/useHandModel'
 import { useJointSession } from './hooks/useJointSession'
 import { usePoseLoop } from './hooks/usePoseLoop'
 import { usePoseTracker } from './hooks/usePoseTracker'
 import { useRomSession } from './hooks/useRomSession'
 import { useVoice } from './hooks/useVoice'
 import { clearOverlay, drawPose } from './overlay/drawPose'
+import { WithHand } from './vision/hand/WithHand'
 
-export default function App() {
+interface Props {
+  joint: Joint
+  onHome: () => void
+}
+
+/** The assessment for one joint: only its movements are offered. */
+export default function App({ joint, onHome }: Props) {
+  const [movements] = useState(() => offered(joint, location.search))
   const { videoRef, facing, toggleFacing, error } = useCamera()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [engine, setEngine] = useState<EngineName>(() => initialEngine(location.search))
-  const [movement, setMovement] = useState<MovementId>(() => initialMovement(location.search))
+  const [movement, setMovement] = useState<MovementId>(() => initialMovement(location.search, movements))
+  const [wristSetup, setWristSetup] = useState<WristSetup>(() => initialWristSetup(location.search))
   const [test] = useState(() => testSettings(location.search))
-  const spec = MOVEMENTS[movement]
-  const { tracker, error: loadError, progress } = usePoseTracker(engine)
+  const spec = movementSpec(movement, wristSetup)
+  const { tracker: body, error: loadError, progress } = usePoseTracker(engine)
+  // Wrist movements also run the hand model, on the measured arm's hand.
+  const { hand, error: handError } = useHandModel(spec.usesHand === true)
+  const withHand = useMemo(() => (body && hand ? new WithHand(body, hand) : null), [body, hand])
+  const tracker = spec.usesHand ? withHand : body
   const rom = useRomSession({ holds: test.holds })
   const s = rom.state
   const measuring = s.phase !== 'intro' && s.phase !== 'results'
   const sideChoice: SideChoice = measuring && s.arm ? s.arm : 'auto'
   const { angle, people, side, checks, debug, handleFrame } = useJointSession(spec, sideChoice)
+  useEffect(() => {
+    if (withHand) withHand.side = side
+  }, [withHand, side])
   const { tilt, requestPermission } = useCameraTilt()
   const brightness = useBrightness(videoRef)
 
@@ -62,15 +80,20 @@ export default function App() {
   }
 
   const loading = progress === null ? 'Loading model…' : `Loading model… ${Math.round(progress * 100)}%`
-  const status = error ?? loadError ?? (tracker ? null : loading)
+  const status = error ?? loadError ?? handError ?? (tracker ? null : body ? 'Loading hand model…' : loading)
   const step = s.phase === 'step' ? s.steps[s.stepIndex] : null
   const positionOk = checks.length > 0 && checks.every((c) => c.ok)
 
   return (
     <main>
-      <h1>
-        {spec.name} <span className="side">{side} arm</span>
-      </h1>
+      <header className="page-head">
+        <button className="back" onClick={onHome}>
+          All joints
+        </button>
+        <h1>
+          {spec.name} <span className="side">{side} arm</span>
+        </h1>
+      </header>
       <div className="stage">
         <div className="camera-col">
           <CameraView videoRef={videoRef} canvasRef={canvasRef} facing={facing} onPick={(x, y) => tracker?.lockAt(x, y)}>
@@ -89,7 +112,10 @@ export default function App() {
           session={s}
           spec={spec}
           checks={checks}
+          movements={movements}
+          wristSetup={wristSetup}
           onMovement={setMovement}
+          onWristSetup={setWristSetup}
           onBegin={begin}
           onSkip={rom.skip}
           onRestart={rom.restart}

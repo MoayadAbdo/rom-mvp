@@ -33,6 +33,7 @@ const FOREARM_FORWARD: PoseText = {
 }
 
 const ARM_OUT: PositionRule = {
+  id: 'arm-out',
   label: 'Arm out at shoulder height, toward the camera',
   fix: 'Raise your arm out to the side to shoulder height, pointing at the camera',
   ok: armOutTowardCamera,
@@ -148,7 +149,7 @@ export const SHOULDER_MOVEMENTS: Record<ShoulderId, MovementSpec> = {
     view: 'side',
     angle: shoulderExternalRotation2D,
     needsFacing: true,
-    position: ARM_OUT,
+    positions: [ARM_OUT],
     start: FOREARM_FORWARD,
     end: {
       title: 'Turn your forearm up',
@@ -167,7 +168,7 @@ export const SHOULDER_MOVEMENTS: Record<ShoulderId, MovementSpec> = {
     view: 'side',
     angle: shoulderInternalRotation2D,
     needsFacing: true,
-    position: ARM_OUT,
+    positions: [ARM_OUT],
     start: FOREARM_FORWARD,
     end: {
       title: 'Turn your forearm down',

@@ -1,5 +1,6 @@
 import { checkFraming, FRAMING_MESSAGES, type FramingRule } from '../../framing/checkFraming'
 import type { Point3D } from '../../geometry/types'
+import { MIN_VISIBILITY } from '../../thresholds'
 import { facingSign, nearSide } from '../body/nearSide'
 import type { Side } from '../body/side'
 import { FACE_CAMERA, MAX_SIDE_RATIO, MIN_FRONT_RATIO, shoulderRatio, TURN_SIDEWAYS } from '../body/view'
@@ -7,7 +8,7 @@ import { MAX_TILT_DEG, MIN_BRIGHTNESS } from '../setup/setupChecks'
 import type { MovementSpec } from './types'
 
 export interface Check {
-  id: 'person' | 'inView' | 'distance' | 'view' | 'near' | 'facing' | 'position' | 'headroom' | 'light' | 'tilt'
+  id: 'person' | 'inView' | 'distance' | 'view' | 'near' | 'facing' | `position-${string}` | 'headroom' | 'light' | 'tilt'
   label: string
   ok: boolean
   /** What to do when not ok. */
@@ -28,9 +29,26 @@ const HEADROOM_MARGIN = 0.02
 
 export const STEP_INTO_VIEW = 'Step into view of the camera'
 
+/** Wrist movements need the camera closer: the forearm, not the trunk, sets the size (big enough for clear hand points). */
 function framingRule(spec: MovementSpec, side: Side): FramingRule {
-  return { required: spec.required(side), sizeRef: [SHOULDER[side], HIP[side]], minSize: 0.25, maxSize: 0.6, margin: 0.02 }
+  return spec.view === 'hand'
+    ? // The elbow often sits at the bottom edge on a laptop: inside the picture is enough.
+      { required: spec.required(side), sizeRef: [ELBOW[side], WRIST[side]], minSize: 0.18, maxSize: 0.75, margin: 0 }
+    : { required: spec.required(side), sizeRef: [SHOULDER[side], HIP[side]], minSize: 0.25, maxSize: 0.6, margin: 0.02 }
 }
+
+export const HAND_FIXES = {
+  elbow: 'Sit back so your elbow is in the picture',
+  hand: 'Keep your whole hand in clear view',
+}
+
+/** For wrist movements, say which part is missing: the elbow (too close) or the hand. */
+function handViewFix(image: Point3D[] | null, side: Side, margin: number): string {
+  const elbow = image?.[ELBOW[side]]
+  const inside = (p: Point3D | undefined) => !!p && p.visibility >= MIN_VISIBILITY && p.x > margin && p.x < 1 - margin && p.y > margin && p.y < 1 - margin
+  return inside(elbow) ? HAND_FIXES.hand : HAND_FIXES.elbow
+}
+const IN_VIEW_LABEL = { side: 'Whole arm and hip in view', front: 'Arms and hips in view', hand: 'Forearm and hand in view' }
 
 /** Would a straight arm raised overhead stay inside the picture? Uses the arm's length on screen. */
 function hasHeadroom(image: Point3D[], side: Side, aspect: number): boolean {
@@ -58,9 +76,9 @@ export function movementChecks(
     { id: 'person', label: 'Person in view', ok: seen, fix: STEP_INTO_VIEW },
     {
       id: 'inView',
-      label: spec.view === 'side' ? 'Whole arm and hip in view' : 'Arms and hips in view',
+      label: IN_VIEW_LABEL[spec.view],
       ok: inView,
-      fix: framing[0] ?? FRAMING_MESSAGES.hidden,
+      fix: spec.view === 'hand' ? handViewFix(image, side, 0) : (framing[0] ?? FRAMING_MESSAGES.hidden),
     },
     {
       id: 'distance',
@@ -68,10 +86,9 @@ export function movementChecks(
       ok: inView && !has(FRAMING_MESSAGES.closer) && !has(FRAMING_MESSAGES.back),
       fix: has(FRAMING_MESSAGES.back) ? FRAMING_MESSAGES.back : FRAMING_MESSAGES.closer,
     },
-    spec.view === 'side'
-      ? { id: 'view', label: 'Standing side-on', ok: inView && ratio <= MAX_SIDE_RATIO, fix: TURN_SIDEWAYS }
-      : { id: 'view', label: 'Facing the camera', ok: inView && ratio >= MIN_FRONT_RATIO, fix: FACE_CAMERA },
   ]
+  if (spec.view === 'side') checks.push({ id: 'view', label: 'Standing side-on', ok: inView && ratio <= MAX_SIDE_RATIO, fix: TURN_SIDEWAYS })
+  if (spec.view === 'front') checks.push({ id: 'view', label: 'Facing the camera', ok: inView && ratio >= MIN_FRONT_RATIO, fix: FACE_CAMERA })
   if (spec.view === 'side') {
     const near = image ? nearSide(image, aspect) : null
     checks.push({
@@ -89,9 +106,8 @@ export function movementChecks(
       fix: 'Keep your face in view, looking straight ahead',
     })
   }
-  if (spec.position) {
-    const rule = spec.position
-    checks.push({ id: 'position', label: rule.label, ok: inView && image !== null && rule.ok(image, side, aspect), fix: rule.fix })
+  for (const rule of spec.positions ?? []) {
+    checks.push({ id: `position-${rule.id}`, label: rule.label, ok: inView && image !== null && rule.ok(image, side, aspect), fix: rule.fix })
   }
   if (spec.headroom) {
     checks.push({

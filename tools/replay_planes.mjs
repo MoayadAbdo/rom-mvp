@@ -39,7 +39,7 @@ function replay(clip) {
   const truthPoints = labeled(clip)
   const truth = spec.angle(truthPoints, clip.side, aspect)
   // Photos where even the labels fail the app's own position rules aren't the test pose.
-  if (!Number.isFinite(truth) || (spec.position && !spec.position.ok(truthPoints, clip.side, aspect))) return { notPose: true }
+  if (!Number.isFinite(truth) || (spec.positions ?? []).some((r) => !r.ok(truthPoints, clip.side, aspect))) return { notPose: true }
   const session = new RomSession({ holds: 'new' })
   session.begin([clip.side], { maxStart: spec.maxStart, minChange: spec.minChange, minEndAlone: spec.minEndAlone })
   let measured = 0
@@ -54,7 +54,7 @@ function replay(clip) {
     const seen = image && spec.measured(clip.side).every((p) => image[p].visibility >= MIN_VISIBILITY)
     const value = seen ? spec.angle(image, clip.side, aspect) : NaN
     const angle = Number.isFinite(value) ? value : null
-    const ok = image ? (spec.position ? spec.position.ok(image, clip.side, aspect) : true) : false
+    const ok = image ? (spec.positions ?? []).every((r) => r.ok(image, clip.side, aspect)) : false
     if (angle !== null) {
       measured++
       frameErrors.push(Math.abs(angle - truth))

@@ -131,6 +131,48 @@ Left out on the therapist's marked-up form: horizontal abduction/adduction, the 
 
 Tools: `tools/select_planes.py`, `make_plane_sequences.py` (main tree), `score_planes.mjs`, `replay_planes.mjs` (shoulder tree).
 
+## Wrist: picking the hand model (2026-12-02)
+
+Wrist angle = forearm (body model: elbow → wrist) against the third metacarpal (hand model: wrist → middle knuckle), as the goniometer is placed (Pedretti). The hand model gets a box made from the body model's elbow and wrist.
+
+| Test | RTMPose-m hand (256×256) | MediaPipe Hand |
+|---|---|---|
+| FreiHAND test set (3,960 hand pictures, precise 3D labels, unseen by RTMPose): middle-finger bone direction | 2.6° median, 90% under 9°, hand found 100% | 4.0°, 79%, found 91% |
+| COCO-WholeBody val (331 labeled hands with forearm): whole wrist angle, forearm in view | 5.2° median, 76% under 9° | 6.4°, 69% (finds only 45% of hands) |
+
+Forearm line from the body model (384×288) on the same COCO arms: 2.0° median with the forearm in view.
+COCO hand labels are too rough to judge below ~8°: the body and hand labels of the same wrist differ by a median 6.5 px, up to 8° over the middle-finger bone. So the COCO wrist number is an upper bound; FreiHAND is the clean measure of the hand part.
+Decision: RTMPose-m hand. Finger joints on FreiHAND (2D, against picture labels): 5–7° median with RTMPose, 6–11° with MediaPipe; fingers get their own test later (side view).
+
+Tools: `tools/select_hands.py`, `select_freihand.py` (main tree), `score_hands.mjs`, `score_freihand.mjs` (shoulder tree); harness modes `hands` and `handcrops`.
+
+## Wrist in the app (2026-12-03)
+
+Two setups, picked with "Wrist setup" (or `?wrist=table`), for the team to compare:
+- Upright (default): elbow on the table, forearm up, camera in front. Flexion/extension: little finger toward the camera (a right palm faces the picture's right). Deviation: palm toward the camera.
+- Table (textbook): forearm flat on the table, palm down, hand over the edge, camera beside at table height (flexion/extension) or above looking down (deviation).
+
+Checks per setup: forearm upright or level, hand edge-on or flat to the camera, thumb on the palm side (else flexion would read as extension). Forearm must fill at least 25% of the picture height.
+The hand model runs only for wrist movements, on a box made from the measured arm's elbow and wrist; its points follow the body's 33.
+Hand scores: 0.3 counts as seen (FreiHAND: 0.3–0.4 still 4.7° on the bone; real phone photos from HaGRID score 0.34 median at 59 px, 0.43 from 80 px).
+FreiHAND by palm direction (bone direction, median): edge-on 3.0°, face-on 1.8° (scores ≥ 0.3).
+Still-hand clips (10 s shaky video of 20 HaGRID phone photos, upright setup, app hold rule): 7 of 9 holds in the test pose finished in 4.5 s, readings within 0.8° of the clip's typical angle, jitter ±0.6–1.6°. The 2 misses: a forearm at the 30° "upright" limit and a reading at the zone edge; 11 photos weren't in the test pose.
+Not yet checked: flexion with the hand edge-on on real video (no labeled data), the table setup's top view for deviation (the body model may not find a person seen from above), and real patients.
+
+Tools: `tools/replay_wrist.mjs`, `score_wrist_setups.mjs`; harness modes `wristclips`, `hands`, `handcrops`.
+
+## Live wrist tests and app changes (2026-12-03)
+
+From four screen recordings of live tests on a laptop camera:
+- Bug, all joints: frames where the arm or hand isn't seen also failed the position checks, and that vote restarted the hold, so the "skip gaps under 0.5 s" rule never worked. Now an unseen frame gets no vote; gaps over unseenFrames still restart. (Replays had always passed "position ok", so they missed it.)
+- Hand box: the first look assumed the hand continues the forearm, so a bent wrist fell out of it. Now the hand is followed from frame to frame (box around last frame's hand) and the first look is big enough for a 90° bend. A found hand must start at the arm's wrist (within 0.35 × forearm), or it's ignored (a face beside the hand was taken for it).
+- Removed the thumb-side checks (thumb often hidden, the model guesses it, the check flickered). Loosened: forearm upright 45°, level 35°, edge-on 0.45, face-on 0.4, forearm ≥ 18% of the picture, elbow may touch the picture edge.
+- Table setup needs the camera at table height beside the table; a laptop camera can't see the hand over the edge.
+- Still open: the edge-on check interrupts the hold mid-bend as the hand turns slightly. Proposed middle way: small turns marked "hand turned" (≤ ~4° low), large turns still block.
+
+Wrist flexion and extension are hidden from the app until that's settled (`?dev=1` shows them).
+Home screen: one button per joint (Shoulder, Elbow, Wrist; Forearm, Thumb, Fingers "Soon"); each joint opens the assessment with only its movements (`?joint=wrist`; old `?movement=` links still work).
+
 ## Angle formula
 
 ```

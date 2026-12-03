@@ -136,7 +136,11 @@ export class RomSession {
     const elapsed = timeMs - this.phaseStart
     const o = this.options
     // One jittery frame can't stop a hold: most recent frames must agree the position is bad.
-    const voted = this.vote.update(positionOk)
+    // A frame where the arm (or hand) isn't seen tells nothing about the position, so it gets no
+    // vote; gaps longer than unseenFrames count as a bad position.
+    this.unseen = angle === null ? this.unseen + 1 : 0
+    const lost = this.unseen > o.unseenFrames
+    const voted = angle === null ? !lost && this.vote.current() : this.vote.update(positionOk)
     const ok = o.holds === 'old' ? positionOk : voted
 
     if (this.phase === 'setup') {
@@ -164,7 +168,6 @@ export class RomSession {
     // DIGITS-style: the hold runs while the pose is in its zone, and only stops when most
     // recent frames agree it left the zone or the position is wrong. Frames where the arm
     // isn't seen are skipped, unless that lasts more than ~0.5 s.
-    this.unseen = angle === null ? this.unseen + 1 : 0
     const zoneOk = angle === null ? true : this.zoneVote.update(inZone)
     const lost = this.unseen > this.options.unseenFrames
     if (!settled || !ok || !zoneOk || lost) return this.hold.update(null, timeMs, best)

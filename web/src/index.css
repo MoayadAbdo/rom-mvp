@@ -419,6 +419,20 @@ button.quiet {
   stroke-linejoin: round;
 }
 
+.guide-person {
+  fill: var(--line);
+}
+
+.guide-table {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 3;
+}
+
+.guide-forearm {
+  stroke-width: 14;
+}
+
 .guide-edge {
   stroke: var(--paper);
   stroke-width: 15;
@@ -512,5 +526,122 @@ button.quiet {
 }
 
 .camera canvas {
+  cursor: pointer;
+}
+
+/* Home: pick a joint. Joints not built yet stay visible but can't be opened. */
+.home {
+  max-width: 880px;
+}
+
+.home-title {
+  font-size: 1.9rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 28px 0 4px;
+}
+
+.home-lead {
+  color: var(--muted);
+  margin: 0 0 24px;
+}
+
+.joints {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+}
+
+.joint {
+  width: 100%;
+  min-height: 116px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.joint:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+.joint:focus-visible {
+  outline: 3px solid var(--arm);
+  outline-offset: 2px;
+}
+
+.joint:disabled {
+  cursor: default;
+  background: transparent;
+  color: var(--muted);
+}
+
+.joint-figure {
+  flex: 0 0 60px;
+  height: 84px;
+}
+
+.joint-figure .guide {
+  width: 60px;
+  height: 84px;
+}
+
+.joint-text {
+  display: grid;
+  gap: 4px;
+}
+
+.joint-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.joint-covers {
+  font-size: 0.9rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.soon {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+/* Assessment header: back to the joints, then what's being measured. */
+.page-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.page-head h1 {
+  margin: 0;
+}
+
+button.back {
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 4px 10px;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
   cursor: pointer;
 }

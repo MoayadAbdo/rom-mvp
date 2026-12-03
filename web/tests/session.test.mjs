@@ -244,3 +244,26 @@ test('a start pose far the other way never records', () => {
   assert.equal(st.phase, 'step')
   assert.equal(st.holdProgress, 0)
 })
+
+test('brief dropouts where the arm is not seen (and so the checks fail) do not restart the hold', () => {
+  const s = new RomSession()
+  s.begin(['right'], ELBOW)
+  run(s, 1.1, 2) // setup
+  run(s, 1.5, 2) // settle
+  run(s, 1, 2)
+  // 0.3 s where the hand isn't seen: no angle, position checks fail with it.
+  run(s, 0.3, null, false)
+  const st = run(s, 2.2, 2)
+  assert.equal(st.phase, 'celebrate')
+})
+
+test('a long dropout still restarts the hold', () => {
+  const s = new RomSession()
+  s.begin(['right'], ELBOW)
+  run(s, 1.1, 2)
+  run(s, 1.5, 2)
+  run(s, 2, 2)
+  run(s, 1, null, false)
+  const st = run(s, 1.5, 2)
+  assert.equal(st.phase, 'step', 'had to start the 3 s again')
+})
