@@ -2,7 +2,7 @@
 
 Emulates a screen size (phone or laptop), waits in real time so the camera and model run,
 optionally clicks buttons, and saves PNGs.
-Usage: python3 -I cdp_shot.py <url> <out prefix> <width> <height> <mobile 0|1> <fake camera file> [click:Label@sec | shot@sec]...
+Usage: python3 -I cdp_shot.py <url> <out prefix> <width> <height> <mobile 0|1> <fake camera file> [click:Label@sec | js:code@sec | media:print@sec | shot@sec]...
 """
 import base64
 import json
@@ -16,7 +16,7 @@ import time
 import urllib.request
 
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-PORT = 9333
+PORT = 9336
 
 
 class WebSocket:
@@ -106,12 +106,16 @@ def main(url, prefix, width, height, mobile, camera, *actions):
         ws = WebSocket(page["webSocketDebuggerUrl"])
         ws.call("Emulation.setDeviceMetricsOverride", width=int(width), height=int(height),
                 deviceScaleFactor=2 if mobile == "1" else 1, mobile=mobile == "1")
+        if os.environ.get("DOWNLOAD_DIR"):
+            ws.call("Page.setDownloadBehavior", behavior="allow", downloadPath=os.environ["DOWNLOAD_DIR"])
         ws.call("Page.navigate", url=url)
         start = time.time()
         for action in actions:
             what, at = action.rsplit("@", 1)
             time.sleep(max(0, float(at) - (time.time() - start)))
-            if what.startswith("js:"):
+            if what.startswith("media:"):
+                ws.call("Emulation.setEmulatedMedia", media=what[6:])
+            elif what.startswith("js:"):
                 ws.call("Runtime.evaluate", expression=what[3:])
             elif what.startswith("click:"):
                 label = what[6:]

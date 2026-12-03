@@ -1,0 +1,33 @@
+import type { MovementSpec } from '../../features/movements/types'
+import type { SessionState } from '../../features/rom/RomSession'
+import { armName } from '../../features/rom/prompts'
+import { text as strings } from '../../text'
+
+const P = strings.panel
+
+/** The pose to hold now; the card fills green while it's held. */
+export function Step({ session, spec, onSkip }: { session: SessionState; spec: MovementSpec; onSkip: () => void }) {
+  const step = session.steps[session.stepIndex]
+  const text = spec[step.pose]
+  const done = session.phase === 'celebrate'
+  const fill = done ? 1 : session.holdProgress
+  const holding = session.holdProgress > 0
+  const secondsLeft = Math.ceil(3 * (1 - session.holdProgress))
+  const status = done ? P.done : session.settling ? P.settle : holding ? P.holding(secondsLeft) : text.how
+  return (
+    <>
+      <p className="step-count">
+        {P.stepOf(session.stepIndex + 1, session.steps.length)}
+        <span className="arm-chip">{armName(step.arm)}</span>
+      </p>
+      <div className="step-card">
+        <div className="step-card-fill" style={{ width: `${fill * 100}%` }} />
+        <h2>{text.title}</h2>
+        <p>{status}</p>
+      </div>
+      <button className="button" onClick={onSkip}>
+        {P.skip}
+      </button>
+    </>
+  )
+}

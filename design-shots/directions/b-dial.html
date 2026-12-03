@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Direction B: Goniometer</title>
+<script src="data.js"></script>
+<style>
+  :root {
+    --bg: #e8edef; --sheet: #fbfcfc; --ink: #1c2a33; --muted: #5f6f79; --scale: #9aa8b0; --rule: #d3dbdf;
+    --arm: #f59e0b; --limit: #c0262d; --ok: #2f7d4f;
+    --face: 'DIN Alternate', Bahnschrift, 'Avenir Next Condensed', 'Arial Narrow', sans-serif;
+    --text: 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+    font-family: var(--text); color: var(--ink); background: var(--bg); font-variant-numeric: tabular-nums;
+  }
+  body { margin: 0; }
+  .top { display: flex; align-items: center; gap: 18px; padding: 0 28px; height: 58px; background: var(--ink); color: #fff; }
+  .mark { font-family: var(--face); font-size: 1.3rem; letter-spacing: .02em; margin-inline-end: auto; display: flex; align-items: center; gap: 10px; }
+  .top .who { color: #c9d3d9; }
+  .top button { background: transparent; color: #fff; border-color: #44535d; }
+  .demo { font-size: .8rem; color: var(--arm); }
+  main { max-width: 1120px; margin: 0 auto; padding: 28px; }
+  h1 { font-family: var(--face); font-size: 2.4rem; font-weight: 700; margin: 0; }
+  h2 { font-family: var(--face); font-size: 1.4rem; font-weight: 700; margin: 30px 0 12px; }
+  .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .grow { flex: 1; }
+  button { font: inherit; padding: 9px 16px; border-radius: 999px; border: 1px solid var(--rule); background: var(--sheet); color: var(--ink); }
+  .primary { background: var(--arm); border-color: var(--arm); color: var(--ink); font-weight: 600; }
+  input[type=search] { font: inherit; padding: 10px 16px; border-radius: 999px; border: 1px solid var(--rule); width: 280px; background: var(--sheet); }
+  .sub { color: var(--muted); font-size: .88rem; }
+  .people { display: grid; gap: 2px; border-radius: 14px; overflow: hidden; }
+  .person { display: grid; grid-template-columns: 1.2fr .7fr 1fr 1.4fr; align-items: center; gap: 16px; padding: 14px 20px; background: var(--sheet); }
+  .person .nm { font-family: var(--face); font-size: 1.35rem; }
+  .glyphs { display: flex; gap: 6px; }
+  .glyphs svg { width: 58px; height: 34px; }
+  .limited { color: var(--limit); font-weight: 600; }
+  .shell { display: grid; grid-template-columns: 280px 1fr; gap: 28px; align-items: start; }
+  .card { background: var(--sheet); border-radius: 14px; padding: 20px; }
+  .card dl { margin: 14px 0 0; display: grid; gap: 10px; }
+  .card dt { font-size: .82rem; color: var(--muted); }
+  .card dd { margin: 0; font-weight: 600; }
+  .card p { line-height: 1.5; margin: 14px 0; }
+  .card .actions { display: grid; gap: 8px; margin-top: 18px; }
+  .dials { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  .dial { background: var(--sheet); border-radius: 14px; padding: 16px 18px 12px; }
+  .dial h3 { font-family: var(--face); font-size: 1.15rem; margin: 0; font-weight: 700; }
+  .dial .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+  .dial svg { width: 100%; }
+  .tabs { display: inline-flex; gap: 4px; margin-inline-start: 12px; vertical-align: middle; }
+  .tabs span { font-family: var(--text); font-size: .85rem; padding: 4px 12px; border-radius: 999px; background: var(--sheet); color: var(--muted); }
+  .tabs .on { background: var(--ink); color: #fff; }
+  .strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .strip div { background: var(--sheet); border-radius: 12px; padding: 12px 14px; }
+  .strip b { font-family: var(--face); font-size: 1.1rem; display: block; }
+  .big .pair { gap: 28px; }
+  .saved { color: var(--ok); font-weight: 600; }
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="mark"><svg width="26" height="16" viewBox="0 0 26 16" aria-hidden="true"><path d="M1 15 A12 12 0 0 1 25 15" fill="none" stroke="#f59e0b" stroke-width="2.5"/><line x1="13" y1="15" x2="21" y2="6" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg>Range of motion</span>
+  <span class="demo">Demo account, records stay on this device</span>
+  <span class="who">Dr Demo Therapist</span>
+  <button>Sign out</button>
+</header>
+
+<main data-screen="list">
+  <div class="row" style="margin-bottom:20px"><h1 class="grow">Patients</h1><input type="search" placeholder="Name or file number" /><button class="primary">Add patient</button></div>
+  <div class="people" id="people"></div>
+</main>
+
+<main data-screen="profile">
+  <div class="shell">
+    <aside class="card">
+      <span class="sub">Patients</span>
+      <h1 style="font-size:2rem;margin-top:6px">Rana Example</h1>
+      <dl><dt>File</dt><dd>DEMO-1042</dd><dt>Affected side</dt><dd>Right</dd><dt>Patient since</dt><dd>23 Oct 2026, 5 sessions</dd></dl>
+      <p>Made-up patient. Right distal radius fracture, cast off 3 weeks ago. Stiff elbow and wrist.</p>
+      <div class="actions"><button class="primary">Start session</button><button>Repeat last session</button><button>Report</button><button>Edit</button></div>
+    </aside>
+    <section>
+      <h2 style="margin-top:0">Latest readings <span class="tabs"><span class="on">AROM</span><span>PROM</span><span>AAROM</span></span></h2>
+      <div class="dials" id="dials"></div>
+      <h2>Sessions</h2>
+      <div class="strip" id="strip"></div>
+    </section>
+  </div>
+</main>
+
+<main data-screen="results">
+  <div class="row"><div class="grow"><span class="sub">Rana Example, DEMO-1042</span><h1>Elbow, AROM</h1></div><button>Print</button><button>Measure another joint</button><button class="primary">Done</button></div>
+  <p><span class="saved">Saved to the record</span> <span class="sub">1 Dec 2026, 10:12. Flagged when more than 10° short of normal (AAOS).</span></p>
+  <div class="dials big" id="bigdials" style="grid-template-columns:1fr"></div>
+</main>
+
+<script>
+  const D = window.DEMO
+  // A protractor: 0° on the left, 180° on the right. Normal arc faint, reading in amber (red if limited).
+  function dial(row, r, label, size = 1) {
+    const cx = 130, cy = 128, R = 104
+    const pt = (deg, rad) => { const a = Math.PI - (deg * Math.PI) / 180; return [cx + rad * Math.cos(a), cy - rad * Math.sin(a)] }
+    const arc = (a, b, rad) => { const [x1, y1] = pt(a, rad), [x2, y2] = pt(b, rad); return `M ${x1} ${y1} A ${rad} ${rad} 0 0 1 ${x2} ${y2}` }
+    let s = `<svg viewBox="0 0 260 ${size > 1 ? 168 : 160}" role="img" aria-label="${label} ${r ? r.start + ' to ' + r.end : 'not measured'} degrees">`
+    for (let d = 0; d <= 180; d += 10) { const [x1, y1] = pt(d, R + 8), [x2, y2] = pt(d, R + (d % 30 ? 13 : 18)); s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#9aa8b0" stroke-width="${d % 30 ? 1 : 1.6}"/>` }
+    s += `<path d="${arc(row.normal[0], row.normal[1], R - 6)}" fill="none" stroke="#dbe3e6" stroke-width="14"/>`
+    if (r) {
+      const color = r.limited ? '#c0262d' : '#f59e0b'
+      s += `<path d="${arc(Math.max(0, r.start), r.end, R - 6)}" fill="none" stroke="${color}" stroke-width="14"/>`
+      const [hx, hy] = pt(r.end, R - 22)
+      s += `<line x1="${cx}" y1="${cy}" x2="${hx}" y2="${hy}" stroke="#1c2a33" stroke-width="3" stroke-linecap="round"/>`
+      if (r.prev) { const [a1, b1] = pt(r.prev, R - 16), [a2, b2] = pt(r.prev, R + 4); s += `<line x1="${a1}" y1="${b1}" x2="${a2}" y2="${b2}" stroke="#1c2a33" stroke-width="2" stroke-dasharray="2 2"/>` }
+    }
+    s += `<circle cx="${cx}" cy="${cy}" r="5" fill="#1c2a33"/>`
+    s += `<text x="${cx}" y="${cy + 28}" text-anchor="middle" font-family="DIN Alternate, Bahnschrift, sans-serif" font-size="${r ? 26 : 16}" font-weight="700" fill="${r?.limited ? '#c0262d' : '#1c2a33'}">${r ? `${r.start}–${r.end}°` : 'Not measured'}</text>`
+    s += `<text x="12" y="20" font-size="13" fill="#5f6f79">${label}</text>`
+    if (r) s += `<text x="248" y="20" text-anchor="end" font-size="13" font-weight="600" fill="${r.limited ? '#c0262d' : '#2f7d4f'}">${r.limited ? 'Limited' : 'Normal'}</text>`
+    return s + '</svg>'
+  }
+  const mini = (deg, limited) => `<svg viewBox="0 0 58 34" aria-hidden="true"><path d="M4 30 A25 25 0 0 1 54 30" fill="none" stroke="#dbe3e6" stroke-width="6"/><path d="M4 30 A25 25 0 0 1 ${29 - 25 * Math.cos((deg * Math.PI) / 180)} ${30 - 25 * Math.sin((deg * Math.PI) / 180)}" fill="none" stroke="${limited ? '#c0262d' : '#f59e0b'}" stroke-width="6"/></svg>`
+  const glyphs = { 'Rana Example': [[131, 1], [18, 1], [12, 0]], 'Yousef Sample': [[133, 1], [112, 1]], 'Huda Test': [[52, 1], [48, 1]], 'Karim Demo': [] }
+  document.getElementById('people').innerHTML = D.patients.map((p) => `<div class="person"><div><div class="nm">${p.name}</div><div class="sub">${p.file}</div></div>
+    <div><div class="sub">Affected</div>${p.side}</div><div><div class="sub">Last session</div>${p.last ? `${p.last}, ${p.ago}` : 'None yet'}</div>
+    <div class="row"><span class="glyphs">${glyphs[p.name].map(([d, l]) => mini(d, l)).join('')}</span>${p.limited ? `<span class="limited">${p.limited} limited</span>` : '<span class="sub">No readings</span>'}</div></div>`).join('')
+  document.getElementById('dials').innerHTML = D.latest.map((row) => `<div class="dial"><h3>${row.movement}</h3><span class="sub">Normal ${row.normal[0]}–${row.normal[1]}°</span>
+    <div class="pair">${dial(row, row.left, 'Left')}${dial(row, row.right, 'Right, affected')}</div></div>`).join('')
+  document.getElementById('strip').innerHTML = D.sessions.map((s) => `<div><b>${s.date}</b><span class="sub">${s.type}, ${s.joint}</span><div class="limited">${s.limited} limited</div></div>`).join('')
+  document.getElementById('bigdials').innerHTML = D.result.rows.map((row) => `<div class="dial"><h3>${row.movement}</h3><span class="sub">Normal ${row.normal[0]}–${row.normal[1]}°</span>
+    <div class="pair">${dial(row, row.left, 'Left', 2)}${dial(row, { ...row.right, prev: 123 }, 'Right, affected', 2)}</div>
+    <div class="row" style="justify-content:space-around"><label><input type="checkbox"/> Limited</label><label><input type="checkbox" checked/> Limited</label></div></div>`).join('')
+  window.showScreen()
+</script>
+</body>
+</html>

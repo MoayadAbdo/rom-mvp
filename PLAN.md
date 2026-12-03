@@ -8,7 +8,7 @@ Browser app that measures joint angles with a camera. Goal: find out how accurat
 - App: browser only, React + Vite + TypeScript
 - Models: MediaPipe Tasks Vision (Pose and Hands), run in the browser
 - Devices: laptop, phone, tablet (front/back camera switch)
-- Scope: one live scan, nothing saved, nothing sent to a server
+- Scope: live scans; since 2026-12-03 patients and readings are kept in this browser only (prototype, see "Product design and records"), nothing sent to a server
 - Joints: shoulder, elbow, wrist, fingers (each has its own setup screen)
 - Screen: live angle + skeleton overlay + camera-position check
 - No goniometer yet: check accuracy with a phone level app, known-angle wedges, or a cheap plastic goniometer later
@@ -172,6 +172,71 @@ From four screen recordings of live tests on a laptop camera:
 
 Wrist flexion and extension are hidden from the app until that's settled (`?dev=1` shows them).
 Home screen: one button per joint (Shoulder, Elbow, Wrist; Forearm, Thumb, Fingers "Soon"); each joint opens the assessment with only its movements (`?joint=wrist`; old `?movement=` links still work).
+
+## Product design and records (2026-12-03, branch `design`)
+
+Therapist accounts, patients, sessions and readings over time, built as a local prototype: everything stays in this browser, nothing is sent anywhere, and sign-in is a clearly marked demo.
+
+### What other products do (public pages only)
+
+- DIGITS (digitsrehab.com): now sold mainly to researchers, hand only. Capture shows "Step 1 of 6", left/right hand status, a rest screen, skip, then results per hand. Its API compares angles with age/sex norms and flags low ones, exports FHIR, and stores only measurements (servers in Canada); pose detection runs on the device. Therapist screens aren't public.
+- Physitrack: webcam capture (coming soon) reports "ROM achieved vs target" and "ROM trends across sessions"; says no video is stored; separate AWS hosting per country (UAE, EU, UK, US).
+- Kinetisense: the same capture repeated each visit "on the same scale"; side-to-side difference shown to the patient.
+- Jane and Cliniko (physio notes): patient, then chart, then entries; entries are signed and locked, later changes are timestamped amendments; print/PDF for one entry or a date range, with a signature.
+- Taken from them: one row per movement with left and right side by side, the unaffected side as the reference, change since last time, repeat last session, a one-session report and a history report, plain privacy wording ("only the angles are saved"). Not copied: any look, text or colours.
+
+### Directions (`design-shots/direction-*.png`, mockups in `design-shots/directions/`)
+
+| | A. Recording form (picked) | B. Goniometer | C. Clinic chart |
+|---|---|---|---|
+| Idea | The paper ROM form: Left, Movement, Right, with bars growing away from the movement name | Each reading drawn as a protractor arc | Patient list always on the left, small trend charts, a session timeline |
+| Type | Serif names and headings, sans for the rest | One condensed, instrument-like face | System sans, compact |
+| Good | Therapists know the layout; left vs right and "limited" read at a glance; prints well; mirrors for Arabic | Memorable, the angle itself is the picture | Familiar from health record systems |
+| Weak | Plainer | Small wrist angles (18° vs 31°) are hard to compare; card-on-grey look | Looks like any dashboard |
+
+Bars in A are scaled to each movement's normal range, so a wrist and an elbow are equally readable.
+
+### What's built
+
+Flow: sign in (demo) → patients (search, add) → patient (latest reading per movement and side, change since last time, progress chart, sessions) → new session (AROM/PROM/AAROM, joint, movements, sides) → measuring (unchanged flow, one movement after another; camera starts only here) → session summary (saved automatically; degrees, normal range, side, limitation, left vs right, note) → report (all readings, printable, signature line).
+Also: edit or delete a patient, delete a session, "Repeat last session", "Measure without a patient" (old `?joint=` links still work, nothing saved).
+
+Rules (all unit tested):
+- Limited = end reading more than 10° short of the normal end, or the start more than 10° short of the normal start (an elbow that can't straighten). 10° because the camera's target is under 9° from a goniometer. No normal value (adduction) = no flag. The therapist can change any flag; the record says who set it.
+- With both sides, the side that isn't affected is measured first, as the reference.
+- Each reading keeps the normal range shown at the time and how it was measured (model, wrist setup).
+- Every record carries the therapist's id; every read and change compares it with the signed-in therapist. Another therapist's records act as not found (tests cover both directions).
+
+Code: records logic in `src/features/records/` (types, `RecordsStore` interface, `LocalRecordsStore` with the rules, `IndexedDbBackend`, `MemoryBackend`, `limitation`, `history`, `sessionPlan`, made-up `demoData`); demo sign-in in `src/features/auth/`; screens in `src/screens/`; record pieces in `src/components/records/`; the measuring panel split into `src/components/panel/`; all new words in `src/text/en.ts`; dependencies wired in `src/app/deps.ts`. Accessibility: AA contrast (checked), labelled fields, word badges (not colour alone), chart with a table view, focus outlines, 42–48 px buttons. Arabic: logical CSS properties throughout (checked with `dir=rtl`, `design-shots/check-rtl-profile-laptop.png`); degrees stay left-to-right.
+
+### Real backend and sign-in (proposal, nothing set up)
+
+Never our own passwords: use a hosted sign-in (OpenID Connect with PKCE), require MFA for therapists, and let the server or database decide whose records a request may touch, from the verified token, never from what the page sends.
+
+| | AWS: Cognito + API Gateway/Lambda + DynamoDB | Supabase: Postgres + Auth + row-level security | Google: Identity Platform + Firestore |
+|---|---|---|---|
+| Where data can live | UAE and Bahrain regions (Saudi announced) | EU, UK, US, Asia; no Middle East region | Doha, Dammam, Tel Aviv (check per service) |
+| Whose records | IAM condition on the user's id as the key, or a check in Lambda | Policy `owner_id = auth.uid()` in the database | Security rules on `ownerId` |
+| Health-data terms | AWS business associate agreement, no extra cost; these services are eligible | BAA + HIPAA add-on, only on Team plan ($599/month and up) | Google BAA covers Firestore and Identity Platform (not for storing the health data itself) |
+| Cost for a few clinics | A few dollars a month (Cognito: 10,000 users free) | $599+/month once health data is stored | A few dollars a month |
+| Work | Most: API, infrastructure code | Least: SQL policies and one client library | Middle |
+
+Recommendation: AWS in the region where the patients are (UAE or Bahrain), because health-data laws in the region can require local storage and only AWS and Google offer Middle East regions; AWS also has the agreement at no cost and the team knows it. Supabase is the fastest way to a pilot if hosting in the EU is allowed.
+
+To plug it in: a `HostedAuth` implementing `AuthProvider` (token from the provider's sign-in page), a `RemoteRecordsStore` implementing `RecordsStore` (calls the API with the token), and a sign-in button instead of the demo form; the screens don't change. The server repeats the owner checks `LocalRecordsStore` does today.
+
+### Before real patients
+
+- Legal: which law applies where the patients are (health data is "sensitive" in most of the region's data laws, some require it stored in-country), patient consent wording (camera use, what's kept), an agreement with the host, retention period, breach steps; ethics approval for the goniometer study; check whether the claims make it a medical device.
+- Hosting: the backend above, MFA, audit log (who opened or changed what), backups, export and delete for a patient, automatic sign-out on shared clinic devices, security review.
+- Product: sign and lock a session with amendments after; clinic accounts (more than one therapist per patient); Arabic table and Arabic voice; manual entry of goniometer readings; PROM/AAROM tested with the therapist's hands in view; offline app shell.
+
+### Risks
+
+- Demo records sit unencrypted in this browser; anyone on it can sign in with any name. Made-up patients only.
+- The 10° rule and the AAOS norms are a starting point, not validated; norms vary with age and sex.
+- Measuring was checked end to end only with still fake-camera pictures (surfer-close: start step skipped, end held).
+- Movement names, checks and spoken prompts are still English inside the movement files, outside `src/text/`.
 
 ## Angle formula
 

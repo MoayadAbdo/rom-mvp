@@ -1,0 +1,1144 @@
+/* Records screens: patients, sessions, reports. Direction A, "recording form": paper, ink,
+   serif names and headings, the mirrored left | movement | right form. Logical properties
+   throughout, so an Arabic (right-to-left) page mirrors without changes. */
+
+/* ---------- Shared pieces ---------- */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.sub {
+  display: block;
+  color: var(--muted);
+  font-size: 0.88rem;
+  margin-top: 2px;
+}
+
+.error {
+  color: var(--limit);
+  font-weight: 600;
+}
+
+.saved {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.grow {
+  flex: 1;
+}
+
+/* Degrees read left to right in Arabic text too ("8–131°"). */
+.num,
+.rf-degrees {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+a {
+  color: var(--ink);
+}
+
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+  outline: 3px solid var(--arm);
+  outline-offset: 2px;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  box-sizing: border-box;
+  padding: 8px 16px;
+  font: inherit;
+  font-size: 0.98rem;
+  line-height: 1.2;
+  color: var(--ink);
+  background: var(--sheet);
+  border: 1px solid #c9d0cd;
+  border-radius: 6px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+.button.primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+
+.button.primary:hover:not(:disabled) {
+  background: #22364a;
+}
+
+.button.large {
+  font-size: 1.1rem;
+  padding: 10px 22px;
+  min-height: 48px;
+}
+
+.button.small {
+  min-height: 34px;
+  padding: 4px 12px;
+  font-size: 0.9rem;
+}
+
+.button.danger {
+  color: var(--limit);
+  border-color: #e3b9b3;
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.push-end {
+  margin-inline-start: auto;
+}
+
+.flag {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  vertical-align: 0.12em;
+}
+
+.flag-limit {
+  background: var(--limit-soft);
+  color: var(--limit);
+}
+
+.flag-ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.flag-none {
+  color: var(--muted);
+  border: 1px solid var(--rule);
+}
+
+/* ---------- Top bar ---------- */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 32px;
+  background: var(--sheet);
+  border-bottom: 1px solid var(--rule);
+}
+
+.mark {
+  margin-inline-end: auto;
+  font-family: var(--serif);
+  font-size: 1.15rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.mark small {
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--muted);
+  margin-inline-start: 8px;
+}
+
+.demo-badge {
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: #fdf0d5;
+  color: #6f4400;
+}
+
+.who {
+  color: var(--muted);
+}
+
+/* ---------- Pages ---------- */
+
+main.page {
+  max-width: 1040px;
+  padding: 28px 32px 56px;
+}
+
+main.page.narrow {
+  max-width: 640px;
+}
+
+main.page.narrow-wide {
+  max-width: 880px;
+}
+
+p.page {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 28px 32px;
+}
+
+.page h2 {
+  font-family: var(--serif);
+  font-size: 1.35rem;
+  font-weight: 700;
+  margin: 36px 0 12px;
+}
+
+.title {
+  font-family: var(--serif);
+  font-size: 2.1rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  margin: 0;
+}
+
+.lead {
+  font-size: 1.1rem;
+  line-height: 1.5;
+  color: var(--muted);
+  max-width: 56ch;
+  margin: 8px 0 24px;
+}
+
+main.page > h1.title {
+  margin-bottom: 22px;
+}
+
+.page-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.page-title .title {
+  margin-inline-end: auto;
+}
+
+.back-link {
+  display: inline-block;
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.sheet {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.empty {
+  padding: 28px;
+}
+
+.page .empty h2 {
+  margin-top: 0;
+}
+
+.empty p {
+  color: var(--muted);
+  max-width: 52ch;
+}
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 36px 0 12px;
+}
+
+.page .section-head h2 {
+  margin: 0;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 26px;
+  margin: 0;
+  color: var(--muted);
+}
+
+.facts b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.patient-notes {
+  font-family: var(--serif);
+  font-size: 1.05rem;
+  line-height: 1.6;
+  max-width: 62ch;
+  margin: 14px 0 0;
+}
+
+.small-print {
+  font-size: 0.88rem;
+  line-height: 1.5;
+  margin: 10px 2px;
+  max-width: 80ch;
+}
+
+.quiet-link {
+  margin-top: 28px;
+  font-size: 0.95rem;
+}
+
+.print-only {
+  display: none;
+}
+
+/* ---------- Ledger tables (patients, sessions, report history) ---------- */
+
+.ledger {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+
+.ledger th {
+  text-align: start;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.ledger td {
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: middle;
+}
+
+.ledger tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* The whole row opens the patient: the name's link covers it. */
+.ledger tbody tr {
+  position: relative;
+}
+
+.row-link {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.row-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.ledger tbody tr:hover td {
+  background: #fafbfa;
+}
+
+.row-link:hover {
+  text-decoration: underline;
+}
+
+.patient-name {
+  font-family: var(--serif);
+  font-size: 1.12rem;
+  font-weight: 700;
+}
+
+.search {
+  font: inherit;
+  width: 280px;
+  max-width: 100%;
+  min-height: 42px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border: 1px solid var(--field-line);
+  border-radius: 6px;
+  background: #fff;
+}
+
+/* ---------- The mirrored reading form: left | movement | right ---------- */
+
+.rf {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  table-layout: fixed;
+}
+
+.rf thead th {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.rf td,
+.rf tbody th {
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: middle;
+}
+
+.rf tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.rf .rf-left {
+  text-align: end;
+}
+
+.rf .rf-right {
+  text-align: start;
+}
+
+.rf .rf-move {
+  width: 220px;
+  text-align: center;
+}
+
+.rf-affected {
+  color: #6f4400;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.rf-name {
+  display: block;
+  font-family: var(--serif);
+  font-size: 1.02rem;
+  font-weight: 700;
+}
+
+.rf-normal,
+.rf-gap {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.rf-gap {
+  color: var(--ink);
+}
+
+.rf-value {
+  display: block;
+}
+
+/* Side names repeat in each cell only on phones, where the header row is hidden. */
+.rf-side-label {
+  display: none;
+}
+
+.rf-degrees {
+  font-size: 1.45rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.rf-note {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--muted);
+  min-height: 1.3em;
+}
+
+.rf-why {
+  display: block;
+  color: var(--limit);
+}
+
+.rf-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.rf-mark input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ink);
+}
+
+/* Bar: light band = normal range with a tick at its end; dark = measured; red = limited. */
+.range-bar {
+  position: relative;
+  display: block;
+  height: 14px;
+  margin-top: 10px;
+}
+
+.range-bar.mirrored {
+  transform: scaleX(-1);
+}
+
+.range-zone,
+.range-fill,
+.range-end {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.range-zone {
+  background: var(--zone);
+  border-radius: 3px;
+}
+
+.range-fill {
+  top: 3px;
+  bottom: 3px;
+  background: var(--ink);
+  border-radius: 2px;
+}
+
+.range-fill.limit {
+  background: var(--limit);
+}
+
+.range-end {
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-inline-start: -1px;
+  background: var(--ink);
+  opacity: 0.5;
+}
+
+/* ---------- Progress chart ---------- */
+
+.chart-sheet {
+  padding: 14px 18px 8px;
+}
+
+.inline-field select {
+  font: inherit;
+  min-height: 38px;
+  padding: 4px 10px;
+  border: 1px solid var(--field-line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+}
+
+.trend {
+  margin: 0;
+}
+
+.trend svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.trend-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  font-size: 0.88rem;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.trend-key {
+  display: inline-block;
+  width: 18px;
+  height: 0;
+  border-top: 2px solid;
+  vertical-align: middle;
+  margin-inline-end: 6px;
+}
+
+.trend-key.trend-left {
+  border-color: var(--left);
+}
+
+.trend-key.trend-right {
+  border-color: var(--right);
+}
+
+.trend-key.trend-normal {
+  border-color: #8a96a0;
+}
+
+.trend-grid {
+  stroke: #eceeed;
+  stroke-width: 1;
+}
+
+.trend-normal-line {
+  stroke: #8a96a0;
+  stroke-width: 1.5;
+}
+
+.trend-axis {
+  font-size: 12px;
+  fill: var(--muted);
+}
+
+.trend-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.trend-dot {
+  stroke: var(--sheet);
+  stroke-width: 2;
+}
+
+g.trend-left .trend-line {
+  stroke: var(--left);
+}
+
+g.trend-left .trend-dot {
+  fill: var(--left);
+}
+
+g.trend-right .trend-line {
+  stroke: var(--right);
+}
+
+g.trend-right .trend-dot {
+  fill: var(--right);
+}
+
+.trend-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink);
+}
+
+.trend-table {
+  margin: 6px 0 4px;
+  font-size: 0.9rem;
+}
+
+.trend-table summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.plain {
+  border-collapse: collapse;
+  margin-top: 8px;
+}
+
+.plain th,
+.plain td {
+  text-align: start;
+  padding: 4px 18px 4px 0;
+}
+
+/* ---------- Forms ---------- */
+
+.form {
+  padding: 24px;
+}
+
+.page .field {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 22px;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.field-label {
+  font-weight: 600;
+  padding: 0;
+}
+
+legend.field-label {
+  margin-bottom: 8px;
+}
+
+.field-help {
+  font-size: 0.88rem;
+  color: var(--muted);
+  margin: 0;
+}
+
+.field-error {
+  font-size: 0.9rem;
+  color: var(--limit);
+  font-weight: 600;
+}
+
+.page .field input:not([type='radio']):not([type='checkbox']),
+.page .field textarea,
+.note-field {
+  font: inherit;
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border: 1px solid var(--field-line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+}
+
+.page .field input[aria-invalid='true'] {
+  border-color: var(--limit);
+}
+
+.page .field input.short {
+  max-width: 220px;
+}
+
+.page .field textarea,
+.note-field {
+  min-height: 96px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+/* Segmented choice: radio buttons drawn as one bar of options. */
+.segmented {
+  display: inline-flex;
+  justify-self: start;
+  flex-wrap: wrap;
+  border: 1px solid var(--field-line);
+  border-radius: 6px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.segmented label {
+  position: relative;
+}
+
+.segmented label + label {
+  border-inline-start: 1px solid var(--field-line);
+}
+
+.segmented input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.segmented span {
+  display: block;
+  padding: 9px 16px;
+  font-weight: 500;
+}
+
+.segmented input:checked + span {
+  background: var(--ink);
+  color: #fff;
+}
+
+.segmented input:focus-visible + span {
+  outline: 3px solid var(--arm);
+  outline-offset: -3px;
+}
+
+.segmented.small span {
+  padding: 3px 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* Larger choices with a line of help (type of movement). */
+.choice-row {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+.choice {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px 12px 40px;
+  padding-inline: 40px 14px;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.choice input {
+  position: absolute;
+  inset-inline-start: 14px;
+  top: 15px;
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--ink);
+}
+
+.choice:has(input:checked) {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+.choice-name {
+  font-weight: 600;
+}
+
+.choice-help {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.check-list {
+  display: grid;
+  gap: 4px;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  font-size: 1.02rem;
+  cursor: pointer;
+}
+
+.check input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.joint[aria-pressed='true'] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+/* ---------- Sign in ---------- */
+
+main.page.sign-in {
+  max-width: 560px;
+  padding-top: 64px;
+}
+
+.sign-in .title {
+  font-size: 2.6rem;
+}
+
+.sign-in-form {
+  padding: 24px;
+}
+
+.note-box {
+  margin-top: 22px;
+  padding: 16px 20px;
+  border-inline-start: 4px solid var(--arm);
+  background: #fffaf0;
+}
+
+.page .note-box h2 {
+  font-family: var(--sans);
+  font-size: 1rem;
+  margin: 0 0 6px;
+}
+
+.note-box p {
+  margin: 0 0 8px;
+  line-height: 1.5;
+}
+
+/* ---------- Report ---------- */
+
+.report-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px 24px;
+  margin: 18px 0 0;
+}
+
+.report-facts dt {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.report-facts dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+}
+
+.report-table {
+  margin-bottom: 18px;
+}
+
+.report-table caption {
+  text-align: start;
+  font-weight: 700;
+  font-family: var(--serif);
+  padding: 0 2px 8px;
+}
+
+.signature {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 48px;
+  color: var(--muted);
+}
+
+.signature span {
+  display: inline-block;
+  width: 260px;
+  border-bottom: 1px solid var(--ink);
+}
+
+/* ---------- Measuring screen header (patient sessions) ---------- */
+
+.page-head h1 {
+  font-size: 1.15rem;
+}
+
+.head-who {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* ---------- Phones ---------- */
+
+@media (max-width: 680px) {
+  .topbar {
+    padding: 8px 16px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .who {
+    display: none;
+  }
+
+  main.page {
+    padding: 20px 16px 48px;
+  }
+
+  .title {
+    font-size: 1.75rem;
+  }
+
+  .page-title .title {
+    flex-basis: 100%;
+  }
+
+  .search {
+    width: 100%;
+  }
+
+  /* Ledger rows stack: name first, the rest as labelled lines. */
+  .ledger thead {
+    display: none;
+  }
+
+  .ledger tbody tr {
+    display: grid;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .ledger tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .ledger td {
+    padding: 2px 0;
+    border: 0;
+  }
+
+  .ledger td[data-label]::before {
+    content: attr(data-label) ': ';
+    color: var(--muted);
+    font-size: 0.88rem;
+  }
+
+  .ledger td .sub {
+    display: inline;
+    margin-inline-start: 6px;
+  }
+
+  /* Reading form: movement on top, left and right side by side under it. */
+  .rf,
+  .rf tbody {
+    display: block;
+  }
+
+  .rf thead {
+    display: none;
+  }
+
+  .rf tbody tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas: 'move move' 'left right';
+    gap: 8px 16px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .rf tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .rf td,
+  .rf tbody th {
+    padding: 0;
+    border: 0;
+  }
+
+  .rf .rf-move {
+    grid-area: move;
+    width: auto;
+    text-align: start;
+  }
+
+  .rf .rf-left {
+    grid-area: left;
+    text-align: start;
+  }
+
+  .rf .rf-right {
+    grid-area: right;
+  }
+
+  .rf .rf-side-label {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .rf-degrees {
+    font-size: 1.25rem;
+  }
+
+  .range-bar.mirrored {
+    transform: none;
+  }
+
+  .rf .rf-gap {
+    margin-top: 2px;
+  }
+
+  .segmented {
+    display: flex;
+  }
+
+  .segmented label {
+    flex: 1;
+    text-align: center;
+  }
+}
+
+/* ---------- Print: the page as a plain report ---------- */
+
+@media print {
+  :root {
+    background: #fff;
+  }
+
+  .no-print,
+  .topbar,
+  .trend-table,
+  .quiet-link {
+    display: none !important;
+  }
+
+  .print-only {
+    display: inline;
+  }
+
+  main.page {
+    max-width: none;
+    padding: 0;
+  }
+
+  .sheet,
+  .ledger,
+  .rf {
+    border-color: #999;
+  }
+
+  .rf tbody tr,
+  .ledger tbody tr,
+  .keep-together {
+    break-inside: avoid;
+  }
+
+  .range-zone {
+    background: #e6e6e6;
+    print-color-adjust: exact;
+  }
+
+  .range-fill,
+  .flag {
+    print-color-adjust: exact;
+  }
+
+  .note-field {
+    border: 0;
+    padding: 0;
+    min-height: 0;
+    resize: none;
+  }
+
+  .note-field:placeholder-shown {
+    display: none;
+  }
+}

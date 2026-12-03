@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Direction C: Clinic chart</title>
+<script src="data.js"></script>
+<style>
+  :root {
+    --bg: #ffffff; --rail: #eef3f2; --ink: #1d2c2b; --muted: #5b6b69; --rule: #d8e1df;
+    --teal: #0f6e66; --teal-soft: #dcefec; --limit: #a1291b; --limit-soft: #fbe6e2; --ok: #1d6b40; --ok-soft: #e1f1e7; --arm: #f59e0b;
+    font-family: -apple-system, 'Segoe UI', system-ui, sans-serif; font-size: 15px; color: var(--ink); background: var(--bg); font-variant-numeric: tabular-nums;
+  }
+  body { margin: 0; }
+  .app { display: grid; grid-template-columns: 300px 1fr; min-height: 100vh; }
+  .rail { background: var(--rail); padding: 18px 14px; border-inline-end: 1px solid var(--rule); }
+  .mark { font-weight: 700; font-size: 1.05rem; color: var(--teal); padding: 0 6px 14px; }
+  .rail input { font: inherit; width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 6px; }
+  .rail ul { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 2px; }
+  .rail li { padding: 9px 10px; border-radius: 6px; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; }
+  .rail li.on { background: #fff; box-shadow: inset 3px 0 0 var(--teal); }
+  .rail li b { font-weight: 600; }
+  .rail .sub { grid-column: 1; }
+  .rail .add { width: 100%; }
+  .rail .foot { margin-top: 24px; font-size: .82rem; color: var(--muted); padding: 0 6px; line-height: 1.5; }
+  .main { padding: 22px 32px 40px; max-width: 1000px; }
+  h1 { font-size: 1.7rem; margin: 0; font-weight: 700; }
+  h2 { font-size: 1.05rem; margin: 26px 0 10px; }
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .grow { flex: 1; }
+  button { font: inherit; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--rule); background: #fff; color: var(--ink); }
+  .primary { background: var(--teal); border-color: var(--teal); color: #fff; font-weight: 600; }
+  .sub { color: var(--muted); font-size: .86rem; }
+  .flag { font-size: .78rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .flag.limit { background: var(--limit-soft); color: var(--limit); }
+  .flag.ok { background: var(--ok-soft); color: var(--ok); }
+  .tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--rule); margin-top: 18px; }
+  .tabs span { padding: 10px 0; color: var(--muted); font-weight: 500; }
+  .tabs .on { color: var(--ink); box-shadow: inset 0 -3px 0 var(--teal); }
+  .multiples { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .multiple { border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px 8px; }
+  .multiple b { display: block; font-size: .95rem; }
+  .multiple .now { display: flex; gap: 14px; margin: 6px 0 2px; font-size: .9rem; }
+  .multiple svg { width: 100%; }
+  .timeline { border-inline-start: 2px solid var(--rule); margin-inline-start: 8px; padding-inline-start: 20px; display: grid; gap: 14px; }
+  .entry { position: relative; }
+  .entry::before { content: ''; position: absolute; inset-inline-start: -27px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--teal); border: 2px solid #fff; }
+  .entry .head { display: flex; gap: 10px; align-items: baseline; }
+  table { border-collapse: collapse; width: 100%; }
+  th { text-align: start; font-size: .82rem; color: var(--muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--rule); }
+  td { padding: 10px; border-bottom: 1px solid var(--rule); }
+  .num { text-align: end; }
+  .saved { background: var(--ok-soft); color: var(--ok); padding: 10px 14px; border-radius: 6px; margin: 14px 0; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail">
+    <div class="mark">ROM records</div>
+    <input type="search" placeholder="Search patients" />
+    <ul id="rail"></ul>
+    <button class="add">Add patient</button>
+    <div class="foot">Dr Demo Therapist<br />Demo account. Records stay on this device. <a href="#">Sign out</a></div>
+  </nav>
+
+  <section class="main" data-screen="list">
+    <h1>Patients</h1>
+    <p class="sub">4 patients. Pick one on the left, or add a new one.</p>
+    <h2>Seen recently</h2>
+    <table><tr><th>Patient</th><th>Last session</th><th>Joint</th><th>Status</th></tr>
+      <tr><td><b>Rana Example</b> <span class="sub">DEMO-1042</span></td><td>1 Dec 2026</td><td>Wrist, elbow</td><td><span class="flag limit">3 limited</span></td></tr>
+      <tr><td><b>Yousef Sample</b> <span class="sub">DEMO-2210</span></td><td>26 Nov 2026</td><td>Shoulder</td><td><span class="flag limit">2 limited</span></td></tr>
+      <tr><td><b>Huda Test</b> <span class="sub">DEMO-3307</span></td><td>24 Nov 2026</td><td>Shoulder</td><td><span class="flag limit">4 limited</span></td></tr>
+    </table>
+  </section>
+
+  <section class="main" data-screen="profile">
+    <div class="row"><div class="grow"><h1>Rana Example</h1><span class="sub">DEMO-1042, right side affected, patient since 23 Oct 2026</span></div>
+      <button>Edit</button><button>Report</button><button class="primary">Start session</button></div>
+    <div class="tabs"><span class="on">Overview</span><span>Sessions (5)</span><span>Notes</span></div>
+    <h2>Movements, AROM</h2>
+    <div class="multiples" id="multiples"></div>
+    <h2>Sessions</h2>
+    <div class="timeline" id="timeline"></div>
+  </section>
+
+  <section class="main" data-screen="results">
+    <div class="row"><div class="grow"><h1>Session summary</h1><span class="sub">Rana Example, elbow, AROM, 1 Dec 2026 10:12</span></div><button>Print</button><button class="primary">Done</button></div>
+    <div class="saved">Saved to Rana Example's record.</div>
+    <table><tr><th>Movement</th><th>Side</th><th class="num">Start</th><th class="num">End</th><th class="num">Normal</th><th class="num">Change</th><th>Status</th><th>Limited</th></tr>
+      <tr><td>Elbow flexion–extension</td><td>Left</td><td class="num">0°</td><td class="num">146°</td><td class="num">0–150°</td><td class="num">first</td><td><span class="flag ok">Normal</span></td><td><input type="checkbox" /></td></tr>
+      <tr><td>Elbow flexion–extension</td><td>Right</td><td class="num">8°</td><td class="num">131°</td><td class="num">0–150°</td><td class="num">+8°</td><td><span class="flag limit">19° short</span></td><td><input type="checkbox" checked /></td></tr>
+    </table>
+    <p class="sub">Left vs right: the right moves 15° less. Flagged when more than 10° short of normal (AAOS).</p>
+    <h2>Session note</h2>
+    <textarea style="width:100%;min-height:80px;font:inherit;padding:10px;border:1px solid #d8e1df;border-radius:6px;box-sizing:border-box" placeholder="Optional"></textarea>
+  </section>
+</div>
+<script>
+  const D = window.DEMO
+  document.getElementById('rail').innerHTML = D.patients.map((p) => `<li class="${p.name === 'Rana Example' ? 'on' : ''}"><b>${p.name}</b>${p.limited ? `<span class="flag limit">${p.limited}</span>` : '<span></span>'}<span class="sub">${p.file}, ${p.last ?? 'no sessions'}</span></li>`).join('')
+  function spark(points, other, normal) {
+    const W = 260, H = 90, max = normal * 1.1
+    const x = (i) => 8 + (i * (W - 16)) / Math.max(1, points.length - 1)
+    const y = (v) => 8 + (1 - v / max) * (H - 16)
+    let s = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><rect x="0" y="${y(normal)}" width="${W}" height="${H - y(normal)}" fill="#eef3f2"/>`
+    s += `<line x1="0" x2="${W}" y1="${y(normal)}" y2="${y(normal)}" stroke="#9fb3b0" stroke-dasharray="4 4"/>`
+    const line = (pts, color) => `<polyline fill="none" stroke="${color}" stroke-width="2.5" points="${pts.map((v, i) => (v == null ? '' : `${x(i)},${y(v)}`)).join(' ')}"/>` + pts.map((v, i) => (v == null ? '' : `<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${color}"/>`)).join('')
+    return s + line(other, '#9fb3b0') + line(points, '#0f6e66') + '</svg>'
+  }
+  const series = [[D.trend.right, D.trend.left], [[18], [31]], [[12], [21]]]
+  document.getElementById('multiples').innerHTML = D.latest.map((row, i) => `<div class="multiple"><b>${row.movement}</b><span class="sub">Normal ${row.normal[0]}–${row.normal[1]}°</span>
+    <div class="now"><span>L ${row.left.end}°</span><span>R ${row.right.end}°</span>${row.right.limited ? '<span class="flag limit">Limited</span>' : '<span class="flag ok">Normal</span>'}</div>${spark(series[i][0], series[i][1], row.normal[1])}</div>`).join('')
+  document.getElementById('timeline').innerHTML = D.sessions.map((s) => `<div class="entry"><div class="head"><b>${s.date}</b><span>${s.joint}, ${s.type}</span><span class="flag limit">${s.limited} limited</span></div><span class="sub">${s.count} readings</span></div>`).join('')
+  window.showScreen()
+</script>
+</body>
+</html>

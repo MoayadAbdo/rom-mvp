@@ -1,13 +1,25 @@
 :root {
+  /* Paper, ink and the amber of the measured arm, as on the video. */
   --paper: #f6f7f5;
+  --sheet: #ffffff;
   --ink: #152230;
   --muted: #5d6b78;
   --line: #d5dad8;
+  --rule: #dde2e0;
+  --field-line: #848f97; /* input edges: 3:1 on white */
+  --zone: #e4e8e6;
   --arm: #f59e0b; /* same amber as the measured arm on the video */
-  --ok: #1e7a4f;
+  --ok: #18673f;
   --ok-soft: #d7ebdf;
+  --limit: #b3261e;
+  --limit-soft: #f8e4e1;
   --warn: #a8500a;
-  font-family: 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  /* Chart lines: left and right side (validated pair, both 3:1 on white). */
+  --left: #2a78d6;
+  --right: #eb6834;
+  --serif: Charter, 'Iowan Old Style', 'Noto Naskh Arabic', Georgia, serif;
+  --sans: 'Avenir Next', 'Segoe UI', 'Noto Sans Arabic', system-ui, sans-serif;
+  font-family: var(--sans);
   font-variant-numeric: tabular-nums;
   color: var(--ink);
   background: var(--paper);
@@ -32,7 +44,7 @@ h1 {
 h1 .side {
   font-weight: 400;
   color: var(--muted);
-  margin-left: 8px;
+  margin-inline-start: 8px;
 }
 
 button:focus-visible,
@@ -202,6 +214,7 @@ select:focus-visible {
 
 /* Side panel: large text, readable from 2 m. */
 .panel h2 {
+  font-family: var(--serif);
   font-size: 2rem;
   line-height: 1.15;
   margin: 0 0 8px;
@@ -236,7 +249,7 @@ select:focus-visible {
 
 .arm-chip {
   display: inline-block;
-  margin-left: 10px;
+  margin-inline-start: 10px;
   padding: 2px 10px;
   border-radius: 999px;
   background: var(--arm);
@@ -257,7 +270,8 @@ select:focus-visible {
 
 .step-card-fill {
   position: absolute;
-  inset: 0 auto 0 0;
+  inset-block: 0;
+  inset-inline-start: 0;
   background: var(--ok-soft);
   transition: width 0.1s linear;
 }
@@ -323,7 +337,8 @@ select:focus-visible {
 
 .card-bar-fill {
   position: absolute;
-  inset: 0 auto 0 0;
+  inset-block: 0;
+  inset-inline-start: 0;
   background: var(--ok-soft);
 }
 
@@ -331,7 +346,7 @@ select:focus-visible {
   position: relative;
 }
 
-.field {
+.panel .field {
   display: grid;
   gap: 6px;
   margin: 0 0 16px;
@@ -339,7 +354,7 @@ select:focus-visible {
   color: var(--muted);
 }
 
-.field select {
+.panel .field select {
   font: inherit;
   font-size: 1.05rem;
   padding: 8px 10px;
@@ -365,9 +380,10 @@ select:focus-visible {
 }
 
 .rom-result th {
-  text-align: left;
+  text-align: start;
   font-weight: 500;
-  padding: 3px 16px 3px 0;
+  padding-block: 3px;
+  padding-inline-end: 16px;
   color: var(--muted);
 }
 
@@ -380,26 +396,9 @@ select:focus-visible {
   color: var(--muted);
 }
 
-button.primary,
-button.quiet {
-  font: inherit;
-  font-size: 1.1rem;
-  padding: 10px 20px;
-  border-radius: 6px;
-  margin: 0 8px 8px 0;
-  cursor: pointer;
-}
-
-button.primary {
-  background: var(--ink);
-  color: #fff;
-  border: 0;
-}
-
-button.quiet {
-  background: transparent;
-  color: var(--ink);
-  border: 1px solid var(--line);
+.panel .button {
+  margin-block-end: 8px;
+  margin-inline-end: 8px;
 }
 
 /* Demo figure */
@@ -503,7 +502,14 @@ button.quiet {
 .controls select,
 .controls button {
   font: inherit;
-  padding: 8px 12px;
+  font-size: 0.95rem;
+  min-height: 40px;
+  padding: 6px 12px;
+  color: var(--ink);
+  background: var(--sheet);
+  border: 1px solid #c9d0cd;
+  border-radius: 6px;
+  cursor: pointer;
 }
 
 .debug {
@@ -514,7 +520,7 @@ button.quiet {
 
 .people-note {
   position: absolute;
-  left: 12px;
+  inset-inline-start: 12px;
   bottom: 12px;
   max-width: 60%;
   padding: 6px 12px;
@@ -562,7 +568,7 @@ button.quiet {
   align-items: center;
   gap: 14px;
   padding: 14px 16px;
-  text-align: left;
+  text-align: start;
   font: inherit;
   color: var(--ink);
   background: #fff;
@@ -633,15 +639,4 @@ button.quiet {
 
 .page-head h1 {
   margin: 0;
-}
-
-button.back {
-  font: inherit;
-  font-size: 0.9rem;
-  padding: 4px 10px;
-  color: var(--ink);
-  background: transparent;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  cursor: pointer;
 }

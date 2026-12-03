@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Direction A: Recording form</title>
+<script src="data.js"></script>
+<style>
+  :root {
+    --paper: #f6f7f5; --sheet: #fff; --ink: #152230; --muted: #5d6b78; --rule: #dde2e0;
+    --zone: #e6eae8; --limit: #b3261e; --limit-soft: #f8e4e1; --ok: #1e7a4f; --ok-soft: #dcefe3; --arm: #f59e0b;
+    --serif: Charter, 'Iowan Old Style', Georgia, serif;
+    --sans: 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+    font-family: var(--sans); color: var(--ink); background: var(--paper); font-variant-numeric: tabular-nums;
+  }
+  body { margin: 0; }
+  .top { display: flex; align-items: center; gap: 16px; padding: 14px 32px; border-bottom: 1px solid var(--rule); background: var(--sheet); }
+  .mark { font-family: var(--serif); font-size: 1.15rem; font-weight: 700; margin-inline-end: auto; }
+  .mark small { font-family: var(--sans); font-weight: 500; font-size: .8rem; color: var(--muted); margin-inline-start: 10px; }
+  .who { color: var(--muted); font-size: .95rem; }
+  .demo { font-size: .78rem; font-weight: 600; padding: 2px 8px; border-radius: 4px; background: #fdf0d5; color: #7a4b00; }
+  main { max-width: 1040px; margin: 0 auto; padding: 28px 32px 48px; }
+  h1 { font-family: var(--serif); font-size: 2.1rem; font-weight: 700; margin: 0; letter-spacing: -.01em; }
+  h2 { font-family: var(--serif); font-size: 1.35rem; margin: 36px 0 12px; }
+  .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .grow { flex: 1; }
+  button, .btn { font: inherit; font-size: .98rem; padding: 9px 16px; border-radius: 6px; border: 1px solid var(--rule); background: var(--sheet); color: var(--ink); }
+  .primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  input[type=search] { font: inherit; padding: 9px 12px; border: 1px solid #c4ccc9; border-radius: 6px; width: 260px; background: #fff; }
+  .back { color: var(--muted); text-decoration: none; font-size: .95rem; display: inline-block; margin-bottom: 14px; }
+  table { width: 100%; border-collapse: collapse; background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
+  th { text-align: start; font-weight: 600; font-size: .85rem; color: var(--muted); padding: 10px 16px; border-bottom: 1px solid var(--rule); background: #fafbfa; }
+  td { padding: 14px 16px; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  .name { font-family: var(--serif); font-size: 1.12rem; font-weight: 700; }
+  .sub { color: var(--muted); font-size: .88rem; }
+  .flag { display: inline-block; font-size: .82rem; font-weight: 600; padding: 2px 9px; border-radius: 4px; }
+  .flag.limit { background: var(--limit-soft); color: var(--limit); }
+  .flag.ok { background: var(--ok-soft); color: var(--ok); }
+  .flag.none { color: var(--muted); border: 1px solid var(--rule); }
+  .facts { display: flex; gap: 28px; margin: 10px 0 0; color: var(--muted); }
+  .facts b { color: var(--ink); font-weight: 600; }
+  .notes { font-family: var(--serif); font-size: 1.05rem; line-height: 1.55; max-width: 62ch; margin: 14px 0 0; }
+  .tabs { display: inline-flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; margin-inline-start: 12px; vertical-align: middle; }
+  .tabs span { padding: 4px 12px; font-family: var(--sans); font-size: .85rem; font-weight: 600; color: var(--muted); background: #fff; }
+  .tabs .on { background: var(--ink); color: #fff; }
+  /* The mirrored form: left side | movement | right side. */
+  .form { background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; }
+  .form-head, .form-row { display: grid; grid-template-columns: 1fr 230px 1fr; align-items: center; }
+  .form-head { font-size: .85rem; font-weight: 600; color: var(--muted); padding: 10px 18px; border-bottom: 1px solid var(--rule); }
+  .form-head :nth-child(2) { text-align: center; } .form-head :nth-child(3) { text-align: end; }
+  .form-row { padding: 16px 18px; border-bottom: 1px solid var(--rule); gap: 16px; }
+  .form-row:last-child { border-bottom: 0; }
+  .move { text-align: center; }
+  .move b { display: block; font-family: var(--serif); font-size: 1.02rem; }
+  .move span { color: var(--muted); font-size: .85rem; }
+  .side { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; }
+  .side.left { grid-template-columns: 1fr auto; }
+  .side.left .val { order: 2; text-align: end; } .side.left .bar { order: 1; }
+  .val { min-width: 112px; }
+  .deg { font-size: 1.45rem; font-weight: 600; letter-spacing: -.01em; }
+  .val .sub { display: block; }
+  .bar { position: relative; height: 14px; }
+  .bar .zone, .bar .fill { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+  .bar .zone { background: var(--zone); }
+  .bar .fill { background: var(--ink); top: 3px; bottom: 3px; }
+  .bar .fill.limit { background: var(--limit); }
+  .bar .end { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); opacity: .55; }
+  .affected { color: #7a4b00; font-size: .78rem; font-weight: 600; margin-inline-start: 6px; }
+  .chart { background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; padding: 16px 18px; }
+  select { font: inherit; padding: 6px 10px; border-radius: 6px; border: 1px solid #c4ccc9; background: #fff; }
+  .legend { display: flex; gap: 18px; font-size: .88rem; color: var(--muted); }
+  .key { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-inline-end: 6px; background: var(--ink); }
+  .key.l { background: #8a96a0; } .key.n { background: none; border-top: 2px dashed #8a96a0; height: 0; }
+  .saved { color: var(--ok); font-weight: 600; }
+  textarea { font: inherit; width: 100%; min-height: 70px; padding: 10px; border: 1px solid #c4ccc9; border-radius: 6px; box-sizing: border-box; }
+  label.check { font-size: .88rem; display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="mark">Range of motion <small>upper limb</small></span>
+  <span class="demo">Demo: data stays on this device</span>
+  <span class="who">Dr Demo Therapist</span>
+  <button>Sign out</button>
+</header>
+
+<main data-screen="list">
+  <div class="row" style="margin-bottom:20px">
+    <h1 class="grow">Patients</h1>
+    <input type="search" placeholder="Search by name or file number" />
+    <button class="primary">Add patient</button>
+  </div>
+  <table id="list"></table>
+</main>
+
+<main data-screen="profile">
+  <a class="back" href="#list">Patients</a>
+  <div class="row">
+    <h1 class="grow">Rana Example</h1>
+    <button>Edit</button><button>Report</button><button>Repeat last session</button><button class="primary">Start session</button>
+  </div>
+  <div class="facts"><span>File <b>DEMO-1042</b></span><span>Affected side <b>Right</b></span><span>Patient since <b>23 Oct 2026</b></span><span><b>5</b> sessions</span></div>
+  <p class="notes">Made-up patient. Right distal radius fracture, cast off 3 weeks ago. Stiff elbow and wrist.</p>
+  <h2>Latest readings <span class="tabs"><span class="on">AROM</span><span>PROM</span><span>AAROM</span></span></h2>
+  <div class="form" id="latest"></div>
+  <h2>Progress</h2>
+  <div class="chart">
+    <div class="row" style="margin-bottom:8px"><select><option>Elbow flexion–extension</option></select><span class="grow"></span>
+      <span class="legend"><span><i class="key"></i>Right</span><span><i class="key l"></i>Left</span><span><i class="key n"></i>Normal end</span></span></div>
+    <svg id="trend" viewBox="0 0 960 220" width="100%" role="img" aria-label="Right elbow over time"></svg>
+  </div>
+  <h2>Sessions</h2>
+  <table id="sessions"></table>
+</main>
+
+<main data-screen="results">
+  <a class="back" href="#profile">Rana Example</a>
+  <div class="row"><h1 class="grow">Session summary</h1><button>Print</button><button>Measure another joint</button><button class="primary">Done</button></div>
+  <div class="facts"><span><b>Rana Example</b>, DEMO-1042</span><span>Elbow, <b>AROM</b></span><span>1 Dec 2026, 10:12</span><span class="saved">Saved to the record</span></div>
+  <h2>Readings</h2>
+  <div class="form" id="result"></div>
+  <p class="sub" style="margin:10px 2px">Flagged as limited when more than 10° short of the normal range. Untick if you disagree. Normal ranges: AAOS.</p>
+  <h2>Session note</h2>
+  <textarea placeholder="Pain, swelling, what you did (optional)"></textarea>
+</main>
+
+<script>
+  const D = window.DEMO
+  const flag = (n, sessions) => sessions === 0 ? '<span class="flag none">No sessions yet</span>' : n ? `<span class="flag limit">${n} limited</span>` : '<span class="flag ok">Within normal</span>'
+  document.getElementById('list').innerHTML = '<tr><th>Name</th><th>Affected side</th><th>Last session</th><th>Latest readings</th></tr>' +
+    D.patients.map((p) => `<tr><td><div class="name">${p.name}</div><div class="sub">${p.file}</div></td><td>${p.side}</td>
+      <td>${p.last ? `${p.last}<div class="sub">${p.ago}</div>` : '<span class="sub">None</span>'}</td><td>${flag(p.limited, p.sessions)}</td></tr>`).join('')
+
+  const max = (row) => Math.max(row.normal[1], row.left?.end ?? 0, row.right?.end ?? 0) * 1.04
+  function bar(row, r, side) {
+    const pct = (v) => `${(v / max(row)) * 100}%`
+    const at = side === 'left' ? 'right' : 'left'
+    return `<div class="bar"><div class="zone" style="${at}:0;width:${pct(row.normal[1])}"></div>
+      <div class="fill ${r.limited ? 'limit' : ''}" style="${at}:${pct(Math.max(0, r.start))};width:${pct(r.end - Math.max(0, r.start))}"></div>
+      <div class="end" style="${at}:${pct(row.normal[1])}"></div></div>`
+  }
+  function sideCell(row, r, side, extra) {
+    if (!r) return `<div class="side ${side}"><div class="val sub">Not measured</div><div></div></div>`
+    const change = r.prev != null ? `<span class="sub">+${r.end - r.prev}° since 20 Nov</span>` : '<span class="sub">First reading</span>'
+    const f = r.limited ? '<span class="flag limit">Limited</span>' : '<span class="flag ok">Normal</span>'
+    return `<div class="side ${side}"><div class="val"><span class="deg">${r.start}–${r.end}°</span> ${f}${extra ? `<label class="check"><input type="checkbox" ${r.limited ? 'checked' : ''}/> Limited</label>` : change}</div>${bar(row, r, side)}</div>`
+  }
+  function form(rows, extra) {
+    return `<div class="form-head"><span>Left</span><span>Movement</span><span>Right <span class="affected">affected</span></span></div>` +
+      rows.map((row) => `<div class="form-row">${sideCell(row, row.left, 'left', extra)}<div class="move"><b>${row.movement}</b><span>Normal ${row.normal[0]}–${row.normal[1]}°</span></div>${sideCell(row, row.right, 'right', extra)}</div>`).join('')
+  }
+  document.getElementById('latest').innerHTML = form(D.latest)
+  document.getElementById('result').innerHTML = form(D.result.rows, true)
+  document.getElementById('sessions').innerHTML = '<tr><th>Date</th><th>Type</th><th>Joint</th><th>Readings</th><th></th></tr>' +
+    D.sessions.map((s) => `<tr><td>${s.date}</td><td>${s.type}</td><td>${s.joint}</td><td>${s.count} readings, <span class="flag limit">${s.limited} limited</span></td><td style="text-align:end"><a class="sub" href="#results">Open</a></td></tr>`).join('')
+
+  // Trend: right side over time, left as reference, normal end dashed.
+  const t = D.trend, W = 960, H = 220, pad = { l: 44, r: 20, t: 14, b: 30 }
+  const x = (i) => pad.l + (i * (W - pad.l - pad.r)) / (t.dates.length - 1)
+  const y = (v) => pad.t + (1 - v / 160) * (H - pad.t - pad.b)
+  let svg = ''
+  for (const v of [0, 40, 80, 120, 160]) svg += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(v)}" y2="${y(v)}" stroke="#e6eae8"/><text x="${pad.l - 8}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="#5d6b78">${v}°</text>`
+  svg += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(150)}" y2="${y(150)}" stroke="#8a96a0" stroke-width="2" stroke-dasharray="6 6"/>`
+  t.dates.forEach((d, i) => (svg += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="12" fill="#5d6b78">${d}</text>`))
+  svg += `<polyline fill="none" stroke="#152230" stroke-width="3" points="${t.right.map((v, i) => `${x(i)},${y(v)}`).join(' ')}"/>`
+  t.right.forEach((v, i) => (svg += `<circle cx="${x(i)}" cy="${y(v)}" r="5" fill="#152230"/><text x="${x(i)}" y="${y(v) + 22}" text-anchor="middle" font-size="13" font-weight="600" fill="#152230">${v}°</text>`))
+  svg += `<circle cx="${x(0)}" cy="${y(146)}" r="5" fill="#fff" stroke="#8a96a0" stroke-width="2.5"/><text x="${x(0) + 10}" y="${y(146) - 8}" font-size="13" fill="#5d6b78">Left 146°</text>`
+  document.getElementById('trend').innerHTML = svg
+  window.showScreen()
+</script>
+</body>
+</html>

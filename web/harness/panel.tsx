@@ -53,11 +53,13 @@ createRoot(document.getElementById('root')!).render(
           checks={checks}
           movements={[spec.id]}
           wristSetup="upright"
+          steps={null}
           onMovement={noop}
           onWristSetup={noop}
           onBegin={noop}
           onSkip={noop}
           onRestart={noop}
+          onKeep={noop}
         />
       </div>
     ))}
