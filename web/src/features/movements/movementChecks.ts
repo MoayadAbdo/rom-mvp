@@ -5,6 +5,7 @@ import { facingSign, nearSide } from '../body/nearSide'
 import type { Side } from '../body/side'
 import { FACE_CAMERA, MAX_SIDE_RATIO, MIN_FRONT_RATIO, shoulderRatio, TURN_SIDEWAYS } from '../body/view'
 import { MAX_TILT_DEG, MIN_BRIGHTNESS } from '../setup/setupChecks'
+import { HAND } from '../wrist/handIndex'
 import type { MovementSpec } from './types'
 
 export interface Check {
@@ -29,26 +30,56 @@ const HEADROOM_MARGIN = 0.02
 
 export const STEP_INTO_VIEW = 'Step into view of the camera'
 
-/** Wrist movements need the camera closer: the forearm, not the trunk, sets the size (big enough for clear hand points). */
+/**
+ * Wrist movements need the camera closer: the forearm, not the trunk, sets the size (big enough for
+ * clear hand points). Seen end-on the forearm looks short, so the knuckle line sets it: 0.06 of the
+ * picture height is ~43 px at 720p, the size of FreiHAND's knuckle lines. Fingers need it closer
+ * still, sized by the hand (wrist → middle knuckle): at 0.12 of the picture height a 480p camera
+ * gives the hand as many pixels as the FreiHAND pictures the finger readings were tested on.
+ */
 function framingRule(spec: MovementSpec, side: Side): FramingRule {
+  const required = spec.required(side)
+  if (spec.view === 'end-on') return { required, sizeRef: [HAND.indexKnuckle, HAND.littleKnuckle], minSize: 0.06, maxSize: 0.35, margin: 0 }
+  if (spec.view === 'fingers') return { required, sizeRef: [HAND.wrist, HAND.middleKnuckle], minSize: 0.12, maxSize: 0.4, margin: 0 }
   return spec.view === 'hand'
-    ? // The elbow often sits at the bottom edge on a laptop: inside the picture is enough.
-      { required: spec.required(side), sizeRef: [ELBOW[side], WRIST[side]], minSize: 0.18, maxSize: 0.75, margin: 0 }
-    : { required: spec.required(side), sizeRef: [SHOULDER[side], HIP[side]], minSize: 0.25, maxSize: 0.6, margin: 0.02 }
+    ? // The elbow often sits at the bottom edge on a laptop: inside the picture is enough. No "too close"
+      // limit: a forearm lying across the picture is longer than the picture is tall, and being close
+      // doesn't hurt as long as everything stays inside.
+      { required, sizeRef: [ELBOW[side], WRIST[side]], minSize: 0.18, maxSize: Infinity, margin: 0 }
+    : { required, sizeRef: [SHOULDER[side], HIP[side]], minSize: 0.25, maxSize: 0.6, margin: 0.02 }
 }
 
 export const HAND_FIXES = {
   elbow: 'Sit back so your elbow is in the picture',
+  shoulder: 'Sit back so your shoulder is in the picture',
   hand: 'Keep your whole hand in clear view',
 }
 
-/** For wrist movements, say which part is missing: the elbow (too close) or the hand. */
-function handViewFix(image: Point3D[] | null, side: Side, margin: number): string {
-  const elbow = image?.[ELBOW[side]]
+/**
+ * For hand movements, say which part is missing: the elbow, or the shoulder when the forearm points
+ * at the camera (too close), or the hand.
+ */
+function handViewFix(image: Point3D[] | null, spec: MovementSpec, side: Side, margin: number): string {
+  const anchor = spec.view === 'end-on' ? 'shoulder' : 'elbow'
+  const point = image?.[(anchor === 'shoulder' ? SHOULDER : ELBOW)[side]]
   const inside = (p: Point3D | undefined) => !!p && p.visibility >= MIN_VISIBILITY && p.x > margin && p.x < 1 - margin && p.y > margin && p.y < 1 - margin
-  return inside(elbow) ? HAND_FIXES.hand : HAND_FIXES.elbow
+  return inside(point) ? HAND_FIXES.hand : HAND_FIXES[anchor]
 }
-const IN_VIEW_LABEL = { side: 'Whole arm and hip in view', front: 'Arms and hips in view', hand: 'Forearm and hand in view' }
+const IN_VIEW_LABEL = {
+  side: 'Whole arm and hip in view',
+  front: 'Arms and hips in view',
+  hand: 'Forearm and hand in view',
+  'end-on': 'Shoulder and hand in view',
+  fingers: 'Hand in view',
+}
+/**
+ * Fingers: once the hand is found it's followed even if the elbow leaves the picture, so only ask for
+ * the elbow (the first look starts from the arm) when no hand is found at all.
+ */
+function fingersViewFix(image: Point3D[] | null, spec: MovementSpec, side: Side): string {
+  const handFound = (image?.[HAND.wrist]?.visibility ?? 0) >= MIN_VISIBILITY
+  return handFound ? HAND_FIXES.hand : handViewFix(image, spec, side, 0)
+}
 
 /** Would a straight arm raised overhead stay inside the picture? Uses the arm's length on screen. */
 function hasHeadroom(image: Point3D[], side: Side, aspect: number): boolean {
@@ -78,7 +109,12 @@ export function movementChecks(
       id: 'inView',
       label: IN_VIEW_LABEL[spec.view],
       ok: inView,
-      fix: spec.view === 'hand' ? handViewFix(image, side, 0) : (framing[0] ?? FRAMING_MESSAGES.hidden),
+      fix:
+        spec.view === 'fingers'
+          ? fingersViewFix(image, spec, side)
+          : spec.view === 'hand' || spec.view === 'end-on'
+            ? handViewFix(image, spec, side, 0)
+            : (framing[0] ?? FRAMING_MESSAGES.hidden),
     },
     {
       id: 'distance',

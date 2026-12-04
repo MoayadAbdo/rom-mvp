@@ -9,7 +9,6 @@ import {
   forearmLevel,
   forearmUpright,
   handEdgeOn,
-  handFaceOn,
   PALM_WAY,
   wristDeviation2D,
   wristFlexion2D,
@@ -74,11 +73,9 @@ test('forearm checks: upright and level', () => {
   assert.equal(forearmLevel(arm({ forearm: 180 }), 'right', ASPECT), false)
 })
 
-test('hand checks: edge-on vs face-on', () => {
+test('hand checks: edge-on', () => {
   assert.equal(handEdgeOn(arm({ spread: 0.2 }), ASPECT), true)
   assert.equal(handEdgeOn(arm({ spread: 0.7 }), ASPECT), false)
-  assert.equal(handFaceOn(arm({ spread: 0.7 }), ASPECT), true)
-  assert.equal(handFaceOn(arm({ spread: 0.2 }), ASPECT), false)
 })
 
 test('both setups exist for every wrist movement, with their own rules and figures', () => {
@@ -91,16 +88,16 @@ test('both setups exist for every wrist movement, with their own rules and figur
     assert.ok(up.normal.end > 0)
   }
   assert.equal(movementSpec('elbow-flexion', 'table'), MOVEMENTS['elbow-flexion'])
-  assert.deepEqual(movementSpec('wrist-flexion', 'upright').positions.map((r) => r.id), ['upright', 'edge-on'])
-  assert.deepEqual(movementSpec('wrist-flexion', 'table').positions.map((r) => r.id), ['level', 'edge-on'])
-  assert.deepEqual(movementSpec('wrist-ulnar-deviation', 'table').positions.map((r) => r.id), ['face-on'])
+  assert.deepEqual(movementSpec('wrist-flexion', 'upright').positions.map((r) => r.id), ['upright', 'across', 'edge-on'])
+  assert.deepEqual(movementSpec('wrist-flexion', 'table').positions.map((r) => r.id), ['level', 'across', 'edge-on'])
+  assert.deepEqual(movementSpec('wrist-ulnar-deviation', 'table').positions.map((r) => r.id), ['across', 'square'])
 })
 
 test('wrist checks: no body view check, the forearm sets the distance, position rules listed', () => {
   const spec = movementSpec('wrist-ulnar-deviation', 'upright')
   const ids = movementChecks(arm({ spread: 0.7 }), spec, 'right', ASPECT).map((c) => c.id)
   assert.ok(!ids.includes('view') && !ids.includes('near'))
-  assert.ok(ids.includes('position-upright') && ids.includes('position-face-on'))
+  assert.ok(ids.includes('position-upright') && ids.includes('position-square'))
   const checks = movementChecks(arm({ spread: 0.7 }), spec, 'right', ASPECT)
   assert.ok(checks.every((c) => c.ok), JSON.stringify(checks.filter((c) => !c.ok)))
 })
@@ -170,4 +167,38 @@ test('wrist warning names what is missing: the elbow when too close, else the ha
   const noHand = arm()
   noHand[HAND.middleKnuckle] = point(0.5, 0.2, 0.1)
   assert.equal(fix(noHand), HAND_FIXES.hand)
+})
+
+test('deviation stays true when the hand also bends toward the camera (it looks shorter)', () => {
+  // True 30° tilt toward the little finger; then the hand tips 40° toward the camera, so its
+  // length along the forearm shrinks in the picture while the knuckle width stays.
+  const p = arm({ bend: 30, littleWay: 1, spread: 1 / 1.45 })
+  const wrist = p[HAND.wrist]
+  const k = p[HAND.middleKnuckle]
+  const along = (k.y - wrist.y) * Math.cos(rad(40))
+  p[HAND.middleKnuckle] = point(k.x, wrist.y + along)
+  const plainAngle = (Math.atan2(Math.abs((k.x - wrist.x) * ASPECT), Math.abs(along)) * 180) / Math.PI
+  assert.ok(plainAngle > 35, `a plain picture angle would read ${plainAngle.toFixed(1)}°`)
+  close(wristDeviation2D(p, 'right', ASPECT), 30, 1.5)
+})
+
+test('a palm seen at a slant is refused for deviation (it would read low), square-on passes', async () => {
+  const { handSquareOn } = await import('../build-tests/features/wrist/wristPlanes.js')
+  const square = arm({ bend: 0, spread: 1 / 1.45 })
+  assert.equal(handSquareOn(square, ASPECT), true)
+  // Seen 50° slanted across the knuckles (laptop camera looking at a hand on the table).
+  const slanted = arm({ bend: 0, spread: (1 / 1.45) * Math.cos(rad(50)) })
+  assert.equal(handSquareOn(slanted, ASPECT), false)
+  const ids = movementChecks(slanted, movementSpec('wrist-ulnar-deviation', 'table'), 'right', ASPECT).filter((c) => !c.ok).map((c) => c.id)
+  assert.ok(ids.includes('position-square'))
+})
+
+test('a forearm pointing at the camera (looks short next to the hand) is refused', async () => {
+  const { forearmAcross } = await import('../build-tests/features/wrist/wristPlanes.js')
+  assert.equal(forearmAcross(arm(), 'right', ASPECT), true, 'forearm 0.3, hand 0.12: 2.5x')
+  const pointing = arm()
+  pointing[16] = point(pointing[14].x, pointing[14].y - 0.12) // forearm looks only 0.12 long
+  pointing[HAND.wrist] = pointing[16]
+  pointing[HAND.middleKnuckle] = point(pointing[16].x, pointing[16].y - 0.12)
+  assert.equal(forearmAcross(pointing, 'right', ASPECT), false)
 })

@@ -8,5 +8,5 @@
     "rootDir": "src",
     "skipLibCheck": true
   },
-  "include": ["src/geometry", "src/smoothing", "src/features", "src/framing", "src/thresholds.ts", "src/vision/hand/WithHand.ts"]
+  "include": ["src/geometry", "src/smoothing", "src/features", "src/framing", "src/thresholds.ts", "src/vision/hand/WithHand.ts", "src/features/check"]
 }

@@ -1,4 +1,6 @@
 import { ARM, elbowFlexion2D, elbowFlexion3D } from '../elbow/elbowAngle'
+import { FOREARM_MOVEMENTS } from './forearmMovements'
+import { FINGER_MOVEMENT_ORDER, FINGER_MOVEMENTS } from './fingerMovements'
 import { SHOULDER_MOVEMENTS } from './shoulderMovements'
 import type { MovementId, MovementSpec, WristSetup } from './types'
 import { isWrist, WRIST_MOVEMENTS } from './wristMovements'
@@ -35,7 +37,9 @@ export const MOVEMENTS: Record<MovementId, MovementSpec> = {
     figure: 'elbow',
   },
   ...SHOULDER_MOVEMENTS,
+  ...FOREARM_MOVEMENTS,
   ...WRIST_MOVEMENTS.upright,
+  ...FINGER_MOVEMENTS,
 }
 
 // Same order as the OT recording form (Pedretti, Fig. 7-5).
@@ -47,10 +51,13 @@ export const MOVEMENT_ORDER: MovementId[] = [
   'shoulder-internal-rotation',
   'shoulder-external-rotation',
   'elbow-flexion',
+  'forearm-supination',
+  'forearm-pronation',
   'wrist-flexion',
   'wrist-extension',
   'wrist-ulnar-deviation',
   'wrist-radial-deviation',
+  ...FINGER_MOVEMENT_ORDER,
 ]
 
 /** Starting movement within a joint: ?movement=… in the address if it belongs to it, else the joint's first. */

@@ -1,6 +1,6 @@
 import type { Side } from '../../features/body/side'
-import { boxAround, handBox } from '../../features/wrist/handBox'
-import { HAND_MIN_SCORE, HAND_POINTS } from '../../features/wrist/handIndex'
+import { boxAround, endOnHandBox, handBox } from '../../features/wrist/handBox'
+import { END_ON_MIN_SCORE, HAND_MIN_SCORE, HAND_POINTS } from '../../features/wrist/handIndex'
 import type { Point3D } from '../../geometry/types'
 import { MIN_VISIBILITY } from '../../thresholds'
 import type { PoseFrame, PoseTracker } from '../PoseTracker'
@@ -8,29 +8,63 @@ import type { Box } from '../rtm/rtmImage'
 import { HAND } from '../../features/wrist/handIndex'
 import type { HandModel, HandPoints } from './HandModel'
 
+const SHOULDER = { left: 11, right: 12 } as const
 const ELBOW = { left: 13, right: 14 } as const
 const WRIST = { left: 15, right: 16 } as const
 const BODY_POINTS = 33
 const unseen = (): Point3D => ({ x: 0, y: 0, z: 0, visibility: 0 })
-/** Points the wrist angle needs (hand wrist and knuckles), numbered within the hand. */
-const KEY = [HAND.wrist, HAND.indexKnuckle, HAND.middleKnuckle, HAND.littleKnuckle].map((i) => i - BODY_POINTS)
-const confident = (hand: HandPoints | null): hand is HandPoints => !!hand && KEY.every((k) => hand[k].score >= HAND_MIN_SCORE)
 /**
- * The hand's wrist must sit on the arm's wrist (within this share of the forearm's length), or
- * it's something else: a face next to the hand looked like a hand in a live test.
+ * Points that must be sure to follow the hand, numbered within the hand: the wrist angle's (hand
+ * wrist and knuckles), or just the knuckles end-on, where the wrist hides behind the fist.
  */
-const WRIST_MATCH = 0.35
+const KNUCKLES = [HAND.indexKnuckle, HAND.middleKnuckle, HAND.littleKnuckle].map((i) => i - BODY_POINTS)
+const KEY = [HAND.wrist - BODY_POINTS, ...KNUCKLES]
+/** Hand score that counts as seen (see HAND_MIN_SCORE and END_ON_MIN_SCORE). */
+const minScore = (endOn: boolean) => (endOn ? END_ON_MIN_SCORE : HAND_MIN_SCORE)
+const confident = (hand: HandPoints | null, endOn: boolean): hand is HandPoints =>
+  !!hand && (endOn ? KNUCKLES : KEY).every((k) => hand[k].score >= minScore(endOn))
+/**
+ * The hand's wrist must sit on the arm's wrist (within this share of the arm part sizing the box:
+ * the forearm, or shoulder → wrist end-on), or it's something else: a face next to the hand looked
+ * like a hand in a live test. On 51 COCO hands bent over 40°, 95% of real hands were within
+ * 0.47 (0.35 dropped 1 in 10).
+ */
+const WRIST_MATCH = 0.5
+/**
+ * With no arm in view (a close-up of the hand, for fingers), a hand found in the middle of the
+ * picture is only taken if it's clear (wrist and knuckles seen, and most other points: side-on, the
+ * far fingers hide) and big: wrist → middle knuckle at least this share of the picture height (the
+ * finger setups ask for 0.12), so a face or a far hand isn't taken.
+ */
+const CLOSE_UP_MIN_SIZE = 0.1
+const CLOSE_UP_MIN_SEEN = 0.75
+const clearCloseUp = (hand: HandPoints | null, h: number): hand is HandPoints =>
+  confident(hand, false) &&
+  hand.filter((p) => p.score >= HAND_MIN_SCORE).length >= CLOSE_UP_MIN_SEEN * hand.length &&
+  Math.hypot(hand[9].x - hand[0].x, hand[9].y - hand[0].y) >= CLOSE_UP_MIN_SIZE * h
+
+/** A square in the middle of the picture, as tall as the picture: where a close-up hand is. */
+const middleOf = (w: number, h: number): Box => {
+  const side = Math.min(w, h)
+  return { x1: (w - side) / 2, y1: (h - side) / 2, x2: (w + side) / 2, y2: (h + side) / 2, score: 1 }
+}
 
 /**
  * Adds one hand's 21 points after the body's 33. The hand is followed from frame to frame: it's
  * looked for where it was last frame, so a bent wrist or a moving hand isn't lost; the first look
- * (or after losing it) uses a box made from that arm's elbow and wrist. Hand scores are rescaled
- * so the usual "seen" threshold fits them (see HAND_MIN_SCORE).
+ * (or after losing it) uses a box made from that arm's elbow and wrist (shoulder and wrist when the
+ * forearm points at the camera). Once found, the hand is followed even when the arm leaves the
+ * picture (fingers, close to the camera). Hand scores are rescaled so the usual "seen" threshold
+ * fits them (see HAND_MIN_SCORE and END_ON_MIN_SCORE).
  */
 export class WithHand implements PoseTracker {
   /** Which arm's hand to find; the app sets it as the measured arm changes. */
   side: Side = 'left'
-  private last: { side: Side; box: Box } | null = null
+  /** Forearm pointing at the camera (forearm rotation): the elbow hides behind the hand. */
+  endOn = false
+  /** Finger movements: with no arm in view, look for a big, clear hand in the middle of the picture. */
+  lookWithoutArm = false
+  private last: { side: Side; endOn: boolean; box: Box } | null = null
 
   constructor(
     private readonly body: PoseTracker,
@@ -39,30 +73,50 @@ export class WithHand implements PoseTracker {
 
   async track(video: HTMLVideoElement, timestampMs: number): Promise<PoseFrame | null> {
     const frame = await this.body.track(video, timestampMs)
-    if (!frame) return null
     const w = video.videoWidth
     const h = video.videoHeight
-    const elbow = frame.image[ELBOW[this.side]]
-    const wrist = frame.image[WRIST[this.side]]
+    const endOn = this.endOn
+    const body = frame?.image.slice(0, BODY_POINTS) ?? Array.from({ length: BODY_POINTS }, unseen)
+    // The arm part the first look is made from: elbow → wrist, or shoulder → wrist seen end-on.
+    const from = body[(endOn ? SHOULDER : ELBOW)[this.side]]
+    const wrist = body[WRIST[this.side]]
+    const followed = this.last?.side === this.side && this.last.endOn === endOn ? this.last.box : null
+    const remember = (hand: HandPoints | null, ok: boolean) => {
+      this.last = ok && hand ? { side: this.side, endOn, box: boxAround(hand) } : null
+    }
     let points = Array.from({ length: HAND_POINTS }, unseen)
-    if (elbow.visibility >= MIN_VISIBILITY && wrist.visibility >= MIN_VISIBILITY) {
-      const fromArm = handBox({ x: elbow.x * w, y: elbow.y * h }, { x: wrist.x * w, y: wrist.y * h })
-      const followed = this.last?.side === this.side ? this.last.box : null
-      const forearm = Math.hypot((wrist.x - elbow.x) * w, (wrist.y - elbow.y) * h)
+    const keep = (hand: HandPoints) => {
+      const least = minScore(endOn)
+      points = hand.map((p) => ({ x: p.x / w, y: p.y / h, z: 0, visibility: Math.min(1, (p.score / least) * MIN_VISIBILITY) }))
+    }
+    if (from.visibility >= MIN_VISIBILITY && wrist.visibility >= MIN_VISIBILITY) {
+      const a = { x: from.x * w, y: from.y * h }
+      const b = { x: wrist.x * w, y: wrist.y * h }
+      const fromArm = endOn ? endOnHandBox(a, b) : handBox(a, b)
+      const armPart = Math.hypot(b.x - a.x, b.y - a.y)
       const onArm = (hand: HandPoints | null): hand is HandPoints =>
-        !!hand && Math.hypot(hand[0].x - wrist.x * w, hand[0].y - wrist.y * h) <= WRIST_MATCH * forearm
-      const good = (hand: HandPoints | null): hand is HandPoints => confident(hand) && onArm(hand)
+        !!hand && Math.hypot(hand[0].x - b.x, hand[0].y - b.y) <= WRIST_MATCH * armPart
+      const good = (hand: HandPoints | null): hand is HandPoints => confident(hand, endOn) && onArm(hand)
       let found = await this.hand.find(video, followed ?? fromArm, timestampMs)
       // Lost it where it was: look again from the arm.
       if (followed && !good(found)) found = await this.hand.find(video, fromArm, timestampMs)
-      this.last = good(found) ? { side: this.side, box: boxAround(found) } : null
-      if (onArm(found)) {
-        points = found.map((p) => ({ x: p.x / w, y: p.y / h, z: 0, visibility: Math.min(1, (p.score / HAND_MIN_SCORE) * MIN_VISIBILITY) }))
-      }
+      remember(found, good(found))
+      if (onArm(found)) keep(found)
+    } else if (followed) {
+      // The arm (or the whole body) can leave the picture when the hand comes close to the camera,
+      // as for fingers: keep following the hand found before. Finding it the first time needs the arm.
+      const found = await this.hand.find(video, followed, timestampMs)
+      remember(found, confident(found, endOn))
+      if (confident(found, endOn)) keep(found)
+    } else if (this.lookWithoutArm) {
+      const found = await this.hand.find(video, middleOf(w, h), timestampMs)
+      remember(found, clearCloseUp(found, h))
+      if (clearCloseUp(found, h)) keep(found)
     } else {
       this.last = null
     }
-    return { ...frame, image: [...frame.image.slice(0, BODY_POINTS), ...points] }
+    if (!frame && !this.last) return null
+    return { ...(frame ?? { people: 0 }), image: [...body, ...points] }
   }
 
   lockAt(x: number, y: number): void {

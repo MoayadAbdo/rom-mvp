@@ -1,6 +1,6 @@
 // Test page: runs a pose source plus the app's own angle, smoothing and view-check code
 // on labeled pictures and shaky "videos" made from them.
-// Query: ?mode=images|video&source=mp|rtm-m|rtm-l&model=heavy|full&delegate=CPU|GPU
+// Query: ?mode=images|video|people|clips|hands|handcrops|wristclips|fingerclips&source=mp|rtm-m|rtm-l&model=heavy|full&delegate=CPU|GPU
 //        &mirror=1&handwrist=1&name=<result>&set=<folder>
 import { MIN_VISIBILITY } from '../src/config'
 import { armPoints, armVisibility, elbowFlexion2D, elbowFlexion3D, type Side } from '../src/features/elbow/elbowAngle'
@@ -12,7 +12,9 @@ import { AngleSmoother } from '../src/smoothing/AngleSmoother'
 import { runClips } from './clips'
 import { shakyFrame } from './shaky'
 import { runWristClips } from './wristClips'
+import { runFingerClips } from './fingerClips'
 import { runHandCrops } from './handCrops'
+import { runHandClips } from './handClips'
 import { handModel, runHands } from './hands'
 import { runPeople } from './people'
 import { mediapipe, mirrorAveraged, rtm, rtmw3d, withHandWrist, type Source } from './sources'
@@ -135,7 +137,9 @@ async function main() {
       mode === 'video' ? await runVideo()
       : mode === 'people' ? await runPeople(set)
       : mode === 'wristclips' ? await runWristClips(set, () => makeSource('VIDEO'), () => handModel(q.get('hand') ?? 'rtm', ortDevice))
+      : mode === 'fingerclips' ? await runFingerClips(set, await handModel(q.get('hand') ?? 'rtm', ortDevice))
       : mode === 'handcrops' ? await runHandCrops(set, await handModel(q.get('hand') ?? 'rtm', ortDevice))
+      : mode === 'handclips' ? await runHandClips(set, await handModel(q.get('hand') ?? 'rtm', ortDevice), (q.get('files') ?? '').split(',').map(Number), Number(q.get('frames') ?? 180), Number(q.get('pad') ?? 0.4), { move: q.get('move') !== '0', noise: q.get('noise') !== '0' })
       : mode === 'hands' ? await runHands(set, await makeSource('IMAGE'), await handModel(q.get('hand') ?? 'rtm', ortDevice), q.get('roi') ?? 'model')
       : mode === 'clips' ? await runClips(set, () => makeSource('VIDEO'))
       : await runImages()

@@ -16,6 +16,7 @@ const ANGLE = {
   adduction: planes.shoulderAdduction2D,
   rotation: planes.shoulderExternalRotation2D,
   abduction: shoulderAbduction2D,
+  flexion: shoulderRaise2D,
   // The earlier way, for comparison: same-side shoulder→hip line as 0°.
   'abduction (same-side line)': shoulderRaise2D,
 }
@@ -25,6 +26,7 @@ const SPEC = {
   adduction: 'shoulder-adduction',
   rotation: 'shoulder-external-rotation',
   abduction: 'shoulder-abduction',
+  flexion: 'shoulder-flexion',
   'abduction (same-side line)': 'shoulder-abduction',
 }
 // COCO point → MediaPipe point number (the app's numbering).
@@ -89,6 +91,7 @@ const RANGES = {
   adduction: [['arm out (−60..−10°)', -60, -10], ['near 0 (−10..10°)', -10, 10], ['across (10..80°)', 10, 81]],
   rotation: [['turned down (< 0°)', -180, 0], ['turned up (≥ 0°)', 0, 181]],
   abduction: [['0–30°', 0, 30], ['30–90°', 30, 90], ['90–180°', 90, 181]],
+  flexion: [['0–30°', 0, 30], ['30–90°', 30, 90], ['90–180°', 90, 181]],
   'abduction (same-side line)': [['0–30°', 0, 30], ['30–90°', 30, 90], ['90–180°', 90, 181]],
 }
 

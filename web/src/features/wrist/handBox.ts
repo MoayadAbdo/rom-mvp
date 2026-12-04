@@ -19,6 +19,18 @@ export function handBox(elbow: Point, wrist: Point): Box {
   return { x1: cx - side / 2, y1: cy - side / 2, x2: cx + side / 2, y2: cy + side / 2, score: 1 }
 }
 
+/**
+ * First look when the forearm points at the camera: the elbow hides behind the hand, so the forearm
+ * looks too short to size the box. The upper arm hangs by the side, so the shoulder → wrist distance
+ * stands in for its length; a fist seen end-on is about half of it.
+ */
+const END_ON_SIZE = 0.8
+
+export function endOnHandBox(shoulder: Point, wrist: Point): Box {
+  const side = END_ON_SIZE * Math.hypot(wrist.x - shoulder.x, wrist.y - shoulder.y)
+  return { x1: wrist.x - side / 2, y1: wrist.y - side / 2, x2: wrist.x + side / 2, y2: wrist.y + side / 2, score: 1 }
+}
+
 /** How much room to leave around the hand found last frame, for it to move before the next one. */
 const FOLLOW_MARGIN = 1.2
 

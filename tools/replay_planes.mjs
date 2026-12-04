@@ -9,6 +9,9 @@ const require = createRequire(import.meta.url)
 const { MOVEMENTS } = require('../web/build-tests/features/movements/catalog.js')
 const { RomSession } = require('../web/build-tests/features/rom/RomSession.js')
 const { MIN_VISIBILITY } = require('../web/build-tests/thresholds.js')
+const { movementChecks } = require('../web/build-tests/features/movements/movementChecks.js')
+// ALL_CHECKS=1: gate frames on every check the app shows (view, distance, facing...), not just the movement's own rules.
+const ALL_CHECKS = process.env.ALL_CHECKS === '1'
 
 const COCO_TO_APP = { 0: 0, 5: 11, 6: 12, 7: 13, 8: 14, 9: 15, 10: 16, 11: 23, 12: 24 }
 const blank = () => Array.from({ length: 33 }, () => ({ x: 0, y: 0, z: 0, visibility: 0 }))
@@ -16,6 +19,8 @@ const median = (xs) => [...xs].sort((a, b) => a - b)[xs.length >> 1]
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length
 
 function movementOf(clip) {
+  if (clip.kind === 'flexion') return MOVEMENTS['shoulder-flexion']
+  if (clip.kind === 'abduction') return MOVEMENTS['shoulder-abduction']
   if (clip.kind === 'extension') return MOVEMENTS['shoulder-extension']
   if (clip.kind === 'adduction') return MOVEMENTS['shoulder-adduction']
   return MOVEMENTS[clip.label < 0 ? 'shoulder-internal-rotation' : 'shoulder-external-rotation']
@@ -54,7 +59,11 @@ function replay(clip) {
     const seen = image && spec.measured(clip.side).every((p) => image[p].visibility >= MIN_VISIBILITY)
     const value = seen ? spec.angle(image, clip.side, aspect) : NaN
     const angle = Number.isFinite(value) ? value : null
-    const ok = image ? (spec.positions ?? []).every((r) => r.ok(image, clip.side, aspect)) : false
+    const ok = image
+      ? ALL_CHECKS
+        ? movementChecks(image, spec, clip.side, aspect).every((c) => c.ok)
+        : (spec.positions ?? []).every((r) => r.ok(image, clip.side, aspect))
+      : false
     if (angle !== null) {
       measured++
       frameErrors.push(Math.abs(angle - truth))

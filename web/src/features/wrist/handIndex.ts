@@ -20,3 +20,10 @@ export const HAND = {
  * and 0.43 from 80 px. So 0.3 here counts as the body's 0.5.
  */
 export const HAND_MIN_SCORE = 0.3
+
+/**
+ * Seen end-on (fist pointing at the camera) the knuckle scores run lower still, and don't tell good
+ * points from bad: over 186,000 shaky FreiHAND clip frames the knuckle line read 6.2–6.4° off
+ * (median) at scores 0.1–0.3 and 5.4–6.4° above 0.3. So there 0.1 counts as seen.
+ */
+export const END_ON_MIN_SCORE = 0.1

@@ -3,6 +3,8 @@ import type { Side } from '../body/side'
 
 export type MovementId =
   | 'elbow-flexion'
+  | 'forearm-supination'
+  | 'forearm-pronation'
   | 'shoulder-flexion'
   | 'shoulder-extension'
   | 'shoulder-abduction'
@@ -13,14 +15,24 @@ export type MovementId =
   | 'wrist-extension'
   | 'wrist-ulnar-deviation'
   | 'wrist-radial-deviation'
-/** How the person stands to the camera; 'hand' = only the forearm and hand matter. */
-export type View = 'side' | 'front' | 'hand'
+  | FingerMovementId
+export type FingerName = 'index' | 'middle' | 'ring' | 'little'
+/** One movement per finger joint (MP, PIP, DIP) and thumb joint (MP, IP), as on the recording form. */
+export type FingerMovementId = `${FingerName}-${'mp' | 'pip' | 'dip'}` | 'thumb-mp' | 'thumb-ip'
+/**
+ * How the person stands to the camera; 'hand' = only the forearm and hand matter;
+ * 'end-on' = facing the camera with the forearm pointing at it (forearm rotation);
+ * 'fingers' = the hand close to the camera (the forearm may leave the picture).
+ */
+export type View = 'side' | 'front' | 'hand' | 'end-on' | 'fingers'
 /** Wrist setups to compare: forearm on the table (textbook), or upright with the camera in front. */
 export type WristSetup = 'table' | 'upright'
 /** Each movement is measured at two held poses: where it starts and as far as it goes. */
 export type Pose = 'start' | 'end'
 export type Figure =
   | 'elbow'
+  | 'forearm-sup'
+  | 'forearm-pron'
   | 'shoulder-side'
   | 'shoulder-back'
   | 'shoulder-front'
@@ -35,6 +47,11 @@ export type Figure =
   | 'wrist-table-ext'
   | 'wrist-table-ulnar'
   | 'wrist-table-radial'
+  | 'finger-mp'
+  | 'finger-pip'
+  | 'finger-dip'
+  | 'thumb-mp'
+  | 'thumb-ip'
 
 export interface PoseText {
   title: string

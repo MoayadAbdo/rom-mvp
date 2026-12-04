@@ -1,47 +1,14 @@
 import type { CSSProperties } from 'react'
 import type { Figure, Pose } from '../features/movements/types'
-
-interface Point {
-  x: number
-  y: number
-}
-
-interface FigureSpec {
-  /** 'none' = just the forearm and hand (wrist figures). */
-  body: 'side' | 'front' | 'none'
-  /** A table edge drawn under the forearm (path). */
-  table?: string
-  /** Draw the still part (upperArm) as body, so only the moving hand stands out. */
-  stillAsBody?: boolean
-  /** A faint head and body beside the forearm, to show where the arm goes. */
-  person?: boolean
-  /** Drawing area; shoulder figures get room above the head for a raised arm. */
-  viewBox: string
-  /** The joint the moving part turns around. */
-  pivot: Point
-  /** Upper arm drawn still (elbow figure only). */
-  upperArm?: [Point, Point]
-  /** Length of the moving part: forearm, or the whole straight arm. */
-  length: number
-  /** Elbow dot along the moving part (whole-arm figures). */
-  elbowAt?: number
-  /** Upper arm pointing out of the picture at the viewer (rotation figures): drawn as a disc. */
-  armTowardViewer?: boolean
-  /** Demo for each pose: [from, to] as readings in degrees. */
-  demo: Record<Pose, [number, number]>
-  radius: number
-  /** Where a 0° reading is drawn: 0 = hanging straight down, 90 = pointing forward or out. */
-  zero?: number
-  /** -1 draws readings the other way: backward, or in across the body. */
-  direction?: 1 | -1
-}
+import { at, type FigureSpec, type Point } from './figureSpec'
+import { FINGER_FIGURES } from './fingerFigures'
 
 /** Wrist figures: the forearm drawn still, the hand turning at the wrist. */
 function wristFigure(setup: 'up' | 'table', way: 1 | -1, end: number, kind: 'side' | 'top' = 'side'): FigureSpec {
   const up = setup === 'up'
   return {
     body: 'none',
-    stillAsBody: true,
+    stillAsBody: 'forearm',
     person: up,
     viewBox: '0 0 200 250',
     table: up ? 'M 40 236 L 160 236' : kind === 'side' ? 'M 10 142 L 122 142 L 122 210' : undefined,
@@ -51,6 +18,25 @@ function wristFigure(setup: 'up' | 'table', way: 1 | -1, end: number, kind: 'sid
     demo: { start: [20, 0], end: [0, end] },
     radius: 36,
     zero: up ? 180 : 90,
+    direction: way,
+  }
+}
+
+/** Forearm figures: facing the viewer, upper arm by the side, forearm pointing out of the picture; demo of the left arm. */
+function forearmFigure(way: 1 | -1, end: number): FigureSpec {
+  return {
+    body: 'front',
+    stillAsBody: 'forearm',
+    viewBox: '0 0 200 250',
+    pivot: { x: 126, y: 140 },
+    upperArm: [{ x: 124, y: 68 }, { x: 126, y: 128 }],
+    fistRadius: 15,
+    pencil: true,
+    arcsOnTop: true,
+    length: 30,
+    demo: { start: [30, 0], end: [0, end] },
+    radius: 40,
+    zero: 180,
     direction: way,
   }
 }
@@ -67,6 +53,9 @@ const WRIST_FIGURES: Record<Extract<Figure, `wrist-${string}`>, FigureSpec> = {
 }
 
 const FIGURES: Record<Figure, FigureSpec> = {
+  // A left palm turning up turns the thumb end toward the picture's right.
+  'forearm-sup': forearmFigure(-1, 78),
+  'forearm-pron': forearmFigure(1, 78),
   elbow: {
     body: 'side',
     viewBox: '0 0 200 250',
@@ -81,7 +70,7 @@ const FIGURES: Record<Figure, FigureSpec> = {
     viewBox: '0 -50 200 300',
     pivot: { x: 100, y: 76 },
     length: 112,
-    elbowAt: 58,
+    jointsAt: [58],
     demo: { start: [40, 0], end: [0, 175] },
     radius: 42,
   },
@@ -90,7 +79,7 @@ const FIGURES: Record<Figure, FigureSpec> = {
     viewBox: '0 -50 200 300',
     pivot: { x: 100, y: 76 },
     length: 112,
-    elbowAt: 58,
+    jointsAt: [58],
     demo: { start: [30, 0], end: [0, 60] },
     radius: 42,
     direction: -1,
@@ -100,7 +89,7 @@ const FIGURES: Record<Figure, FigureSpec> = {
     viewBox: '0 -50 200 300',
     pivot: { x: 124, y: 68 },
     length: 112,
-    elbowAt: 58,
+    jointsAt: [58],
     demo: { start: [40, 0], end: [0, 175] },
     radius: 42,
   },
@@ -109,7 +98,7 @@ const FIGURES: Record<Figure, FigureSpec> = {
     viewBox: '0 -50 200 300',
     pivot: { x: 124, y: 68 },
     length: 112,
-    elbowAt: 58,
+    jointsAt: [58],
     demo: { start: [30, 0], end: [0, 40] },
     radius: 42,
     direction: -1,
@@ -124,7 +113,8 @@ const FIGURES: Record<Figure, FigureSpec> = {
     radius: 34,
     zero: 90,
   },
-...WRIST_FIGURES,
+  ...WRIST_FIGURES,
+  ...FINGER_FIGURES,
   'shoulder-turn-down': {
     body: 'side',
     viewBox: '0 0 200 250',
@@ -138,10 +128,7 @@ const FIGURES: Record<Figure, FigureSpec> = {
   },
 }
 
-const at = (p: Point, deg: number, r: number) => {
-  const rad = (deg * Math.PI) / 180
-  return { x: p.x + r * Math.sin(rad), y: p.y + r * Math.cos(rad) }
-}
+const polyline = (points: Point[]) => points.map((p, i) => `${i ? 'L' : 'M'} ${p.x} ${p.y}`).join(' ')
 
 function arc(p: Point, start: number, end: number, r: number) {
   const [from, to] = start <= end ? [start, end] : [end, start]
@@ -212,25 +199,36 @@ export function MoveGuide({ figure, pose, range, normalEnd = null }: Props) {
       ? `Measured range ${Math.round(range.start)} to ${Math.round(range.end)} degrees`
       : 'Starting position'
 
-  return (
-    <svg className="guide" viewBox={f.viewBox} role="img" aria-label={label}>
+  const arcs = (
+    <>
       {normalEnd !== null && <path className="guide-normal" d={arc(f.pivot, drawn(0), drawn(normalEnd), f.radius)} />}
       {range && <path className="guide-range" d={arc(f.pivot, drawn(range.start), drawn(range.end), f.radius)} />}
+    </>
+  )
+
+  return (
+    <svg className="guide" viewBox={f.viewBox} role="img" aria-label={label}>
+      {!f.arcsOnTop && arcs}
       {f.person && (
         <g className="guide-person">
           <circle cx="58" cy="118" r="17" />
           <rect x="30" y="142" width="56" height="86" rx="14" />
         </g>
       )}
+      {f.outline && <path className="guide-person" d={f.outline} />}
       {f.table && <path className="guide-table" d={f.table} />}
       {f.body === 'side' && <SideBody />}
       {f.body === 'front' && <FrontBody />}
-      {f.upperArm && f.stillAsBody && <path className="guide-legs guide-forearm" d={`M ${f.upperArm[0].x} ${f.upperArm[0].y} L ${f.upperArm[1].x} ${f.upperArm[1].y}`} />}
+      {f.upperArm && f.stillAsBody && (
+        <path className={f.stillAsBody === 'forearm' ? 'guide-legs guide-forearm' : 'guide-legs'} d={polyline(f.upperArm)} />
+      )}
       {f.upperArm && !f.stillAsBody && <Limb a={f.upperArm[0]} b={f.upperArm[1]} />}
       {f.armTowardViewer && <circle className="guide-hand" cx={f.pivot.x} cy={f.pivot.y} r="10" />}
+      {f.arcsOnTop && arcs}
+      {f.fistRadius && <circle className="guide-fist" cx={f.pivot.x} cy={f.pivot.y} r={f.fistRadius} />}
       <g className={pose ? 'swing play' : 'swing'} style={swing}>
-        <Limb a={f.pivot} b={hand} />
-        {f.elbowAt && <circle className="guide-joint" cx={f.pivot.x} cy={f.pivot.y + f.elbowAt} r="3.5" />}
+        <Limb a={f.pencil ? { x: f.pivot.x, y: f.pivot.y - f.length } : f.pivot} b={hand} />
+        {f.jointsAt?.map((d) => <circle key={d} className="guide-joint" cx={f.pivot.x} cy={f.pivot.y + d} r="3.5" />)}
         <circle className="guide-hand" cx={hand.x} cy={hand.y} r="6.5" />
       </g>
       <circle className="guide-joint" cx={f.pivot.x} cy={f.pivot.y} r="4" />

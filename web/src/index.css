@@ -103,9 +103,9 @@ select:focus-visible {
   position: absolute;
   right: 12px;
   bottom: 12px;
-  width: 20%;
-  min-width: 80px;
-  max-width: 160px;
+  width: 24%;
+  min-width: 96px;
+  max-width: 200px;
   background: var(--paper);
   border-radius: 8px;
   padding: 6px 6px 0;
@@ -455,6 +455,13 @@ button.quiet {
   fill: var(--ink);
 }
 
+/* Fist seen end-on, under the turning pencil line. */
+.guide-fist {
+  fill: var(--ink);
+  stroke: var(--paper);
+  stroke-width: 3;
+}
+
 .swing {
   transform-box: view-box;
 }
@@ -644,4 +651,137 @@ button.back {
   border: 1px solid var(--line);
   border-radius: 6px;
   cursor: pointer;
+}
+
+/* Check mode: reference readings and accuracy. */
+.reference {
+  margin: 16px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.reference h3,
+.accuracy h3 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin: 4px 0 10px;
+}
+
+.reference-table,
+.accuracy-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0 12px;
+  font-size: 0.92rem;
+}
+
+.reference-table th,
+.reference-table td,
+.accuracy-table th,
+.accuracy-table td {
+  text-align: start;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.reference-table input {
+  width: 6em;
+  font: inherit;
+  padding: 4px 6px;
+}
+
+.accuracy-table td.pass {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.accuracy-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.reading-list {
+  padding-inline-start: 18px;
+  font-size: 0.88rem;
+}
+
+button.link {
+  font: inherit;
+  font-size: 0.85rem;
+  margin-inline-start: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--warn);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* 3D guide: a canvas over the paper; the flat figure shows while it loads. */
+.guide3d {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.guide3d:active {
+  cursor: grabbing;
+}
+
+.guide3d > .guide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  margin: 0;
+}
+
+.guide3d-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.guide3d-canvas.waiting {
+  visibility: hidden;
+}
+
+.guide3d-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.panel .guide3d {
+  max-width: 380px;
+  aspect-ratio: 4 / 3;
+  margin: 0 auto 10px;
+}
+
+.result-arm .guide3d {
+  max-width: 200px;
+  margin: 0 0 4px;
 }

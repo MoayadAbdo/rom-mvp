@@ -170,8 +170,131 @@ From four screen recordings of live tests on a laptop camera:
 - Table setup needs the camera at table height beside the table; a laptop camera can't see the hand over the edge.
 - Still open: the edge-on check interrupts the hold mid-bend as the hand turns slightly. Proposed middle way: small turns marked "hand turned" (≤ ~4° low), large turns still block.
 
-Wrist flexion and extension are hidden from the app until that's settled (`?dev=1` shows them).
+Wrist flexion and extension were hidden until 2026-12-04, then turned on at his request (all four wrist movements are offered; the mid-bend hold issue is still open).
 Home screen: one button per joint (Shoulder, Elbow, Wrist; Forearm, Thumb, Fingers "Soon"); each joint opens the assessment with only its movements (`?joint=wrist`; old `?movement=` links still work).
+
+## Shoulder flexion and abduction holds, check mode (2026-12-04)
+
+Photos (app's own formulas on model points vs labeled points): shoulder flexion 2.7° median, 92% within 10° (53 unseen COCO arms; 3.6° on 78 training-set arms); abduction 3.3° (155 training-set arms; 2.8° on unseen earlier). Direction right 100%.
+Hold clips (32 shaky 10 s clips from those photos): 27/32 finished in 4.5 s, reading 3.1° from the label (median). A few overhead-arm action photos (frisbee, baseball catch, skateboard) read 12–26° off; with every app check applied most COCO clips are refused (not framed like a patient), so photos can't tell how often that happens with real patients: real video with 3D truth (Panoptic) is being collected.
+Check mode (`?check=1`): after each measurement, type the goniometer reading next to each app reading (plus a person code); "Accuracy so far" shows per movement the average error, share within 9°, bias, 95% limits of agreement (Bland–Altman), ICC(2,1) app vs goniometer, and ICC(2,1) of people measured twice (app and goniometer); CSV download. Kept in this browser only. ICC checked against Shrout & Fleiss (1979): 0.29 on their example.
+
+## Backlog (paused 2026-12-03)
+
+- Product design and therapist records: saved as local branch `design` (commit 5d55f45, not pushed), worktree `~/development/rom-mvp-design`. Demo sign-in, patient list and profile (left/right, change since last time, progress chart), new session (AROM/PROM/AAROM), summary with "limited" flags (more than 10° short of normal, therapist can change), printable report; data in IndexedDB on the device only, behind a store interface. Three directions in `design-shots/` (A recording form, recommended; B goniometer arcs; C dashboard). Backend proposal in that branch's PLAN.md (AWS in UAE/Bahrain recommended; Supabase, Google compared; hosted sign-in only). Before real patients: data law where patients are, consent, ethics approval, medical-device question, real backend, audit log, backups.
+- Fingers and thumb: merged into the main build behind `?dev=1` (2026-12-04), with forearm and the 3D guide. Start poses mostly within 9°, bent middle/ring/little fingers miss (hidden fingers), thumb ICC 0.64–0.68. Probably needs a hand model trained on side views of bent fingers. Forearm and finger figures stay flat (no 3D yet).
+## 3D guide (2026-12-03)
+
+The flat stick figures are replaced by a 3D person (`Guide3D`) in the demo over the camera, the intro and the results. The flat figure still shows while the 3D loads, and stays if WebGL is missing, the model fails to load or the graphics context is lost. `?guide=2d` keeps the flat figures (to compare). The home screen keeps the flat figures.
+
+- Model: Microsoft Rocketbox Male_Adult_01 (MIT, credit in `web/public/guide3d/CREDITS.md`): realistic body, polo shirt and shorts, full hand skeleton. `tools/guide3d/convert-model.mjs` drops the textures and hair cards, folds the face bones into the head and stores flat part colours: 248 KB, 6,946 triangles, 52 bones, no compression. Rejected: Mixamo and Ready Player Me (terms don't allow the raw file in a public repo), Quaternius base characters (free ones are superhero-built, download only through itch.io), Khronos samples (no realistic person).
+- Size and speed: three.js is its own chunk (684 kB, 175 kB gzipped), loaded only when a guide shows; the main chunk grew by 3 kB (the wrapper). Production build on localhost: 3D ready 0.53 s after the page starts (phone or laptop size). A guide frame costs about 0.2 ms; it draws only while playing or being dragged.
+- Frame rate (pose models running, fake camera): laptop 1280×800, shoulder: 20 fps with the flat figure, 20 fps with the 3D replaying every 2 s, 20 fps idle. Phone size 390×844, wrist (body and hand models): 15 fps flat; 15 fps with 3D replaying non-stop, 2 of 13 samples at 13. In use the demo plays once (2–2.6 s) per step.
+- Each movement: start position eased into, then the textbook end (shoulder flexion and abduction 180, extension 60, adduction 40, external rotation 90, internal 70, elbow 150, wrist flexion 80, extension 70, ulnar 30, radial 20). Rotation start shows getting into 90/90: arm out to shoulder height, then elbow bent. The intro shows the setup (phone, stand, distance: about 2 m, or 60–90 cm) and plays the whole movement once; results show the arm at the measured end with the measured range in amber and the typical range faint. Tap replays; drag turns the view; reduced motion shows the end pose straight away.
+- Setups: shoulder and elbow standing, phone 2 m beside the measured arm (front for abduction and adduction); wrist upright sitting at a table, both elbows on it, leaning 19°, phone propped 75 cm in front; wrist on a table beside the chair, palm down, hand over the edge, phone at table height beside it (bending) or on an arm above the hand (tilting, hand flat on the table).
+- Anatomy (unit tested in `tests/guide3d.test.mjs`): elbow flexion with the palm up; abduction starts palm forward and turns outward on the way up (palm to the head at 180); adduction passes 60° in front of the body so the arm clears the chest, and its front-view angle equals the reading; 90/90 starts palm down; upright flexion has the little finger toward the camera, upright tilting the palm toward the camera (the thumb then points to the other side, so ulnar tilts outward); table palm down. Joint limits hold readings in range. Left and right mirror.
+- Tools: `web/harness/guide3d.html?figures=…&modes=start,end,whole` (review page), `tools/cdp_shot.py` now takes `CHROME_EXTRA` flags and `REDUCED_MOTION=1`; headless Chrome draws WebGL without extra flags. Screenshots: `design-shots/`.
+- Not right yet: in the facing setups the figure faces you, so its right arm is on your left while the camera preview is a mirror (could mirror the figure when the preview is mirrored); the face is plain (no textures); the palm-up forearm turn slightly thins the elbow (the model has no forearm twist bone); fingers are low-detail; not yet looked at on a real phone or by the therapist.
+## Forearm rotation (2026-12-03)
+
+Idea: with the forearm pointing at the camera, the rotation happens in the picture, and the knuckle line (little-finger knuckle → index knuckle) turns like the pencil in the textbook's pencil method. Reading = its angle from straight up.
+
+Setups rated on the FreiHAND test set (3,960 hand pictures, precise 3D labels; RTMPose-m hand with a box around the hand; one picture each). "Perfect points" = the labels, so only the camera geometry adds error. The test pictures weren't in RTMPose's training, but FreiHAND's training pictures (same studio, same people) were, so the model numbers are on the kind side.
+
+| Setup | Perfect points, median | Hand model: median, under 9° | Problems |
+|---|---|---|---|
+| End-on: forearm points at the camera, within 15° (built) | 1.4° | 4.8°, 81% (53 pictures) | elbow hides behind the fist; knuckle line's own tilt (below) |
+| End-on, 15–30° off | 4.8° | 6.3°, 70% (253) | the knuckle line isn't square to the forearm, so tilting adds error |
+| End-on, 30–45° off | 7.7° | 8.1°, 56% (431) | too far off |
+| Side camera, back of the hand face-on at the start; reading from how short the knuckle line looks | 0.6° | 5.7°, 68% (273, end of range, start width from the model) | can't tell supination from pronation (mirror images); camera height adds about 1° per 1°; forearm must cross the picture squarely |
+| Camera in front, forearm upright, hand edge-on at the start (same reading) | 1.5° | 7.6°, 56% (349) | least sensitive at the end of the range, where it matters |
+| Camera above, forearm upright | as end-on | – | body model can't find a person from above; camera hard to place |
+
+The model's own error on the knuckle line's direction (against the labels, end-on within 30°) is 3.2° median, 82% under 9°, 2–6% flipped end for end. The total error hardly depends on how closed the hand is (open 6.7°, half closed 4.9°, closed 6.8°; only 23 closed hands) or on the model's score.
+
+The knuckle line isn't where the goniometer goes (across the wrist). FreiHAND's per-picture MANO hand mesh has the wrist edge, so the wrist's width line can be compared: with a closed hand the knuckle line sits a median 14.6° toward supination (13.2–19.4° for 8 in 10), with an open hand about 8°. So the app takes 14.5° off (thumb-up fist reads about 0°), the fist must stay closed the same way all through, and open hands read several degrees off.
+Whole chain against that wrist line (model knuckle line − 14.5°, end-on within 30°): closed hands 5.1° median, 74% under 9° (23 pictures); all hand shapes 8.5°, 54%. This uses the mesh, not people.
+
+Still-hand clips (each FreiHAND picture, end-on within 30°, as two 10 s shaky 30 fps videos, set in a border so the shake doesn't cut the hand; the hand model follows the hand; app's own code and hold rule; truth = the 3D labels):
+
+| 155 clips, 2 runs each | Start (thumb up, true within ±15°) | End (true 40–110°) |
+|---|---|---|
+| Holds finished | 73% (116/158) | 64% (97/152) |
+| Reading vs 3D truth | 5.1° median, 73% under 9°, bias −3.8°, SD 7.2° | 5.0° median, 82% under 9°, bias +1.7°, SD 7.3° |
+| Hand within 15° of the camera's line | 10/18 finished, 2.8°, 80% under 9° | 28/32 finished, 4.3°, 93% under 9° |
+| Hand 15–30° off | 106/140 finished, 5.2°, 73% | 69/120 finished, 5.2°, 78% |
+| Same clip again (other 10 s) | 0.4° apart (median), ICC 0.998 | 0.3° apart, ICC 0.999 |
+
+Jitter on a still hand ±1.7° (median; 9 in 10 runs under ±3.8°). Holds that didn't finish: the fist check on hands 15–30° off the camera's line (43), restarts from that check flickering near its limit (29), readings outside the zone (23), knuckle line flipped end for end (2).
+The repeat ICC is the same picture twice: it shows the app is steady, not that a person re-placing the hand gets the same reading (optimistic). Agreement with the truth depends on how much people's true ranges differ: with this error it would be ICC 0.53 if they spread SD 8° (healthy adults) and 0.80 if SD 15° (patients). So the 0.75 bar is met only for a wide spread.
+
+Verdict: partly feasible. Median errors are well under 9° (about 5° against precise 3D truth), but 1 in 5 end readings is 9° or more off (1 in 14 with the hand within 15° of the camera's line), and agreement passes ICC 0.75 only for a wide spread of patients. Good enough to try live; not yet good enough to replace a goniometer.
+
+Real photos (COCO-WholeBody val, 93 arms whose forearm looks short next to the upper arm): almost all are hands holding food, phones or controllers, so the knuckles are covered. The body model's wrist lands within half a hand of the labeled one for 98%, so a box centred on it holds the hand. The hand model is unsure (knuckle scores under 0.3) for 76% of these hands; the new end-on box (shoulder → wrist sizes it) finds 24% against 9% with the wrist movements' box (elbow → wrist, which collapses end-on). The 22 found read 4.5° median from the rough labels (68% under 9°). In the app with one of them as a fake camera (both forearms forward, open hands), all position checks passed and the left hand read 38° of supination, which looks right for a palm turned partly up; there is no true value for it.
+
+Built (hidden until a live test, `?dev=1` shows Forearm on the home screen): forearm supination and pronation, start = thumb up, end = palm up or down, held 3 s.
+- Camera in front, level, at hand height; elbow tucked against the side, forearm pointing at the camera, fist closed with the thumb on top.
+- One position check, "fist pointing at the camera": the hand's bone (wrist → middle knuckle) looks no longer than the knuckle line. It needs no hidden point to be sure (the hand's wrist hides behind the fist and scores under 0.3 in 1 in 10 frames, so it isn't required). On FreiHAND the ratio is 0.34 median within 15°, 0.66 at 15–30°, and 1.0 or more for 9 in 10 hands at 45–60°, so 1.0 leaves a wide margin.
+- Distance from the knuckle line's size (0.06–0.35 of the picture height); shoulder and hand must be in view.
+- Hand box: shoulder → wrist sizes the first look; the hand is then followed on its knuckles alone.
+- End-on, a knuckle score of 0.1 counts as seen (elsewhere 0.3). On shaky clips the scores ran low (median 0.28, against 0.68 for the same still pictures) but didn't tell good points from bad: over 186,000 clip frames the knuckle line read 6.2–6.4° off (median) at scores 0.1–0.3 and 5.4–6.4° above 0.3. With 0.3, only 28% of frames were usable (first clip run); with 0.1, 100% (median).
+- Start counts within 20° (wrist: 15°), end at least 30° past the start. Normal 0–80° both ways (Pedretti form, AAOS).
+
+Camera height matters: a laptop camera sits ~25–35° above a hand held over the desk, right where the fist check stops passing and flickers (hands 26–30° off in the clips restarted their holds). Pointing the forearm up at the camera (elbow still at the side) or a phone propped at hand height should avoid it (not tried).
+Not checked: a real fist pointing at a camera (no labeled data; FreiHAND has 23 closed hands end-on), the 14.5° correction on real people, camera roll (a phone tipped sideways adds its tilt directly; the tilt sensor only checks forward/back), substitution from the shoulder (no check: the elbow is hidden), and real patients.
+Would help: a recorded set of real forearm rotations with a goniometer or a phone level on a pencil (half a day, gives the real error and the offset); a pencil or coloured marker finder (1–2 days, removes the knuckle-line tilt question); using the phone's sensor for "up" (half a day, removes camera roll). Training a model isn't needed for this setup.
+
+Tools: `tools/score_forearm_freihand.mjs` (setups, `--anno` for the wrist line), `replay_forearm.mjs` (still-hand clips through the app's code), `score_forearm_coco.mjs`, `select_forearm_coco.py`, `forearm_truth.mjs`; harness mode `handclips` and `roi=endon` in `hands`.
+## Fingers and thumb (2026-12-03)
+
+Kept from the marked-up form: finger MP flexion 0–90, PIP 0–100, DIP 0–90 (index to little); thumb MP 0–50, IP 0–80. One movement per joint (`thumb-mp`, `thumb-ip`, `index-mp` … `little-dip`; 14), each held straight, then bent as far as possible, 3 s each. Bend = 180° − the angle at the joint, between the goniometer's arms: MP = wrist → knuckle (metacarpal) against the first finger bone, PIP and DIP along the finger; thumb MP = first metacarpal against the first thumb bone, IP = the two thumb bones. Signed: + toward the palm, − bent back (so a hand the wrong way round never counts as flexion).
+
+**Camera setup, from FreiHAND** (3,960 test pictures, precise 3D labels, unseen by RTMPose; "true" MP bend = flexion only, as the goniometer reads it). Fingers bend about the knuckle line, so a finger is seen side-on when that line points at the camera; the thumb bends across the palm, so it is seen side-on with the palm toward the camera. All 14 joints pooled:
+
+| How far the bend is turned from the picture | Fingers: picture alone vs 3D (median, <9°) | Fingers: model vs 3D | Thumb: picture alone | Thumb: model |
+|---|---|---|---|---|
+| 0–15° | 1.2°, 98% | 6.8°, 62% | 1.6°, 94% | 6.0°, 66% |
+| 15–30° | 2.2°, 93% | 7.1°, 60% | 2.1°, 88% | 6.4°, 65% |
+| 30–45° | 3.8°, 79% | 7.8°, 55% | 3.7°, 77% | 7.7°, 56% |
+| 45–60° | 6.6°, 60% | 9.4°, 48% | 6.5°, 60% | 10.5°, 45% |
+| 60–90° | 13.8°, 37% | 15.1°, 33% | 12.6°, 40% | 15.1°, 31% |
+
+- Views up to 30° off are fine for the geometry; 30–45° costs a few degrees; past 45° is unusable. The model's own error (5–7°) is the bigger part in good views.
+- Which edge faces the camera matters for the far fingers: little-finger joints read 6–7° off from the little-finger edge but 10–11° from the thumb edge; ring was better from the little edge too. Index and middle were mixed (MP and index DIP better from the thumb edge, PIP from the little edge); the thumb edge is used because then only the index is in front, and the index is easy to keep straight.
+- Chosen: **hand side-on, thumb edge toward the camera for index and middle, little-finger edge for ring and little; palm toward the camera for the thumb.** Middle and ring are always behind another finger, so their end pose says "keep your index (little) finger straight" so the bent finger comes out from behind it (not tested: FreiHAND has no such poses).
+- Strongly bent fingers (60° or more, the end poses) read much worse even side-on: 10.4° median, 48% under 9° (140 joints; many FreiHAND hands hold objects). FreiHAND has no DIP bends past 60° and thumb MP only up to ~40°, so DIP and thumb end poses are barely tested.
+- Model score matters: in the setup, joints scoring 0.3–0.5 were off 9.3° (median), 0.5 and up 5.9°. A 0.5 bar left almost no readable frames in shaky clips (1%), so the app keeps the usual 0.3.
+
+Checks: hand side-on (knuckle spread ≤ 0.55 of the hand's length: passes 97% of hands within 30° on stills, 19% at 45–60°, 2% past 60°; on shaky side-on clips it fails 4–7% of frames, where the wrist's 0.45 failed 14–18%), palm toward the camera for the thumb (≥ 0.4), hand big enough (wrist → middle knuckle ≥ 0.12 of the picture height, about FreiHAND's pixels on a 480p camera). Only the measured joint's three points must be seen; the wrist alone scored under 0.3 in 14–19% of shaky frames, which restarted holds when it was required. No "fingers up" check: the angle doesn't depend on how the hand is turned in the picture.
+Hand finding: the first look still comes from the arm, but the hand is now followed when the arm leaves the picture, and for fingers a big, clear hand in the middle of the picture is taken with no arm at all (close-ups). Fake-camera runs of a FreiHAND side view (true index PIP 54°) and a palm view (thumb MP 31°) found the hand with no body and finished the end holds at 49° and 31°.
+
+**Per joint, recommended setup.** Stills: one FreiHAND picture = one reading, against 3D truth. Clips: 10 s shaky clip per picture (two clips each, different shake), the app's checks and hold rule; start pose = joints under 15°, end pose = joints past the app's end limit. ICC(2,1).
+
+| Joint | Stills: n, median, <9°, ICC | Clips start: finished, median | Clips end: finished, median | Repeat: ICC, |Δ| | Held vs 3D ICC |
+|---|---|---|---|---|---|
+| Thumb MP | 479, 5.7°, 72%, 0.64 | 4/8, 1.6° | 9/30, 2.3° | 1.00, 1–2° | 0.74 |
+| Thumb IP | 479, 7.1°, 58%, 0.68 | 21/40, 3.5° | 0/2 | 0.97, 1° | 0.62 |
+| Index MP | 158, 7.1°, 61%, 0.85 | 15/22, 3.7° | 5/10, 1.1° | 1.00, 0.5–2.5° | 0.97 |
+| Index PIP | 158, 6.4°, 66%, 0.93 | 19/22, 9.0° | 18/28, 7.7° | 1.00, 0.6–1.4° | 0.95 |
+| Index DIP | 158, 5.6°, 79%, 0.88 | 32/36, 6.3° | 2/10, 6.1° | 0.99, 0.7–1.4° | 0.83 |
+| Middle MP | 158, 5.1°, 72%, 0.92 | 13/18, 6.6° | 12/22, 9.3° | 1.00, 0.4–0.9° | 0.96 |
+| Middle PIP | 158, 6.4°, 65%, 0.89 | 18/20, 8.4° | 11/20, **27.0°** | 1.00, 0.5° | 0.87 |
+| Middle DIP | 158, 6.9°, 63%, 0.73 | 27/38, 6.1° | 0/4 | 0.99, 0.7° | 0.47 |
+| Ring MP | 104, 6.8°, 66%, 0.92 | 16/24, 3.6° | 4/28, 1.9° | 1.00, 1.6–1.7° | 0.98 |
+| Ring PIP | 104, 8.2°, 57%, 0.85 | 16/22, 9.2° | 7/22, 11.7° | 1.00, 0.9–1.9° | 0.91 |
+| Ring DIP | 104, 6.9°, 66%, 0.76 | 26/34, 6.1° | 5/16, 10.8° | 1.00, 0.9–2.4° | 0.91 |
+| Little MP | 104, 7.2°, 57%, 0.93 | 17/24, 5.8° | 4/22, 8.3° | 1.00, 1–2° | 0.91 |
+| Little PIP | 104, 6.6°, 63%, 0.86 | 16/26, 5.5° | 4/16, 14.4° | 1.00, 0.8–1.9° | 0.94 |
+| Little DIP | 104, 6.1°, 63%, 0.63 | 28/40, 8.0° | 2/10, 10.7° | 1.00, 0.6–3.0° | 0.80 |
+
+All joints pooled, clips: start 72% finished, 6.1° median, 71% under 9°; end 35% finished, 8.3°, 52% under 9°. Unfinished holds were mostly the joint itself not seen (score under 0.3 in 73% of their frames), not the checks.
+- Against the targets: median error under 9° for every joint on stills and at the start pose, but only 57–79% of single readings are under 9°. End poses fail for middle PIP (the bent middle finger behind the index is guessed), ring and little PIP and DIP (11–14°). ICC against 3D is under 0.75 for both thumb joints, middle DIP and little DIP (FreiHAND's thumb bends span only ~10–40°, which also pulls ICC down).
+- Repeatability (ICC 0.97–1.00, 0.4–3° apart) is optimistic: the same still picture twice, only shake and noise differ; no re-positioning, no real movement.
+- COCO-WholeBody val (330 hands, rough labels, any view, median 76 px): model vs labels 6.7–16° per joint, 46% under 9° overall; too rough to judge below ~10°.
+- Not yet checked: a real camera with a real hand (any of it), clean fists and hooks (FreiHAND end poses are mostly grasps), whether patients can bend middle or ring alone with the front finger straight, MP against a goniometer on the back of the metacarpal (wrist → knuckle may sit a few degrees off it), left hands (FreiHAND is all right hands; the left is the mirror rule).
+- Getting end poses under 9° likely needs the hand model fine-tuned on side views of bent fingers (out of scope here).
+
+Tools: `tools/score_finger_views.mjs` (FreiHAND by view, side, hiding, bend, score), `score_finger_coco.mjs`, `select_finger_clips.mjs`, `replay_fingers.mjs`, shared `freihand_fingers.mjs`, `agreement.mjs` (ICC); harness mode `fingerclips` (`set=finger-clips`).
 
 ## Angle formula
 

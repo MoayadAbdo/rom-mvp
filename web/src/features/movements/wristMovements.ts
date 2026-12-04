@@ -2,10 +2,11 @@ import type { Side } from '../body/side'
 import { HAND } from '../wrist/handIndex'
 import {
   PALM_WAY,
+  forearmAcross,
   forearmLevel,
   forearmUpright,
   handEdgeOn,
-  handFaceOn,
+  handSquareOn,
   wristDeviation2D,
   wristFlexion2D,
 } from '../wrist/wristPlanes'
@@ -27,7 +28,11 @@ const rule = (id: string, label: string, fix: string, ok: PositionRule['ok']): P
 const UPRIGHT = rule('upright', 'Forearm upright', 'Rest your elbow on the table with your forearm straight up', forearmUpright)
 const LEVEL = rule('level', 'Forearm flat on the table', 'Rest your forearm flat on the table', forearmLevel)
 const EDGE_ON = rule('edge-on', 'Hand edge-on to the camera', 'Turn your hand so its edge faces the camera', (img, _s, a) => handEdgeOn(img, a))
-const FACE_ON = rule('face-on', 'Hand flat to the camera', 'Turn your hand so its palm or back faces the camera', (img, _s, a) => handFaceOn(img, a))
+/** Deviation is read across the palm, so a slanted view would read low: the palm must face the camera squarely. */
+const ACROSS_UPRIGHT = rule('across', 'Forearm upright in the picture', 'Keep your forearm upright, not leaning toward the camera', forearmAcross)
+const ACROSS_TABLE = rule('across', 'Forearm across the picture', 'Lay your forearm across the picture, not toward the camera', forearmAcross)
+const SQUARE_UPRIGHT = rule('square', 'Palm square to the camera', 'Turn your palm straight toward the camera', (img, _s, a) => handSquareOn(img, a))
+const SQUARE_TABLE = rule('square', 'Camera straight above the hand', 'Put the camera above your hand, looking straight down', (img, _s, a) => handSquareOn(img, a))
 const hold = (text: string) => `${text} Hold still.`
 
 const START: Record<WristSetup, { flex: PoseText; deviation: PoseText }> = {
@@ -90,12 +95,12 @@ const END = {
 
 const STANCE: Record<WristSetup, { flex: string; deviation: string }> = {
   upright: {
-    flex: 'Sit facing the camera, elbow on the table',
-    deviation: 'Sit facing the camera, elbow on the table',
+    flex: 'Sit facing the camera, about an arm\'s length away (60–90 cm), elbow on the table',
+    deviation: 'Sit facing the camera, about an arm\'s length away (60–90 cm), elbow on the table',
   },
   table: {
-    flex: 'Sit at a table with the camera beside it at table height, looking at your forearm from the side (prop up a phone; a laptop camera sits too high to see the hand over the edge)',
-    deviation: 'Sit at a table with the camera above your hand, looking down',
+    flex: 'Sit at a table with the camera beside it at table height, 60–90 cm from your forearm, looking at it from the side (prop up a phone; a laptop camera sits too high to see the hand over the edge)',
+    deviation: 'Sit at a table with the camera 60–90 cm above your hand, looking down',
   },
 }
 
@@ -106,8 +111,8 @@ function wristSpecs(setup: WristSetup): Record<WristId, MovementSpec> {
   // No thumb checks: the thumb is often hidden behind the hand, the model guesses it, and the check
   // flipped and blocked starting (live tests, both setups). The palm side comes from the setup instead;
   // a hand the wrong way round reads negative, so the bend just never counts.
-  const flexRules = setup === 'table' ? [LEVEL, EDGE_ON] : [UPRIGHT, EDGE_ON]
-  const deviationRules = setup === 'table' ? [FACE_ON] : [UPRIGHT, FACE_ON]
+  const flexRules = setup === 'table' ? [LEVEL, ACROSS_TABLE, EDGE_ON] : [UPRIGHT, ACROSS_UPRIGHT, EDGE_ON]
+  const deviationRules = setup === 'table' ? [ACROSS_TABLE, SQUARE_TABLE] : [UPRIGHT, ACROSS_UPRIGHT, SQUARE_UPRIGHT]
   const figure = (kind: 'flex' | 'ext' | 'ulnar' | 'radial') => `wrist-${setup === 'table' ? 'table' : 'up'}-${kind}` as const
   const common = { view: 'hand' as const, headroom: false, usesHand: true, maxStart: 15 }
   return {

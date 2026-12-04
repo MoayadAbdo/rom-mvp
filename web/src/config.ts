@@ -43,9 +43,14 @@ export type HoldRule = 'new' | 'old'
  * Test switches in the address, for comparing live:
  * ?readings=smoothed takes readings from the stabilized angle (the earlier way), ?holds=old the old hold rule.
  */
-export function testSettings(search: string): { smoothReadings: boolean; holds: HoldRule } {
+export function testSettings(search: string): { smoothReadings: boolean; holds: HoldRule; check: boolean } {
   const q = new URLSearchParams(search)
-  return { smoothReadings: q.get('readings') === 'smoothed', holds: q.get('holds') === 'old' ? 'old' : 'new' }
+  return {
+    smoothReadings: q.get('readings') === 'smoothed',
+    holds: q.get('holds') === 'old' ? 'old' : 'new',
+    // ?check=1: type a goniometer reading after each measurement and see the app's accuracy.
+    check: q.get('check') === '1',
+  }
 }
 
 /** Starting model: ?engine=rtmpose in the address picks one, so the two are easy to compare. */

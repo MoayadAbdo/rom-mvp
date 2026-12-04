@@ -16,7 +16,7 @@ import time
 import urllib.request
 
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-PORT = 9333
+PORT = 9335
 
 
 class WebSocket:
@@ -106,6 +106,8 @@ def main(url, prefix, width, height, mobile, camera, *actions):
         ws = WebSocket(page["webSocketDebuggerUrl"])
         ws.call("Emulation.setDeviceMetricsOverride", width=int(width), height=int(height),
                 deviceScaleFactor=2 if mobile == "1" else 1, mobile=mobile == "1")
+        if os.environ.get("DOWNLOAD_DIR"):
+            ws.call("Page.setDownloadBehavior", behavior="allow", downloadPath=os.environ["DOWNLOAD_DIR"])
         ws.call("Page.navigate", url=url)
         start = time.time()
         for action in actions:

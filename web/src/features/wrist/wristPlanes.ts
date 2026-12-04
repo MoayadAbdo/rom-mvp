@@ -26,8 +26,46 @@ function angleToward(image: Point3D[], side: Side, aspect: number, toward: Vec):
 /** Toward the little finger, seen in the picture (works for palm or back of the hand toward the camera). */
 const littleFingerWay = (image: Point3D[], aspect: number) => minus(px(image[HAND.littleKnuckle], aspect), px(image[HAND.indexKnuckle], aspect))
 
-/** Ulnar deviation (positive) or radial (negative): hand tilted toward the little finger or the thumb. */
-export const wristDeviation2D = (image: Point3D[], side: Side, aspect: number) => angleToward(image, side, aspect, littleFingerWay(image, aspect))
+/**
+ * Hand length over knuckle width (wrist → middle knuckle ÷ index → little knuckle), true 3D
+ * median on FreiHAND's 3,960 hands (10th–90th: 1.38–1.54).
+ */
+const HAND_PROPORTION = 1.45
+
+/**
+ * Ulnar deviation (positive) or radial (negative): hand tilted toward the little finger or the thumb,
+ * with the palm (or back) toward the camera.
+ * A hand also bent toward the camera looks shorter, which makes the plain picture angle read high
+ * (30° read as 35° when tipped 30–45°). The knuckle width doesn't shrink with that bend, so when the
+ * hand looks shorter than HAND_PROPORTION × knuckle width, the tilt = asin(sideways ÷ that length)
+ * (on FreiHAND hands tipped 30–45°: +5.3° → +0.6°). Otherwise it's the plain angle, which is exact
+ * square-on. A palm seen at a slant (knuckles look narrow) can't be corrected reliably, so
+ * PALM_SQUARE refuses those views instead (see handSquareOn).
+ */
+export function wristDeviation2D(image: Point3D[], side: Side, aspect: number): number {
+  const f = forearm(image, side, aspect)
+  const m = metacarpal(image, aspect)
+  const along = length(f)
+  if (along === 0) return NaN
+  const forward = (f.x * m.x + f.y * m.y) / along
+  const sideways = (f.x * m.y - f.y * m.x) / along
+  const fromWidth = HAND_PROPORTION * knuckleSpread(image, aspect)
+  const tipped = length(m) < fromWidth
+  const tilt = tipped
+    ? degrees(Math.asin(Math.max(-1, Math.min(1, sideways / fromWidth))))
+    : degrees(Math.atan2(sideways, forward))
+  // Positive toward the little finger, whichever side of the picture it is on.
+  const way = littleFingerWay(image, aspect)
+  return f.x * way.y - f.y * way.x < 0 ? -tilt : tilt
+}
+
+/**
+ * Palm square to the camera, not slanted: the knuckles look nearly as wide as the hand's length
+ * suggests. Square-on the knuckle width is about 0.69 of the hand's length (1 ÷ HAND_PROPORTION);
+ * at 0.58 the palm is turned about 35° away, where a 40° tilt starts to read ~5° low.
+ */
+export const handSquareOn = (image: Point3D[], aspect: number, least = 0.58) =>
+  knuckleSpread(image, aspect) >= least * length(metacarpal(image, aspect))
 
 /**
  * Where the palm faces in the picture, for each setup.
@@ -59,6 +97,11 @@ export function forearmLevel(image: Point3D[], side: Side, aspect: number, toler
 export const handEdgeOn = (image: Point3D[], aspect: number, most = 0.45) =>
   knuckleSpread(image, aspect) <= most * length(metacarpal(image, aspect))
 
-/** Palm (or back of the hand) toward the camera: knuckles spread across the picture. */
-export const handFaceOn = (image: Point3D[], aspect: number, least = 0.4) =>
-  knuckleSpread(image, aspect) >= least * length(metacarpal(image, aspect))
+/**
+ * Forearm lying in the picture, not pointing at the camera: it looks well over the hand bone's
+ * length. In view it's about 2.5× (COCO-WholeBody labels, median); pointed at the camera it looks
+ * much shorter and the wrist angle reads wrong (58° in a live test, laptop camera along the forearm).
+ * 1.4 lets through about 90% of upright forearms in phone photos (HaGRID).
+ */
+export const forearmAcross = (image: Point3D[], side: Side, aspect: number, least = 1.4) =>
+  length(forearm(image, side, aspect)) >= least * length(metacarpal(image, aspect))

@@ -9,15 +9,20 @@ test('every movement in the app belongs to exactly one joint', () => {
   assert.equal(new Set(listed).size, listed.length)
 })
 
-test('joints not built yet are listed as coming soon', () => {
-  const soon = JOINTS.filter((j) => j.movements.length === 0).map((j) => j.id)
-  assert.deepEqual(soon, ['forearm', 'thumb', 'fingers'])
+test('joints with nothing offered yet are listed as coming soon', async () => {
+  const { offered } = await import('../build-tests/features/movements/joints.js')
+  const soon = (search) => JOINTS.filter((j) => offered(j, search).length === 0).map((j) => j.id)
+  assert.deepEqual(soon(''), ['forearm', 'thumb', 'fingers'])
+  assert.deepEqual(soon('?dev=1'), [], 'forearm, thumb and fingers are built, still in development')
 })
 
 test('the address picks the screen: home, a joint, or an older movement link', () => {
   assert.equal(jointFromAddress(''), null)
   assert.equal(jointFromAddress('?joint=wrist').id, 'wrist')
-  assert.equal(jointFromAddress('?joint=thumb'), null, 'coming soon opens home')
+  assert.equal(jointFromAddress('?joint=forearm'), null, 'coming soon opens home')
+  assert.equal(jointFromAddress('?joint=thumb'), null, 'still in development')
+  assert.equal(jointFromAddress('?joint=thumb&dev=1').id, 'thumb')
+  assert.equal(jointFromAddress('?movement=ring-pip&dev=1').id, 'fingers')
   assert.equal(jointFromAddress('?movement=shoulder-abduction').id, 'shoulder')
 })
 
@@ -28,10 +33,12 @@ test('each joint starts on its own first movement unless the address names one o
   assert.equal(initialMovement('?movement=elbow-flexion', wrist), 'wrist-flexion')
 })
 
-test('wrist flexion and extension stay hidden unless ?dev=1', async () => {
+test('all four wrist movements are offered; forearm, thumb and fingers only with ?dev=1', async () => {
   const { offered } = await import('../build-tests/features/movements/joints.js')
-  const wrist = JOINTS.find((j) => j.id === 'wrist')
-  assert.deepEqual(offered(wrist, ''), ['wrist-ulnar-deviation', 'wrist-radial-deviation'])
-  assert.equal(offered(wrist, '?dev=1').length, 4)
-  assert.equal(initialMovement('?movement=wrist-flexion', offered(wrist, '')), 'wrist-ulnar-deviation')
+  const joint = (id) => JOINTS.find((j) => j.id === id)
+  assert.deepEqual(offered(joint('wrist'), ''), ['wrist-flexion', 'wrist-extension', 'wrist-ulnar-deviation', 'wrist-radial-deviation'])
+  for (const id of ['forearm', 'thumb', 'fingers']) {
+    assert.equal(offered(joint(id), '').length, 0, id)
+    assert.ok(offered(joint(id), '?dev=1').length > 0, id)
+  }
 })

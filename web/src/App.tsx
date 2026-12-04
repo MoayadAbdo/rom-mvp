@@ -15,7 +15,9 @@ import type { MovementId, WristSetup } from './features/movements/types'
 import { useBrightness } from './hooks/useBrightness'
 import { useCamera } from './hooks/useCamera'
 import { useCameraTilt } from './hooks/useCameraTilt'
+import { useCheckRecords } from './hooks/useCheckRecords'
 import { useHandModel } from './hooks/useHandModel'
+import { AccuracyPanel } from './components/check/AccuracyPanel'
 import { useJointSession } from './hooks/useJointSession'
 import { usePoseLoop } from './hooks/usePoseLoop'
 import { usePoseTracker } from './hooks/usePoseTracker'
@@ -38,9 +40,11 @@ export default function App({ joint, onHome }: Props) {
   const [movement, setMovement] = useState<MovementId>(() => initialMovement(location.search, movements))
   const [wristSetup, setWristSetup] = useState<WristSetup>(() => initialWristSetup(location.search))
   const [test] = useState(() => testSettings(location.search))
+  const checkRecords = useCheckRecords()
+  const [showAccuracy, setShowAccuracy] = useState(false)
   const spec = movementSpec(movement, wristSetup)
   const { tracker: body, error: loadError, progress } = usePoseTracker(engine)
-  // Wrist movements also run the hand model, on the measured arm's hand.
+  // Wrist, forearm, thumb and finger movements also run the hand model, on the measured arm's hand.
   const { hand, error: handError } = useHandModel(spec.usesHand === true)
   const withHand = useMemo(() => (body && hand ? new WithHand(body, hand) : null), [body, hand])
   const tracker = spec.usesHand ? withHand : body
@@ -50,8 +54,12 @@ export default function App({ joint, onHome }: Props) {
   const sideChoice: SideChoice = measuring && s.arm ? s.arm : 'auto'
   const { angle, people, side, checks, debug, handleFrame } = useJointSession(spec, sideChoice)
   useEffect(() => {
-    if (withHand) withHand.side = side
-  }, [withHand, side])
+    if (!withHand) return
+    withHand.side = side
+    withHand.endOn = spec.view === 'end-on'
+    // Fingers are measured close to the camera, where the arm may be out of view.
+    withHand.lookWithoutArm = spec.view === 'fingers'
+  }, [withHand, side, spec.view])
   const { tilt, requestPermission } = useCameraTilt()
   const brightness = useBrightness(videoRef)
 
@@ -91,15 +99,20 @@ export default function App({ joint, onHome }: Props) {
           All joints
         </button>
         <h1>
-          {spec.name} <span className="side">{side} arm</span>
+          {spec.name} <span className="side">{side} {spec.view === 'fingers' ? 'hand' : 'arm'}</span>
         </h1>
+        {test.check && (
+          <button className="back" onClick={() => setShowAccuracy((v) => !v)}>
+            Accuracy so far ({checkRecords.records.length})
+          </button>
+        )}
       </header>
       <div className="stage">
         <div className="camera-col">
           <CameraView videoRef={videoRef} canvasRef={canvasRef} facing={facing} onPick={(x, y) => tracker?.lockAt(x, y)}>
             {measuring && <QualityBanner message={issue} />}
             {step && (
-              <DemoInset figure={spec.figure} pose={step.pose} normalEnd={spec.normal?.end} stepKey={String(s.stepIndex)} />
+              <DemoInset figure={spec.figure} pose={step.pose} normalEnd={spec.normal?.end} stepKey={String(s.stepIndex)} side={step.arm} />
             )}
             <PeopleNote people={people} />
             <StepOverlay session={s} spec={spec} />
@@ -108,18 +121,28 @@ export default function App({ joint, onHome }: Props) {
             {status ?? (angle === null ? '–' : `${angle.toFixed(0)}°`)}
           </div>
         </div>
-        <SidePanel
-          session={s}
-          spec={spec}
-          checks={checks}
-          movements={movements}
-          wristSetup={wristSetup}
-          onMovement={setMovement}
-          onWristSetup={setWristSetup}
-          onBegin={begin}
-          onSkip={rom.skip}
-          onRestart={rom.restart}
-        />
+        {showAccuracy ? (
+          <AccuracyPanel
+            records={checkRecords.records}
+            onRemove={checkRecords.remove}
+            onClear={checkRecords.clear}
+            onClose={() => setShowAccuracy(false)}
+          />
+        ) : (
+          <SidePanel
+            session={s}
+            spec={spec}
+            checks={checks}
+            movements={movements}
+            wristSetup={wristSetup}
+            onMovement={setMovement}
+            onWristSetup={setWristSetup}
+            onBegin={begin}
+            onSkip={rom.skip}
+            onRestart={rom.restart}
+            check={test.check ? { model: engine, setup: spec.usesHand ? wristSetup : undefined, onSave: checkRecords.add } : undefined}
+          />
+        )}
       </div>
       <Controls
         engine={engine}

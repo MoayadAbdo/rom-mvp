@@ -4,8 +4,11 @@ import { MOVEMENTS } from '../features/movements/catalog'
 import type { Check } from '../features/movements/movementChecks'
 import type { MovementId, MovementSpec, WristSetup } from '../features/movements/types'
 import type { SessionState } from '../features/rom/RomSession'
-import { armName } from '../features/rom/prompts'
-import { MoveGuide } from './MoveGuide'
+import { isWrist } from '../features/movements/wristMovements'
+import { limbName } from '../features/rom/prompts'
+import { ReferenceInputs } from './check/ReferenceInputs'
+import { Guide3D } from './Guide3D'
+import type { CheckRecord } from '../features/check/checkRecords'
 
 const deg = (v: number | null) => (v === null ? '–' : `${Math.round(v)}°`)
 
@@ -24,17 +27,25 @@ interface IntroProps {
   onBegin: (arms: Side[]) => void
 }
 
-const STANCE = { side: 'Stand side-on to the camera', front: 'Face the camera', hand: 'Sit with your forearm and hand in view' }
+// Distances for a laptop or phone camera; the distance check then says "Move closer" or "Move back".
+const STANCE = {
+  side: 'Stand side-on to the camera, about 2 metres away',
+  front: 'Face the camera, about 2 metres away',
+  hand: 'Sit about an arm\'s length (60–90 cm) from the camera, with your forearm and hand in view',
+  'end-on': 'Sit facing the camera, about an arm\'s length (60–90 cm) away, forearm pointing at it',
+  fingers: 'Sit about 30–40 cm from the camera, with your hand close to it',
+}
 
 function Intro({ spec, movements, wristSetup, onMovement, onWristSetup, onBegin }: IntroProps) {
   const [arms, setArms] = useState('both')
   const stance = spec.stance ?? STANCE[spec.view]
+  const limb = spec.view === 'fingers' ? 'hand' : 'arm'
   return (
     <>
-      <MoveGuide figure={spec.figure} normalEnd={spec.normal?.end} />
+      <Guide3D figure={spec.figure} normalEnd={spec.normal?.end} side={arms === 'left' ? 'left' : 'right'} />
       <h2>{spec.name}</h2>
       <p>
-        {stance}. For each arm you'll hold the starting position, then move as far as you can, holding each for 3
+        {stance}. For each {limb} you'll hold the starting position, then move as far as you can, holding each for 3
         seconds. A voice guides you through it.
       </p>
       {movements.length > 1 && (
@@ -47,7 +58,7 @@ function Intro({ spec, movements, wristSetup, onMovement, onWristSetup, onBegin 
           </select>
         </label>
       )}
-      {spec.usesHand && (
+      {isWrist(spec.id) && (
         <label className="field">
           Wrist setup
           <select value={wristSetup} onChange={(e) => onWristSetup(e.target.value as WristSetup)}>
@@ -57,11 +68,11 @@ function Intro({ spec, movements, wristSetup, onMovement, onWristSetup, onBegin 
         </label>
       )}
       <label className="field">
-        Arms to measure
+        {limb === 'hand' ? 'Hands' : 'Arms'} to measure
         <select value={arms} onChange={(e) => setArms(e.target.value)}>
-          <option value="both">Both arms</option>
-          <option value="left">Left arm only</option>
-          <option value="right">Right arm only</option>
+          <option value="both">Both {limb}s</option>
+          <option value="left">Left {limb} only</option>
+          <option value="right">Right {limb} only</option>
         </select>
       </label>
       <button className="primary" onClick={() => onBegin(ARM_CHOICES[arms])}>
@@ -80,11 +91,11 @@ function CheckIcon({ ok }: { ok: boolean }) {
   )
 }
 
-function Setup({ session, checks }: { session: SessionState; checks: Check[] }) {
+function Setup({ session, spec, checks }: { session: SessionState; spec: MovementSpec; checks: Check[] }) {
   const allOk = checks.length > 0 && checks.every((c) => c.ok)
   return (
     <>
-      <p className="step-count">{session.arm && armName(session.arm)}</p>
+      <p className="step-count">{session.arm && limbName(session.arm, spec)}</p>
       <h2>Get into position</h2>
       <ul className="checklist">
         {checks.map((c) => (
@@ -114,7 +125,7 @@ function Step({ session, spec, onSkip }: { session: SessionState; spec: Movement
     <>
       <p className="step-count">
         Step {session.stepIndex + 1} of {session.steps.length}
-        <span className="arm-chip">{armName(step.arm)}</span>
+        <span className="arm-chip">{limbName(step.arm, spec)}</span>
       </p>
       <div className="step-card">
         <div className="step-card-fill" style={{ width: `${fill * 100}%` }} />
@@ -128,7 +139,13 @@ function Step({ session, spec, onSkip }: { session: SessionState; spec: Movement
   )
 }
 
-function Results({ session, spec, onRestart }: { session: SessionState; spec: MovementSpec; onRestart: () => void }) {
+export interface CheckOptions {
+  model: string
+  setup?: string
+  onSave: (records: CheckRecord[]) => void
+}
+
+function Results({ session, spec, onRestart, check }: { session: SessionState; spec: MovementSpec; onRestart: () => void; check?: CheckOptions }) {
   const arms = [...new Set(session.steps.map((s) => s.arm))]
   return (
     <>
@@ -140,8 +157,8 @@ function Results({ session, spec, onRestart }: { session: SessionState; spec: Mo
           const range = start !== null && end !== null ? { start, end } : undefined
           return (
             <section key={arm} className="result-arm">
-              <MoveGuide figure={spec.figure} normalEnd={spec.normal?.end} range={range} />
-              <h3>{armName(arm)}</h3>
+              <Guide3D figure={spec.figure} normalEnd={spec.normal?.end} range={range} rest={!range} side={arm} />
+              <h3>{limbName(arm, spec)}</h3>
               <table className="rom-result">
                 <tbody>
                   <tr><th>{spec.start.result}</th><td>{deg(start)}</td></tr>
@@ -159,6 +176,7 @@ function Results({ session, spec, onRestart }: { session: SessionState; spec: Mo
           : 'No typical adult value is listed for this movement.'}{' '}
         A dash means the step was skipped.
       </p>
+      {check && <ReferenceInputs session={session} spec={spec} setup={check.setup} model={check.model} onSave={check.onSave} />}
       <button className="primary" onClick={onRestart}>
         Measure again
       </button>
@@ -177,17 +195,19 @@ interface Props {
   onBegin: (arms: Side[]) => void
   onSkip: () => void
   onRestart: () => void
+  /** Check mode: reference readings under the results. */
+  check?: CheckOptions
 }
 
 /** The right-hand panel: what to do now, for each part of the assessment. */
-export function SidePanel({ session, spec, checks, movements, wristSetup, onMovement, onWristSetup, onBegin, onSkip, onRestart }: Props) {
+export function SidePanel({ session, spec, checks, movements, wristSetup, onMovement, onWristSetup, onBegin, onSkip, onRestart, check }: Props) {
   const inStep = session.phase === 'step' || session.phase === 'celebrate' || session.phase === 'switch'
   return (
     <aside className="panel">
       {session.phase === 'intro' && <Intro spec={spec} movements={movements} wristSetup={wristSetup} onMovement={onMovement} onWristSetup={onWristSetup} onBegin={onBegin} />}
-      {session.phase === 'setup' && <Setup session={session} checks={checks} />}
+      {session.phase === 'setup' && <Setup session={session} spec={spec} checks={checks} />}
       {inStep && session.steps[session.stepIndex] && <Step session={session} spec={spec} onSkip={onSkip} />}
-      {session.phase === 'results' && <Results session={session} spec={spec} onRestart={onRestart} />}
+      {session.phase === 'results' && <Results session={session} spec={spec} onRestart={onRestart} check={check} />}
     </aside>
   )
 }
