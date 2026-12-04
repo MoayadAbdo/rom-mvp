@@ -6,16 +6,15 @@ import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
 const planes = require('../web/build-tests/features/shoulder/shoulderPlanes.js')
-const { shoulderAbduction2D, shoulderRaise2D } = require('../web/build-tests/features/shoulder/shoulderAngle.js')
+const { shoulderRaise2D } = require('../web/build-tests/features/shoulder/shoulderAngle.js')
 const { facingSign, nearSide } = require('../web/build-tests/features/body/nearSide.js')
 const { MIN_VISIBILITY } = require('../web/build-tests/thresholds.js')
 const { MOVEMENTS } = require('../web/build-tests/features/movements/catalog.js')
 
 const ANGLE = {
   extension: planes.shoulderExtension2D,
-  adduction: planes.shoulderAdduction2D,
   rotation: planes.shoulderExternalRotation2D,
-  abduction: shoulderAbduction2D,
+  abduction: planes.shoulderAdductionAbduction2D,
   flexion: shoulderRaise2D,
   // The earlier way, for comparison: same-side shoulder→hip line as 0°.
   'abduction (same-side line)': shoulderRaise2D,
@@ -23,7 +22,6 @@ const ANGLE = {
 // The app's movement for each kind: its points must be seen for a reading.
 const SPEC = {
   extension: 'shoulder-extension',
-  adduction: 'shoulder-adduction',
   rotation: 'shoulder-external-rotation',
   abduction: 'shoulder-abduction',
   flexion: 'shoulder-flexion',
@@ -88,7 +86,6 @@ function summary(arms, title) {
 
 const RANGES = {
   extension: [['arm in front (−60..−10°)', -60, -10], ['near 0 (−10..10°)', -10, 10], ['backward (10..90°)', 10, 91]],
-  adduction: [['arm out (−60..−10°)', -60, -10], ['near 0 (−10..10°)', -10, 10], ['across (10..80°)', 10, 81]],
   rotation: [['turned down (< 0°)', -180, 0], ['turned up (≥ 0°)', 0, 181]],
   abduction: [['0–30°', 0, 30], ['30–90°', 30, 90], ['90–180°', 90, 181]],
   flexion: [['0–30°', 0, 30], ['30–90°', 30, 90], ['90–180°', 90, 181]],
@@ -104,8 +101,8 @@ for (const path of process.argv.slice(2)) {
   for (const kind of Object.keys(ANGLE)) {
     const mine = arms.filter((a) => a.kind === kind)
     if (!mine.length) continue
-    // Side views only measure the arm toward the camera; adduction is seen from the front.
-    const front = kind === 'adduction' || kind.startsWith('abduction')
+    // Side views only measure the arm toward the camera; abduction is seen from the front.
+    const front = kind.startsWith('abduction')
     const usable = front ? mine : mine.filter((a) => a.near)
     console.log(`${kind}: ${usable.length} arms${front ? '' : ` toward the camera (of ${mine.length})`}`)
     summary(usable, 'all')

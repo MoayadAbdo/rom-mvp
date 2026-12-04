@@ -93,16 +93,6 @@ const FIGURES: Record<Figure, FigureSpec> = {
     demo: { start: [40, 0], end: [0, 175] },
     radius: 42,
   },
-  'shoulder-across': {
-    body: 'front',
-    viewBox: '0 -50 200 300',
-    pivot: { x: 124, y: 68 },
-    length: 112,
-    jointsAt: [58],
-    demo: { start: [30, 0], end: [0, 40] },
-    radius: 42,
-    direction: -1,
-  },
   'shoulder-turn-up': {
     body: 'side',
     viewBox: '0 0 200 250',

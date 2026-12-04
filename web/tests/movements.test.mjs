@@ -5,7 +5,8 @@ import { pickSide } from '../build-tests/features/body/pickSide.js'
 import { elbowFlexion2D } from '../build-tests/features/elbow/elbowAngle.js'
 import { MOVEMENTS } from '../build-tests/features/movements/catalog.js'
 import { failing, movementChecks } from '../build-tests/features/movements/movementChecks.js'
-import { shoulderAbduction2D, shoulderRaise2D } from '../build-tests/features/shoulder/shoulderAngle.js'
+import { shoulderRaise2D } from '../build-tests/features/shoulder/shoulderAngle.js'
+import { shoulderAdductionAbduction2D } from '../build-tests/features/shoulder/shoulderPlanes.js'
 
 const ASPECT = 16 / 9
 const point = (x, y, visibility = 0.9) => ({ x, y, z: 0, visibility })
@@ -59,7 +60,7 @@ test('shoulder raise: hanging 0°, straight out 90°, straight up 180°', () => 
 
 test('side raise is measured from the spine line, so narrower hips do not add degrees', () => {
   for (const raised of [0, 45, 90, 175]) {
-    const reading = shoulderAbduction2D(facing({ raised, hipInset: 0.02 }), 'right', ASPECT)
+    const reading = shoulderAdductionAbduction2D(facing({ raised, hipInset: 0.02 }), 'right', ASPECT)
     assert.equal(Math.round(reading), raised)
   }
   // The same-side shoulder→hip line leans in and would read a hanging arm a few degrees out.

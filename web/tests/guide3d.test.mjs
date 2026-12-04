@@ -33,16 +33,6 @@ test('side raise: out to the side at 90 with the palm forward first, up at 180 w
   near(pose('shoulder-front', 180).hand.front, medial('right'), 2, 'palm toward the head at the top')
 })
 
-test('across the body: in front of the trunk, and the front-view angle equals the reading', () => {
-  for (const r of [10, 25, 40]) {
-    const arm = pose('shoulder-across', r).upperArm.dir
-    assert.ok(arm[2] > 0, 'passes in front of the body')
-    assert.ok(dot(arm, medial('right')) > 0, 'toward the other side')
-    const frontView = (Math.atan2(Math.abs(arm[0]), -arm[1]) * 180) / Math.PI
-    assert.ok(Math.abs(frontView - r) < 0.5, `front view ${frontView} for ${r}`)
-  }
-})
-
 test('rotation at 90/90: forearm forward and palm down at 0; up when turned out, down when turned in', () => {
   const start = pose('shoulder-turn-up', 0)
   near(start.upperArm.dir, lateral('right'), 1, 'arm out toward the camera')

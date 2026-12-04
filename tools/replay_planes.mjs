@@ -22,7 +22,6 @@ function movementOf(clip) {
   if (clip.kind === 'flexion') return MOVEMENTS['shoulder-flexion']
   if (clip.kind === 'abduction') return MOVEMENTS['shoulder-abduction']
   if (clip.kind === 'extension') return MOVEMENTS['shoulder-extension']
-  if (clip.kind === 'adduction') return MOVEMENTS['shoulder-adduction']
   return MOVEMENTS[clip.label < 0 ? 'shoulder-internal-rotation' : 'shoulder-external-rotation']
 }
 

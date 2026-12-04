@@ -47,21 +47,6 @@ export function shoulderExtension2D(image: Point3D[], side: Side, aspect: number
 }
 
 /**
- * The arm's outward direction in a front view, for a person facing the camera: their left arm
- * is on the picture's right (camera frames are not mirrored).
- */
-const outward = (side: Side): 1 | -1 => (side === 'left' ? 1 : -1)
-
-/**
- * Arm moved in toward and across the body, seen from the front (adduction), against a line
- * parallel to the spine. Negative = out to the side.
- */
-export function shoulderAdduction2D(image: Point3D[], side: Side, aspect: number): number {
-  const shoulder = image[SHOULDER[side]]
-  return otherWay(signedFrom(spineDown(image, aspect), vec(shoulder, image[ELBOW[side]], aspect), outward(side)))
-}
-
-/**
  * Rotation in the 90/90 position seen from the side: arm out at shoulder height, elbow bent,
  * forearm pointing forward = 0. Positive = forearm turned up (external), negative = down (internal).
  */
@@ -91,4 +76,23 @@ export function armOutTowardCamera(image: Point3D[], side: Side, aspect: number,
   const torso = length(vec(shoulder, image[HIP[side]], aspect))
   const upperArm = vec(shoulder, image[ELBOW[side]], aspect)
   return torso > 0 && Math.abs(upperArm.y) <= level * torso && length(upperArm) <= short * torso
+}
+
+/** Past straight up by up to this much is the arm over the head; further round is across the body. */
+const OVER_THE_HEAD = 45
+const OTHER: Record<Side, Side> = { left: 'right', right: 'left' }
+
+/**
+ * Adduction/abduction seen from the front or the back, one scale against a line parallel to the
+ * spine: 0 = arm down, 180 = straight up; raising it out to the side is abduction, bringing it back
+ * down is adduction. Out to the side is away from the other shoulder, so it works facing the camera
+ * or with the back to it. Beyond either end isn't counted: across the body reads 0, over the head
+ * past straight up reads 180.
+ */
+export function shoulderAdductionAbduction2D(image: Point3D[], side: Side, aspect: number): number {
+  const shoulder = image[SHOULDER[side]]
+  const out: 1 | -1 = shoulder.x >= image[SHOULDER[OTHER[side]]].x ? 1 : -1
+  const signed = signedFrom(spineDown(image, aspect), vec(shoulder, image[ELBOW[side]], aspect), out)
+  const raised = signed < -(180 - OVER_THE_HEAD) ? signed + 360 : signed
+  return Math.min(180, Math.max(0, raised))
 }

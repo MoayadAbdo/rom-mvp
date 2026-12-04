@@ -1,9 +1,9 @@
 import { ARM } from '../elbow/elbowAngle'
 import type { Side } from '../body/side'
-import { SHOULDER_POINTS, shoulderAbduction2D, shoulderRaise2D } from '../shoulder/shoulderAngle'
+import { SHOULDER_POINTS, shoulderRaise2D } from '../shoulder/shoulderAngle'
 import {
   armOutTowardCamera,
-  shoulderAdduction2D,
+  shoulderAdductionAbduction2D,
   shoulderExtension2D,
   shoulderExternalRotation2D,
   shoulderInternalRotation2D,
@@ -14,7 +14,6 @@ type ShoulderId =
   | 'shoulder-flexion'
   | 'shoulder-extension'
   | 'shoulder-abduction'
-  | 'shoulder-adduction'
   | 'shoulder-external-rotation'
   | 'shoulder-internal-rotation'
 
@@ -60,7 +59,7 @@ const ROTATION_LIMITS = { maxStart: 30, minChange: 30, minEndAlone: 45 }
 const common = { measured: shoulderChain, required: shoulderChain, headroom: false }
 
 // Normal adult ranges: American Academy of Orthopaedic Surgeons; the same values as the
-// Pedretti OT recording form (Fig. 7-5), which lists none for adduction.
+// Pedretti OT recording form (Fig. 7-5).
 export const SHOULDER_MOVEMENTS: Record<ShoulderId, MovementSpec> = {
   'shoulder-flexion': {
     ...common,
@@ -102,13 +101,15 @@ export const SHOULDER_MOVEMENTS: Record<ShoulderId, MovementSpec> = {
     normal: { start: 0, end: 60, source: 'AAOS' },
     figure: 'shoulder-back',
   },
+  // One movement: up is abduction, back down is adduction, on the same 0–180 scale. Across the
+  // body (hyperadduction) and past straight up (hyperabduction) aren't measured.
   'shoulder-abduction': {
     ...common,
     ...RAISE_LIMITS,
     id: 'shoulder-abduction',
-    name: 'Shoulder abduction',
+    name: 'Shoulder adduction/abduction',
     view: 'front',
-    angle: shoulderAbduction2D,
+    angle: shoulderAdductionAbduction2D,
     headroom: true,
     start: ARM_DOWN,
     end: {
@@ -119,27 +120,6 @@ export const SHOULDER_MOVEMENTS: Record<ShoulderId, MovementSpec> = {
     },
     normal: { start: 0, end: 180, source: 'AAOS' },
     figure: 'shoulder-front',
-  },
-  'shoulder-adduction': {
-    ...common,
-    id: 'shoulder-adduction',
-    measured: upperArmChain,
-    required: upperArmChain,
-    name: 'Shoulder adduction',
-    view: 'front',
-    angle: shoulderAdduction2D,
-    start: ARM_DOWN,
-    end: {
-      title: 'Move your arm across your body',
-      how: 'Keep it straight and bring it in front of you, across your body as far as you can, and hold still.',
-      spoken: 'Keep your arm straight. Bring it in front of you, across your body as far as you can, and hold still.',
-      result: 'Furthest across',
-    },
-    maxStart: 30,
-    minChange: 15,
-    minEndAlone: 20,
-    normal: null,
-    figure: 'shoulder-across',
   },
   'shoulder-external-rotation': {
     ...common,

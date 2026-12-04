@@ -18,12 +18,11 @@ export const JOINTS: Joint[] = [
   {
     id: 'shoulder',
     name: 'Shoulder',
-    covers: 'Flexion, extension, abduction, adduction, internal and external rotation',
+    covers: 'Flexion, extension, adduction/abduction, internal and external rotation',
     movements: [
       'shoulder-flexion',
       'shoulder-extension',
       'shoulder-abduction',
-      'shoulder-adduction',
       'shoulder-internal-rotation',
       'shoulder-external-rotation',
     ],

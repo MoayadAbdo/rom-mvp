@@ -1,8 +1,7 @@
 import type { Side } from '../body/side'
 import type { Pose } from '../movements/types'
 import type { Figure3D as Figure } from './setups'
-import { type ArmAngles, BACK, FORWARD, HANGING, lateral, medial } from './armPose'
-import { normalize, scale, add } from './vec'
+import { type ArmAngles, BACK, FORWARD, HANGING, lateral } from './armPose'
 
 /** Which part moves (and turns about the joint at its near end). */
 export type MovingPart = 'upperArm' | 'forearm' | 'hand'
@@ -24,17 +23,6 @@ export interface FigureMotion {
 const smooth = (x: number) => {
   const t = Math.max(0, Math.min(1, x))
   return t * t * (3 - 2 * t)
-}
-
-// Adduction passes in front of the body: the arm goes across at 60° forward of straight sideways
-// (less and the upper arm would pass through the chest).
-const ACROSS_FORWARD = 60
-const acrossDirection = (side: Side) =>
-  normalize(add(scale(medial(side), Math.cos((ACROSS_FORWARD * Math.PI) / 180)), scale(FORWARD, Math.sin((ACROSS_FORWARD * Math.PI) / 180))))
-/** Raise along that direction whose front-view angle equals the reading (what the camera measures). */
-const acrossRaise = (reading: number) => {
-  const r = (Math.max(-80, Math.min(80, reading)) * Math.PI) / 180
-  return (Math.atan(Math.tan(r) / Math.cos((ACROSS_FORWARD * Math.PI) / 180)) * 180) / Math.PI
 }
 
 /** Elbow on the table, forearm up and leaning 12° toward the camera; the upper arm 30° forward. */
@@ -95,12 +83,6 @@ export const FIGURE_MOTION: Record<Figure, FigureMotion> = {
     end: 180,
     startFrom: 40,
     limits: [-20, 180],
-  }),
-  'shoulder-across': shoulder({
-    angles: (r, side) => ({ ...HANGING, toward: acrossDirection(side), raise: acrossRaise(r) }),
-    end: 40,
-    startFrom: 30,
-    limits: [-20, 60],
   }),
   'shoulder-turn-up': rotation(1, 90),
   'shoulder-turn-down': rotation(-1, 70),

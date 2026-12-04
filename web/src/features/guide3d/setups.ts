@@ -48,7 +48,6 @@ export const SETUPS: Record<Figure3D, GuideSetup> = {
   'shoulder-turn-up': ROTATION,
   'shoulder-turn-down': ROTATION,
   'shoulder-front': STANDING_FRONT,
-  'shoulder-across': STANDING_FRONT,
   'wrist-up-flex': UPRIGHT,
   'wrist-up-ext': UPRIGHT,
   'wrist-up-ulnar': UPRIGHT,

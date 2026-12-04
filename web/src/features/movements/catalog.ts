@@ -47,7 +47,6 @@ export const MOVEMENT_ORDER: MovementId[] = [
   'shoulder-flexion',
   'shoulder-extension',
   'shoulder-abduction',
-  'shoulder-adduction',
   'shoulder-internal-rotation',
   'shoulder-external-rotation',
   'elbow-flexion',

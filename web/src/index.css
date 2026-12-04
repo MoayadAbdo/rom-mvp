@@ -343,7 +343,7 @@ select:focus-visible {
   font: inherit;
   font-size: 1.05rem;
   padding: 8px 10px;
-  max-width: 240px;
+  max-width: 100%;
   color: var(--ink);
 }
 

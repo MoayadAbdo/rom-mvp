@@ -35,15 +35,3 @@ export function shoulderRaise2D(image: Point3D[], side: Side, aspect: number): n
   return interiorAngle(h, s, e)
 }
 
-/**
- * Side raise seen from the front (abduction): the upper arm against a line parallel to the
- * spine. 0° = hanging down, 180° = straight up.
- */
-export function shoulderAbduction2D(image: Point3D[], side: Side, aspect: number): number {
-  const { shoulder, elbow } = SHOULDER_POINTS[side]
-  const s = image[shoulder]
-  const down = spineDown(image, aspect)
-  const arm = { x: (image[elbow].x - s.x) * aspect, y: image[elbow].y - s.y }
-  const cos = (down.x * arm.x + down.y * arm.y) / (Math.hypot(down.x, down.y) * Math.hypot(arm.x, arm.y))
-  return (Math.acos(Math.max(-1, Math.min(1, cos))) * 180) / Math.PI
-}

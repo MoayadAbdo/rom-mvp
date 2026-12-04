@@ -4,7 +4,7 @@ import { MOVEMENTS } from '../build-tests/features/movements/catalog.js'
 import { movementChecks } from '../build-tests/features/movements/movementChecks.js'
 import {
   armOutTowardCamera,
-  shoulderAdduction2D,
+  shoulderAdductionAbduction2D,
   shoulderExtension2D,
   shoulderExternalRotation2D,
   shoulderInternalRotation2D,
@@ -73,14 +73,6 @@ test('extension is unknown without the face', () => {
   assert.ok(Number.isNaN(shoulderExtension2D(sideOn({ arm: -50, nose: false }), 'right', ASPECT)))
 })
 
-test('adduction reads the arm across the body, negative out to the side', () => {
-  close(shoulderAdduction2D(front(-30), 'left', ASPECT), 30)
-  close(shoulderAdduction2D(front(0), 'left', ASPECT), 0)
-  close(shoulderAdduction2D(front(60), 'left', ASPECT), -60)
-  // Raised out to the side and over the head is not adduction.
-  close(shoulderAdduction2D(front(175), 'left', ASPECT), -175)
-})
-
 test('rotation at 90/90: forearm forward 0, up = external, down = internal', () => {
   const at = (forearm) => sideOn({ arm: 90, forearm })
   close(shoulderExternalRotation2D(at(90), 'right', ASPECT), 0)
@@ -121,11 +113,13 @@ test('start readings keep the position nearest 0°, from either side', () => {
   assert.equal(bestSustained(samples, 250, 'nearZero'), -4)
 })
 
-test('adduction is measured from the spine line, so narrower hips do not move 0°', () => {
-  for (const arm of [-40, 0, 30]) {
+test('adduction/abduction works with the back to the camera too (out = away from the other shoulder)', () => {
+  for (const arm of [0, 60, 120, 175]) {
     const p = front(arm)
-    p[23] = point(0.54, 0.7)
-    p[24] = point(0.46, 0.7)
-    close(shoulderAdduction2D(p, 'left', ASPECT), -arm)
+    // Seen from behind the picture is flipped left to right.
+    const back = p.map((q) => ({ ...q, x: 1 - q.x }))
+    close(shoulderAdductionAbduction2D(back, 'left', ASPECT), arm)
   }
+  // An arm raised across the body above the shoulder is not over the head: not counted.
+  close(shoulderAdductionAbduction2D(front(-100), 'left', ASPECT), 0, 0)
 })
