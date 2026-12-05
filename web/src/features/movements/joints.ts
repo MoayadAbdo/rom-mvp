@@ -1,3 +1,4 @@
+import { HAND_STEPS } from '../handtest/handSteps'
 import { FINGER_MOVEMENT_ORDER } from './fingerMovements'
 import type { Figure, MovementId } from './types'
 
@@ -11,7 +12,7 @@ export interface Joint {
   /** Movements in the app, in the recording form's order; empty = coming soon. */
   movements: MovementId[]
   figure?: Figure
-  /** Its own screen instead of single movements (the hand test); in development, so ?dev=1 only. */
+  /** Its own screen instead of single movements (the hand test). */
   screen?: 'hand-test'
 }
 
@@ -56,7 +57,7 @@ export const JOINTS: Joint[] = [
   {
     id: 'hand',
     name: 'Hand test',
-    covers: 'All finger and thumb joints in 8 holds: TAM, flexion and extension',
+    covers: `All finger and thumb joints in ${HAND_STEPS.length} holds: TAM, flexion and extension`,
     movements: [],
     figure: 'finger-mp',
     screen: 'hand-test',
@@ -64,25 +65,22 @@ export const JOINTS: Joint[] = [
 ]
 
 /**
- * Built but still being tested: hidden unless the address has ?dev=1. Forearm: not yet tried on a real
- * person (fist seen end-on, and the knuckle line's tilt against the wrist). Fingers and thumb:
- * bent middle, ring and little fingers read wrong (the hidden fingers), thumb ICC under 0.75.
+ * Built but still being tested: hidden unless the address has ?dev=1 (movements, or a joint with its
+ * own screen). Empty since 2026-12-05: he asked for everything to be on, the forearm, thumb, fingers
+ * and the hand test included.
  */
-export const IN_DEVELOPMENT: MovementId[] = [
-  'forearm-supination',
-  'forearm-pronation',
-  ...FINGER_MOVEMENT_ORDER,
-]
+export const IN_DEVELOPMENT: (MovementId | JointId)[] = []
+
+const isDev = (search: string) => new URLSearchParams(search).get('dev') === '1'
 
 /** The joint's movements the app offers: in-development ones only with ?dev=1. */
 export function offered(joint: Joint, search: string): MovementId[] {
-  const dev = new URLSearchParams(search).get('dev') === '1'
-  return joint.movements.filter((m) => dev || !IN_DEVELOPMENT.includes(m))
+  return joint.movements.filter((m) => isDev(search) || !IN_DEVELOPMENT.includes(m))
 }
 
-/** Can the joint be opened now: some of its movements offered, or its own screen with ?dev=1. */
+/** Can the joint be opened now: some of its movements offered, or its own screen (not in development). */
 export const available = (joint: Joint, search: string) =>
-  joint.screen ? new URLSearchParams(search).get('dev') === '1' : offered(joint, search).length > 0
+  joint.screen ? isDev(search) || !IN_DEVELOPMENT.includes(joint.id) : offered(joint, search).length > 0
 
 export const jointById = (id: string | null) => JOINTS.find((j) => j.id === id && (j.movements.length > 0 || j.screen)) ?? null
 

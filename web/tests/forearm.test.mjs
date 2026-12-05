@@ -97,13 +97,11 @@ test('end-on: the knuckle line sets the distance, and a missing shoulder says si
   assert.equal(movementChecks(p, SUP, 'right', ASPECT).find((c) => c.id === 'inView').fix, HAND_FIXES.shoulder)
 })
 
-test('forearm stays hidden (coming soon) unless ?dev=1', () => {
+test('forearm is offered to everyone', () => {
   const forearm = JOINTS.find((j) => j.id === 'forearm')
-  assert.deepEqual(offered(forearm, ''), [])
-  assert.deepEqual(offered(forearm, '?dev=1'), ['forearm-supination', 'forearm-pronation'])
-  assert.equal(jointFromAddress('?joint=forearm'), null)
-  assert.equal(jointFromAddress('?joint=forearm&dev=1').id, 'forearm')
-  assert.equal(jointFromAddress('?movement=forearm-pronation'), null)
+  assert.deepEqual(offered(forearm, ''), ['forearm-supination', 'forearm-pronation'])
+  assert.equal(jointFromAddress('?joint=forearm').id, 'forearm')
+  assert.equal(jointFromAddress('?movement=forearm-pronation').id, 'forearm')
 })
 
 test('the end-on first look holds a fist centred on the wrist, sized from shoulder to wrist', () => {
