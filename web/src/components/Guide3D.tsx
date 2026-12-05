@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
-import type { Side } from '../features/body/side'
+import { useContext, useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
+import { otherSide, type Side } from '../features/body/side'
+import type { HandEdge } from '../features/fingers/fingerAngle'
 import type { FingerName, Figure, Pose } from '../features/movements/types'
 import type { GuideMode, GuideScene, LabelSpot } from '../guide3d'
+import { MirroredView } from './mirroredView'
 import { MoveGuide } from './MoveGuide'
 
 interface Props {
@@ -18,8 +20,9 @@ interface Props {
   replay?: number
   /** Just the start position, still (a skipped step in the results). */
   rest?: boolean
-  /** For finger joints: which finger bends. */
+  /** For finger joints: which finger bends, and which edge of the hand faces the phone. */
   finger?: FingerName
+  edge?: HandEdge
 }
 
 type Engine = typeof import('../guide3d')
@@ -57,7 +60,7 @@ function describe(mode: GuideMode): string {
  * Loads three.js and the model only when shown; the flat figure stands in while loading and
  * whenever 3D can't be drawn (no WebGL, model failed to load, lost graphics context).
  */
-export function Guide3D({ figure, pose, range, normalEnd = null, side = 'right', replay = 0, rest = false, finger }: Props) {
+export function Guide3D({ figure, pose, range, normalEnd = null, side = 'right', replay = 0, rest = false, finger, edge }: Props) {
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>(() => (canDraw3D() ? 'loading' : 'failed'))
   const [label, setLabel] = useState<LabelSpot | null>(null)
   const boxRef = useRef<HTMLDivElement>(null)
@@ -65,6 +68,7 @@ export function Guide3D({ figure, pose, range, normalEnd = null, side = 'right',
   const sceneRef = useRef<GuideScene | null>(null)
   const pressed = useRef<{ x: number; y: number } | null>(null)
   const mode = modeOf(pose, range, rest)
+  const mirrored = useContext(MirroredView)
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -102,8 +106,12 @@ export function Guide3D({ figure, pose, range, normalEnd = null, side = 'right',
   useEffect(() => {
     if (state !== 'ready') return
     const mode = modeOf(pose, rangeStart !== undefined && rangeEnd !== undefined ? { start: rangeStart, end: rangeEnd } : undefined, rest)
-    sceneRef.current?.show({ figure, finger, side, mode, normalEnd, framing: mode.kind === 'whole' ? 'setup' : 'move' })
-  }, [state, figure, finger, side, pose, rangeStart, rangeEnd, normalEnd, rest])
+    // Next to a mirrored camera preview the guide is a mirror image too: the other arm, seen from the
+    // mirrored side, is exactly that (the person is symmetric enough), so the person's right hand shows
+    // on the same side of the screen in both.
+    const shown = mirrored ? otherSide(side) : side
+    sceneRef.current?.show({ figure, finger, edge, side: shown, mode, normalEnd, framing: mode.kind === 'whole' ? 'setup' : 'move' })
+  }, [state, figure, finger, edge, side, pose, rangeStart, rangeEnd, normalEnd, rest, mirrored])
 
   useEffect(() => {
     if (replay) sceneRef.current?.replay()

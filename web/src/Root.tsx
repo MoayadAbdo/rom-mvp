@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import App from './App'
+import { HandCompareApp } from './components/handtest/HandCompareApp'
+import { HandTestApp } from './components/handtest/HandTestApp'
 import { Home } from './components/Home'
 import { jointFromAddress, type Joint } from './features/movements/joints'
 
@@ -29,5 +31,11 @@ export default function Root() {
   }
 
   // Keyed by joint, so switching joints starts a fresh assessment (and the camera starts only here).
-  return joint ? <App key={joint.id} joint={joint} onHome={() => go(null)} /> : <Home onPick={go} />
+  if (!joint) return <Home onPick={go} />
+  if (joint.screen === 'hand-test') {
+    // ?compare=1: RTMPose and MediaPipe run the same hand test side by side on one camera.
+    const compare = new URLSearchParams(location.search).get('compare') === '1'
+    return compare ? <HandCompareApp onHome={() => go(null)} /> : <HandTestApp onHome={() => go(null)} />
+  }
+  return <App key={joint.id} joint={joint} onHome={() => go(null)} />
 }

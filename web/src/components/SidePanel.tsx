@@ -29,9 +29,10 @@ interface IntroProps {
 }
 
 // Distances for a laptop or phone camera; the distance check then says "Move closer" or "Move back".
+// Camera at chest height: on CMU Panoptic, side raises read 1.4° off from there, 3.7° from higher up.
 const STANCE = {
-  side: 'Stand side-on to the camera, about 2 metres away',
-  front: 'Face the camera, about 2 metres away',
+  side: 'Stand side-on to the camera, about 2 metres away, with the camera at chest height',
+  front: 'Face the camera, about 2 metres away, with the camera at chest height',
   hand: 'Sit about an arm\'s length (60–90 cm) from the camera, with your forearm and hand in view',
   'end-on': 'Sit facing the camera, about an arm\'s length (60–90 cm) away, forearm pointing at it',
   fingers: 'Sit about 30–40 cm from the camera, with your hand close to it',

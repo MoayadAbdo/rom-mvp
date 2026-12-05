@@ -1,7 +1,7 @@
 import { FINGER_MOVEMENT_ORDER } from './fingerMovements'
 import type { Figure, MovementId } from './types'
 
-export type JointId = 'shoulder' | 'elbow' | 'forearm' | 'wrist' | 'thumb' | 'fingers'
+export type JointId = 'shoulder' | 'elbow' | 'forearm' | 'wrist' | 'thumb' | 'fingers' | 'hand'
 
 export interface Joint {
   id: JointId
@@ -11,6 +11,8 @@ export interface Joint {
   /** Movements in the app, in the recording form's order; empty = coming soon. */
   movements: MovementId[]
   figure?: Figure
+  /** Its own screen instead of single movements (the hand test); in development, so ?dev=1 only. */
+  screen?: 'hand-test'
 }
 
 // Order of the OT recording form (Pedretti, Fig. 7-5).
@@ -51,6 +53,14 @@ export const JOINTS: Joint[] = [
     movements: FINGER_MOVEMENT_ORDER.filter((m) => !m.startsWith('thumb')),
     figure: 'finger-pip',
   },
+  {
+    id: 'hand',
+    name: 'Hand test',
+    covers: 'All finger and thumb joints in 8 holds: TAM, flexion and extension',
+    movements: [],
+    figure: 'finger-mp',
+    screen: 'hand-test',
+  },
 ]
 
 /**
@@ -70,7 +80,11 @@ export function offered(joint: Joint, search: string): MovementId[] {
   return joint.movements.filter((m) => dev || !IN_DEVELOPMENT.includes(m))
 }
 
-export const jointById = (id: string | null) => JOINTS.find((j) => j.id === id && j.movements.length > 0) ?? null
+/** Can the joint be opened now: some of its movements offered, or its own screen with ?dev=1. */
+export const available = (joint: Joint, search: string) =>
+  joint.screen ? new URLSearchParams(search).get('dev') === '1' : offered(joint, search).length > 0
+
+export const jointById = (id: string | null) => JOINTS.find((j) => j.id === id && (j.movements.length > 0 || j.screen)) ?? null
 
 /** The joint a movement belongs to. */
 export const jointOf = (movement: string | null) => JOINTS.find((j) => j.movements.includes(movement as MovementId)) ?? null
@@ -82,5 +96,5 @@ export const jointOf = (movement: string | null) => JOINTS.find((j) => j.movemen
 export function jointFromAddress(search: string): Joint | null {
   const q = new URLSearchParams(search)
   const joint = jointById(q.get('joint')) ?? jointOf(q.get('movement'))
-  return joint && offered(joint, search).length > 0 ? joint : null
+  return joint && available(joint, search) ? joint : null
 }

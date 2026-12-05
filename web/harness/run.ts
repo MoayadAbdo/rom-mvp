@@ -14,6 +14,7 @@ import { shakyFrame } from './shaky'
 import { runWristClips } from './wristClips'
 import { runFingerClips } from './fingerClips'
 import { runHandCrops } from './handCrops'
+import { runHandCrops3d } from './handCrops3d'
 import { runHandClips } from './handClips'
 import { handFinder, handModel, runHands } from './hands'
 import { runPeople } from './people'
@@ -138,6 +139,8 @@ async function main() {
       : mode === 'people' ? await runPeople(set)
       : mode === 'wristclips' ? await runWristClips(set, () => makeSource('VIDEO'), () => handModel(q.get('hand') ?? 'rtm', ortDevice))
       : mode === 'fingerclips' ? await runFingerClips(set, await handModel(q.get('hand') ?? 'rtm', ortDevice))
+      : mode === 'interhand' ? await (await import('./interHand')).runInterHand(q)
+      : mode === 'handcrops3d' ? await runHandCrops3d(set, q.get('turn') === '1')
       : mode === 'handcrops' ? await runHandCrops(set, await handModel(q.get('hand') ?? 'rtm', ortDevice), q.get('box') === 'finder' ? await handFinder(ortDevice) : undefined)
       : mode === 'handclips' ? await runHandClips(set, await handModel(q.get('hand') ?? 'rtm', ortDevice), (q.get('files') ?? '').split(',').map(Number), Number(q.get('frames') ?? 180), Number(q.get('pad') ?? 0.4), { move: q.get('move') !== '0', noise: q.get('noise') !== '0' })
       : mode === 'hands' ? await runHands(set, await makeSource('IMAGE'), await handModel(q.get('hand') ?? 'rtm', ortDevice), q.get('roi') ?? 'model', q.get('roi') === 'finder' ? await handFinder(ortDevice) : undefined)

@@ -138,7 +138,7 @@ test('the phone stands beside the measured arm for side views, in front for fron
     near(cameraDirection(SETUPS['wrist-table-flex'], side), lateral(side), 0.1)
     near(cameraDirection(SETUPS['wrist-table-ulnar'], side), UP, 0.1)
   }
-  assert.equal(SETUPS['shoulder-side'].distanceLabel, 'about 2 m')
+  assert.equal(SETUPS['shoulder-side'].distanceLabel, 'about 2 m, chest height')
   assert.equal(SETUPS['wrist-table-flex'].distanceLabel, '60–90 cm')
   assert.equal(SETUPS['wrist-up-ulnar'].posture, 'sit-upright')
   assert.equal(SETUPS['wrist-table-radial'].posture, 'sit-table')
@@ -217,6 +217,17 @@ test('finger joints: the drawn bend equals the reading, one joint at a time', ()
   }
 })
 
+test('pointing hand: the index stays straight, the other three curl together, thumb side to the phone', () => {
+  const open = fingerPose('finger-point', 0, 'middle')
+  const end = fingerPose('finger-point', 100, 'middle')
+  for (const f of ['middle', 'ring', 'little']) {
+    assert.ok(bendAt(open.fingers[f], 1) < 3, `${f} straight at the start`)
+    assert.ok(bendAt(end.fingers[f], 1) > 80, `${f} curled at the end`)
+  }
+  assert.ok(bendAt(end.fingers.index, 1) < 3, 'index straight')
+  near(end.thumb, FORWARD, 20, 'thumb side toward the phone')
+})
+
 test('fingers side-on to the phone: thumb edge for index and middle, little-finger edge for ring and little', () => {
   for (const side of ['left', 'right']) {
     for (const finger of ['index', 'middle']) near(fingerPose('finger-pip', 0, finger, side).thumb, FORWARD, 20, `${side} ${finger}: thumb toward the phone`)
@@ -232,4 +243,44 @@ test('thumb: palm toward the phone, thumb out to the side, the bent joint equals
     const ip = pose('thumb-ip', 70, side).thumbBones
     assert.ok(Math.abs(bendAt(ip, 2) - 70) < 0.5 && bendAt(ip, 1) < 0.5, 'IP alone')
   }
+})
+
+test('a finger can be shown from either edge: the hand test curls the middle and index upright, little-finger side to the phone', () => {
+  const pose = (finger, edge) => armPose(FIGURE_MOTION['finger-pip'].angles(0, 'right', finger, edge), 'right')
+  near(pose('middle').thumb, FORWARD, 20, 'single-joint test: thumb side')
+  near(pose('middle', 'little').thumb, BACK, 20, 'hand test: little-finger side')
+  near(pose('middle', 'little').hand.dir, UP, 25, 'upright')
+})
+
+test('open hand: every finger straight, the palm turned a little toward the phone from either edge', () => {
+  const edgeOn = (finger) => fingerPose('finger-mp', 0, finger)
+  for (const finger of ['index', 'little']) {
+    const open = fingerPose('finger-open', 0, finger)
+    for (const f of ['index', 'middle', 'ring', 'little']) assert.ok(bendAt(open.fingers[f], 1) < 3, `${f} straight`)
+    const turn = angleBetween(open.hand.front, edgeOn(finger).hand.front)
+    assert.ok(turn > 15 && turn < 35, `${finger} side: palm turned ${turn.toFixed(0)}°`)
+    assert.ok(angleBetween(open.hand.front, FORWARD) < angleBetween(edgeOn(finger).hand.front, FORWARD), `${finger} side: turned toward the phone`)
+  }
+})
+
+test('curl demos bend the knuckle too, all the way into the palm; the little-finger side keeps the little finger out', () => {
+  const curl = fingerPose('finger-curl', 100, 'index')
+  assert.ok(angleBetween(curl.hand.dir, curl.fingers.index[0].dir) > 70, 'index knuckle bent')
+  assert.ok(bendAt(curl.fingers.index, 1) > 80, 'index middle joint bent')
+  for (const f of ['middle', 'ring', 'little']) assert.ok(bendAt(curl.fingers[f], 1) < 3, `${f} straight`)
+  const ring = armPose(FIGURE_MOTION['finger-point'].angles(100, 'right', 'ring', 'little'), 'right')
+  assert.ok(bendAt(ring.fingers.little, 1) < 3, 'little finger straight')
+  for (const f of ['index', 'middle', 'ring']) assert.ok(bendAt(ring.fingers[f], 1) > 80, `${f} curled`)
+})
+
+test('hand-test thumb demo: beside the index, then the knuckle and tip bend together across the palm', () => {
+  const start = pose('thumb-bend', 0, 'right')
+  near(start.hand.front, FORWARD, 20, 'palm toward the phone')
+  const end = pose('thumb-bend', 130, 'right').thumbBones
+  assert.ok(bendAt(end, 1) > 40 && bendAt(end, 2) > 70, 'MP and IP both bent')
+})
+
+test('fist demo: all four fingers curled all the way', () => {
+  const fist = fingerPose('finger-fist', 100, 'little')
+  for (const f of ['index', 'middle', 'ring', 'little']) assert.ok(bendAt(fist.fingers[f], 1) > 80, `${f} curled`)
 })

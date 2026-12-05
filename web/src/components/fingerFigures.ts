@@ -74,6 +74,11 @@ export const FINGER_FIGURES: Record<FingerFigure, FigureSpec> = {
   'finger-mp': fingerFigure(1, 85),
   'finger-pip': fingerFigure(2, 95),
   'finger-dip': fingerFigure(3, 80),
+  'finger-point': fingerFigure(2, 95),
+  'finger-open': fingerFigure(1, 85),
+  'finger-curl': fingerFigure(2, 95),
+  'finger-fist': fingerFigure(2, 95),
   'thumb-mp': thumbFigure(1, 50),
   'thumb-ip': thumbFigure(2, 75),
+  'thumb-bend': thumbFigure(1, 50),
 }

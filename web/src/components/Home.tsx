@@ -1,4 +1,4 @@
-import { JOINTS, offered, type Joint } from '../features/movements/joints'
+import { available, JOINTS, type Joint } from '../features/movements/joints'
 import { MoveGuide } from './MoveGuide'
 
 interface Props {
@@ -13,7 +13,7 @@ export function Home({ onPick }: Props) {
       <p className="home-lead">Choose the joint to measure.</p>
       <ul className="joints">
         {JOINTS.map((joint) => {
-          const ready = offered(joint, location.search).length > 0
+          const ready = available(joint, location.search)
           return (
             <li key={joint.id}>
               <button className="joint" disabled={!ready} onClick={() => onPick(joint)}>

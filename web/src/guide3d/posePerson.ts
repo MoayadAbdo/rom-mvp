@@ -23,5 +23,5 @@ export function posePerson(rig: Rig, posture: Posture, side: Side, arm: ArmAngle
 /** The person for a view: its setup's posture, the measured arm at these angles, the other arm where the movement wants it. */
 export function poseView(rig: Rig, view: GuideView, arm: ArmAngles) {
   const motion = FIGURE_MOTION[view.figure]
-  posePerson(rig, SETUPS[view.figure].posture, view.side, arm, motion.otherArm?.(otherSide(view.side), view.finger ?? 'index'))
+  posePerson(rig, SETUPS[view.figure].posture, view.side, arm, motion.otherArm?.(otherSide(view.side), view.finger ?? 'index', view.edge))
 }

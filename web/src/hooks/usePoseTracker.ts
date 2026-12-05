@@ -3,6 +3,8 @@ import type { EngineName } from '../config'
 import { createPoseTracker } from '../vision/createPoseTracker'
 import type { PoseTracker } from '../vision/PoseTracker'
 
+const RELOADED = 'rom-engine-reloaded'
+
 /** Loads the chosen model, and closes the old one when the choice changes. */
 export function usePoseTracker(engine: EngineName) {
   const [tracker, setTracker] = useState<PoseTracker | null>(null)
@@ -19,9 +21,20 @@ export function usePoseTracker(engine: EngineName) {
       .then((t) => {
         if (cancelled) return t.dispose()
         created = t
+        sessionStorage.removeItem(RELOADED)
         setTracker(t)
       })
-      .catch((e) => !cancelled && setError(`Model failed to load: ${String(e)}`))
+      .catch((e) => {
+        if (cancelled) return
+        // The ONNX engine's file sometimes fails to download on a first visit, and the engine can't
+        // try again on the same page: reload once.
+        if (/wasm/i.test(String(e)) && !sessionStorage.getItem(RELOADED)) {
+          sessionStorage.setItem(RELOADED, '1')
+          location.reload()
+          return
+        }
+        setError(`Model failed to load: ${String(e)}`)
+      })
     return () => {
       cancelled = true
       created?.dispose()

@@ -18,6 +18,7 @@ export const MOVEMENTS: Record<MovementId, MovementSpec> = {
     measured: (side) => [ARM[side].shoulder, ARM[side].elbow, ARM[side].wrist],
     required: (side) => [ARM[side].shoulder, ARM[side].elbow, ARM[side].wrist, HIP[side]],
     headroom: false,
+    checksBend: true,
     start: {
       title: 'Straighten your arm',
       how: 'Let it hang fully straight and hold still.',
@@ -26,8 +27,8 @@ export const MOVEMENTS: Record<MovementId, MovementSpec> = {
     },
     end: {
       title: 'Bend your elbow',
-      how: 'Bend it as far as you can and hold still.',
-      spoken: 'Bend your elbow as far as you can, and hold still.',
+      how: 'Keep your elbow at your side and bend it straight forward as far as you can, and hold still.',
+      spoken: 'Keep your elbow at your side. Bend it straight forward as far as you can, and hold still.',
       result: 'Most bent',
     },
     maxStart: 60,

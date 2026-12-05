@@ -239,3 +239,18 @@ test('with a hand finder and the arm in view, the hand nearest that wrist is use
   await tracker.track({ videoWidth: 1000, videoHeight: 1000 }, 0)
   assert.deepEqual(boxes[0], mine)
 })
+
+test('close-up (fingers, hand test): the hand found by the finder is taken even with the arm in view and short', async () => {
+  const { WithHand } = await import('../build-tests/vision/hand/WithHand.js')
+  const image = Array.from({ length: 33 }, () => point(0.5, 0.5, 0.9))
+  image[13] = point(0.3, 0.62)
+  image[15] = point(0.3, 0.6) // forearm pointing at the camera: 20 px long
+  const body = { track: async () => ({ image, people: 1 }), lockAt() {}, dispose() {} }
+  const hand = { find: async () => Array.from({ length: 21 }, (_, k) => ({ x: 600 + 4 * k, y: k === 9 ? 450 : 650 - 8 * k, score: 0.9 })), dispose() {} }
+  const finder = { findAll: async () => [{ x1: 540, y1: 300, x2: 720, y2: 700, score: 0.9 }], dispose() {} }
+  const tracker = new WithHand(body, hand, finder)
+  tracker.side = 'left'
+  tracker.lookWithoutArm = true
+  const frame = await tracker.track({ videoWidth: 1000, videoHeight: 1000 }, 0)
+  assert.ok(frame.image[33].visibility > 0, 'the hand is kept, 300 px from the wrist of the short arm')
+})

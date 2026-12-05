@@ -10,10 +10,12 @@ test('every movement in the app belongs to exactly one joint', () => {
 })
 
 test('joints with nothing offered yet are listed as coming soon', async () => {
-  const { offered } = await import('../build-tests/features/movements/joints.js')
-  const soon = (search) => JOINTS.filter((j) => offered(j, search).length === 0).map((j) => j.id)
-  assert.deepEqual(soon(''), ['forearm', 'thumb', 'fingers'])
-  assert.deepEqual(soon('?dev=1'), [], 'forearm, thumb and fingers are built, still in development')
+  const { available } = await import('../build-tests/features/movements/joints.js')
+  const soon = (search) => JOINTS.filter((j) => !available(j, search)).map((j) => j.id)
+  assert.deepEqual(soon(''), ['forearm', 'thumb', 'fingers', 'hand'])
+  assert.deepEqual(soon('?dev=1'), [], 'forearm, thumb, fingers and the hand test are built, still in development')
+  assert.equal(jointFromAddress('?joint=hand'), null)
+  assert.equal(jointFromAddress('?joint=hand&dev=1').screen, 'hand-test')
 })
 
 test('the address picks the screen: home, a joint, or an older movement link', () => {

@@ -28,12 +28,12 @@ function arcOf(motion: FigureMotion, view: GuideView): MotionArc {
 export function rangeArcs(rig: Rig, view: GuideView): Mesh[] {
   const motion = FIGURE_MOTION[view.figure]
   const setup = SETUPS[view.figure]
-  poseView(rig, view, motion.angles(0, view.side, view.finger))
+  poseView(rig, view, motion.angles(0, view.side, view.finger, view.edge))
   const arc = arcOf(motion, view)
   const toward = new Vector3(...cameraDirection(setup, view.side))
   const centre = rig.position(boneName(view.side, arc.pivot)).addScaledVector(toward, arc.toward)
   const directions = (a: number, b: number) =>
-    readingsBetween(a, b).map((r) => arc.along(armPose(motion.angles(r, view.side, view.finger), view.side)))
+    readingsBetween(a, b).map((r) => arc.along(armPose(motion.angles(r, view.side, view.finger, view.edge), view.side)))
   const { radius, thin } = arc
   const arcs: (Mesh | null)[] = []
   if (view.normalEnd !== null) arcs.push(rangeArc(centre, directions(0, view.normalEnd), radius, thin, COLORS.normalArc, 0.55))

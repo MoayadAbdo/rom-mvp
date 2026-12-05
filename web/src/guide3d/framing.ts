@@ -21,7 +21,7 @@ export function framePoints(rig: Rig, view: GuideView, keys: ArmAngles[], stage:
   const body = whole ? ['Head', 'L_Toe0', 'R_Toe0', 'L_Finger22', 'R_Finger22'] : ['Head', 'L_UpperArm', 'R_UpperArm']
   const names = [...body.map((p) => `Bip01_${p}`), ...['Forearm', 'Hand', 'Finger22'].map((p) => boneName(view.side, p))]
   const points: Vec3[] = []
-  for (const key of keys.length > 1 ? keys : [keys[0], FIGURE_MOTION[view.figure].angles(0, view.side, view.finger)]) {
+  for (const key of keys.length > 1 ? keys : [keys[0], FIGURE_MOTION[view.figure].angles(0, view.side, view.finger, view.edge)]) {
     poseView(rig, view, key)
     for (const name of names) points.push(toVec3(rig.position(name)))
     points.push(toVec3(rig.position('Bip01_Head').add(new Vector3(0, 0.24, 0))))
@@ -43,7 +43,7 @@ function handPoints(rig: Rig, view: GuideView, keys: ArmAngles[]): Vec3[] {
     const b = rig.position(boneName(view.side, end))
     return b.clone().addScaledVector(b.clone().sub(a), 0.9)
   }
-  for (const key of keys.length > 1 ? keys : [keys[0], FIGURE_MOTION[view.figure].angles(0, view.side, view.finger)]) {
+  for (const key of keys.length > 1 ? keys : [keys[0], FIGURE_MOTION[view.figure].angles(0, view.side, view.finger, view.edge)]) {
     poseView(rig, view, key)
     points.push(toVec3(rig.position(boneName(view.side, 'Hand'))))
     for (const [base, end] of [['Finger01', 'Finger02'], ['Finger11', 'Finger12'], ['Finger21', 'Finger22'], ['Finger31', 'Finger32'], ['Finger41', 'Finger42']]) {

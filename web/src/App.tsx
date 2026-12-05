@@ -1,3 +1,4 @@
+import { MirroredView } from './components/mirroredView'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CameraView } from './components/CameraView'
 import { Controls } from './components/Controls'
@@ -6,7 +7,7 @@ import { fingerOf } from './features/movements/fingerMovements'
 import { DemoInset } from './components/DemoInset'
 import { SidePanel } from './components/SidePanel'
 import { PeopleNote, QualityBanner, StepOverlay } from './components/StageOverlays'
-import { initialEngine, testSettings, type EngineName } from './config'
+import { handEngine, initialEngine, testSettings, type EngineName } from './config'
 import type { SideChoice } from './features/body/pickSide'
 import type { Side } from './features/body/side'
 import { initialMovement, initialWristSetup, movementSpec } from './features/movements/catalog'
@@ -46,7 +47,7 @@ export default function App({ joint, onHome }: Props) {
   const spec = movementSpec(movement, wristSetup)
   const { tracker: body, error: loadError, progress } = usePoseTracker(engine)
   // Wrist, forearm, thumb and finger movements also run the hand model, on the measured arm's hand.
-  const { hand, finder: handFinder, error: handError } = useHandModel(spec.usesHand === true)
+  const { hand, finder: handFinder, error: handError } = useHandModel(spec.usesHand === true, handEngine(location.search, spec.view === 'fingers' ? 'fingers' : 'wrist'))
   const withHand = useMemo(() => (body && hand ? new WithHand(body, hand, handFinder ?? undefined) : null), [body, hand, handFinder])
   const tracker = spec.usesHand ? withHand : body
   const rom = useRomSession({ holds: test.holds })
@@ -74,7 +75,7 @@ export default function App({ joint, onHome }: Props) {
     const canvas = canvasRef.current
     if (!video || !canvas) return
     clearOverlay(canvas, video)
-    if (frame) drawPose(canvas, frame.image, highlight.current.map((i) => frame.image[i]))
+    if (frame && test.overlay) drawPose(canvas, frame.image, highlight.current.map((i) => frame.image[i]))
     const now = handleFrame(frame, video.videoWidth / video.videoHeight, time, camera.current)
     // Readings use the raw angle; ?readings=smoothed uses the steadied one (the earlier way).
     rom.update(test.smoothReadings ? now.angle : now.raw, now.positionOk, time)
@@ -94,6 +95,7 @@ export default function App({ joint, onHome }: Props) {
   const positionOk = checks.length > 0 && checks.every((c) => c.ok)
 
   return (
+    <MirroredView.Provider value={facing === 'user'}>
     <main>
       <header className="page-head">
         <button className="back" onClick={onHome}>
@@ -112,7 +114,7 @@ export default function App({ joint, onHome }: Props) {
         <div className="camera-col">
           <CameraView videoRef={videoRef} canvasRef={canvasRef} facing={facing} onPick={(x, y) => tracker?.lockAt(x, y)}>
             {measuring && <QualityBanner message={issue} />}
-            {step && (
+            {step && test.overlay && (
               <DemoInset figure={spec.figure} finger={fingerOf(spec.id)} pose={step.pose} normalEnd={spec.normal?.end} stepKey={String(s.stepIndex)} side={step.arm} />
             )}
             <PeopleNote people={people} />
@@ -159,5 +161,6 @@ export default function App({ joint, onHome }: Props) {
         </p>
       )}
     </main>
+    </MirroredView.Provider>
   )
 }

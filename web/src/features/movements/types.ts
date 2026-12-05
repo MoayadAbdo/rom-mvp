@@ -48,8 +48,13 @@ export type Figure =
   | 'finger-mp'
   | 'finger-pip'
   | 'finger-dip'
+  | 'finger-point'
+  | 'finger-open'
+  | 'finger-curl'
+  | 'finger-fist'
   | 'thumb-mp'
   | 'thumb-ip'
+  | 'thumb-bend'
 
 export interface PoseText {
   title: string
@@ -87,6 +92,8 @@ export interface MovementSpec {
   positions?: PositionRule[]
   /** Runs the hand model too (its points follow the body's in the picture-point list). */
   usesHand?: boolean
+  /** Elbow: refuse a bend toward the camera (the arm looks short against its straight length). */
+  checksBend?: boolean
   /** How to stand or sit, shown before starting; defaults from the view. */
   stance?: string
   start: PoseText

@@ -123,10 +123,10 @@ export class GuideScene {
       this.person.highlight(highlighted(view))
     }
     const { mode } = view
-    const at = (r: number) => motion.angles(r, view.side, view.finger)
+    const at = (r: number) => motion.angles(r, view.side, view.finger, view.edge)
     if (mode.kind === 'range') this.keys = [at(clampReading(view.figure, mode.end))]
     else if (mode.kind === 'rest') this.keys = [at(0)]
-    else this.keys = demoKeyframes(view.figure, mode.kind === 'whole' ? 'whole' : mode.pose, view.side, view.finger)
+    else this.keys = demoKeyframes(view.figure, mode.kind === 'whole' ? 'whole' : mode.pose, view.side, view.finger, view.edge)
     // furniture and the phone are placed from the start position
     poseView(this.rig, view, at(0))
     this.removeStage()

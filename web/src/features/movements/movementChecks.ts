@@ -1,3 +1,4 @@
+import { bendsAcross, type ArmLengths } from '../elbow/straightArm'
 import { checkFraming, FRAMING_MESSAGES, type FramingRule } from '../../framing/checkFraming'
 import type { Point3D } from '../../geometry/types'
 import { MIN_VISIBILITY } from '../../thresholds'
@@ -9,7 +10,7 @@ import { HAND } from '../wrist/handIndex'
 import type { MovementSpec } from './types'
 
 export interface Check {
-  id: 'person' | 'inView' | 'distance' | 'view' | 'near' | 'facing' | `position-${string}` | 'headroom' | 'light' | 'tilt'
+  id: 'person' | 'inView' | 'distance' | 'view' | 'near' | 'facing' | `position-${string}` | 'bend-across' | 'headroom' | 'light' | 'tilt'
   label: string
   ok: boolean
   /** What to do when not ok. */
@@ -20,6 +21,14 @@ export interface Camera {
   tilt?: number | null
   brightness?: number | null
 }
+
+/** The measured arm for the elbow's bend check: its straight lengths (learned at the start) and this frame's angle. */
+export interface ArmState {
+  straight: ArmLengths | null
+  angle: number | null
+}
+
+export const BEND_ACROSS_FIX = 'Bend your elbow straight forward, not toward the camera'
 
 const SHOULDER = { left: 11, right: 12 } as const
 const ELBOW = { left: 13, right: 14 } as const
@@ -93,6 +102,7 @@ export function movementChecks(
   side: Side,
   aspect: number,
   camera: Camera = {},
+  arm: ArmState | null = null,
 ): Check[] {
   const framing = checkFraming(image, framingRule(spec, side), aspect)
   const has = (message: string) => framing.includes(message)
@@ -142,6 +152,10 @@ export function movementChecks(
   }
   for (const rule of spec.positions ?? []) {
     checks.push({ id: `position-${rule.id}`, label: rule.label, ok: inView && image !== null && rule.ok(image, side, aspect), fix: rule.fix })
+  }
+  if (spec.checksBend && image !== null && arm) {
+    const across = bendsAcross(image, side, aspect, arm.straight, arm.angle)
+    checks.push({ id: 'bend-across', label: 'Elbow bends across the camera\'s view', ok: inView && across !== false, fix: BEND_ACROSS_FIX })
   }
   if (spec.headroom) {
     checks.push({

@@ -1,8 +1,9 @@
 import type { Side } from '../body/side'
+import type { HandEdge } from '../fingers/fingerAngle'
 import type { FingerName, Figure, Pose } from '../movements/types'
 import { type ArmAngles, type ArmPose, BACK, FORWARD, HANGING, lateral } from './armPose'
 import { restingArm } from './posture'
-import { FIST, FLAT_HAND, type FingerBends, type HandJoints } from './handPose'
+import { FINGER_NAMES, FIST, FLAT_HAND, type FingerBends, type HandJoints } from './handPose'
 import type { Vec3 } from './vec'
 
 /** Which part moves (and turns about the joint at its near end). */
@@ -19,8 +20,11 @@ export interface MotionArc {
 }
 
 export interface FigureMotion {
-  /** Arm angles for a reading of the measured movement, in degrees (finger: which finger, for finger joints). */
-  angles(reading: number, side: Side, finger?: FingerName): ArmAngles
+  /**
+   * Arm angles for a reading of the measured movement, in degrees. For finger joints: which finger,
+   * and which edge of the hand faces the phone (by default the one the single-joint test uses).
+   */
+  angles(reading: number, side: Side, finger?: FingerName, edge?: HandEdge): ArmAngles
   /** Textbook end of the movement (the spec's normal end, or the 2D demo's when none is listed). */
   end: number
   /** The start demo eases into the start position from here. */
@@ -35,7 +39,7 @@ export interface FigureMotion {
   /** The movement view looks closely at the hand. */
   closeUp?: boolean
   /** Where the arm that isn't measured goes, when the setup's usual place is in the way. */
-  otherArm?: (side: Side, finger: FingerName) => ArmAngles | undefined
+  otherArm?: (side: Side, finger: FingerName, edge?: HandEdge) => ArmAngles | undefined
 }
 
 /** Elbow on the table, forearm up and leaning 12° toward the camera; the upper arm 30° forward. */
@@ -90,8 +94,9 @@ const THUMB_EDGE = { toward: FORWARD, raise: 25, elbow: 90, turn: -90, forearm: 
 const HAND_UP = { raise: 42, elbow: 123 }
 const LITTLE_EDGE = { toward: FORWARD, ...HAND_UP, forearm: 0 }
 const PALM_TO_PHONE = { toward: FORWARD, ...HAND_UP, forearm: -90 }
-const thumbEdge = (finger: FingerName) => finger === 'index' || finger === 'middle'
-const edgeArm = (finger: FingerName) => (thumbEdge(finger) ? THUMB_EDGE : LITTLE_EDGE)
+/** The edge of the hand toward the phone: given, or the single-joint test's (thumb side for index and middle). */
+const edgeOf = (finger: FingerName, edge?: HandEdge): HandEdge => edge ?? (finger === 'index' || finger === 'middle' ? 'thumb' : 'little')
+const edgeArm = (finger: FingerName, edge?: HandEdge) => (edgeOf(finger, edge) === 'thumb' ? THUMB_EDGE : LITTLE_EDGE)
 
 const LEVEL_INDEX = { mp: 0, pip: 1, dip: 2 } as const
 const BONE_NUMBER: Record<FingerName, number> = { index: 1, middle: 2, ring: 3, little: 4 }
@@ -101,9 +106,9 @@ function fingerJoint(level: 'mp' | 'pip' | 'dip', end: number): FigureMotion {
   // the bent joint alone, as the instructions ask (PIP: the fingertip follows a little)
   const bends = (r: number): FingerBends => (level === 'mp' ? [r, 0, 0] : level === 'pip' ? [0, r, 0.35 * r] : [0, 0, r])
   return {
-    angles: (reading, _side, finger = 'index') => {
+    angles: (reading, _side, finger = 'index', edge) => {
       const hand: HandJoints = { ...FLAT_HAND, fingers: { ...FLAT_HAND.fingers, [finger]: bends(reading) } }
-      return { ...HANGING, ...edgeArm(finger), hand }
+      return { ...HANGING, ...edgeArm(finger, edge), hand }
     },
     end,
     startFrom: 25,
@@ -112,7 +117,7 @@ function fingerJoint(level: 'mp' | 'pip' | 'dip', end: number): FigureMotion {
     highlight: 'finger',
     closeUp: true,
     // the other forearm on the lap, out of the way of a hand lying across the table
-    otherArm: (side, finger) => (thumbEdge(finger) ? restingArm('sit', side) : undefined),
+    otherArm: (side, finger, edge) => (edgeOf(finger, edge) === 'thumb' ? restingArm('sit', side) : undefined),
     arc: (finger) => ({
       pivot: `Finger${BONE_NUMBER[finger]}${k === 0 ? '' : k}`,
       along: (p) => p.fingers![finger][k].dir,
@@ -120,6 +125,54 @@ function fingerJoint(level: 'mp' | 'pip' | 'dip', end: number): FigureMotion {
       thin: 0.0016,
       toward: 0.018,
     }),
+  }
+}
+
+/**
+ * Fingers curling all the way into the palm, as into a fist: knuckle and both joints together.
+ * `curling` picks which fingers curl; the rest stay straight. (Shown bending at the middle joint
+ * alone, he copied it live: knuckles read −9° to 25° on a healthy hand.)
+ */
+function fullCurl(end: number, curling: (finger: FingerName, edge?: HandEdge) => FingerName[]): FigureMotion {
+  const pip = fingerJoint('pip', end)
+  return {
+    ...pip,
+    angles: (reading, _side, finger = 'middle', edge) => {
+      const t = Math.max(0, reading) / end
+      const curled = curling(finger, edge)
+      const bends = (f: FingerName): FingerBends => (curled.includes(f) ? (FIST.fingers[f].map((b) => b * t) as FingerBends) : FLAT_HAND.fingers[f])
+      const hand: HandJoints = { ...FLAT_HAND, fingers: { index: bends('index'), middle: bends('middle'), ring: bends('ring'), little: bends('little') } }
+      return { ...HANGING, ...edgeArm(finger, edge), hand }
+    },
+  }
+}
+
+/**
+ * The finger nearest the camera stays straight and the other three curl together: pointing with the
+ * index from the thumb side, the little finger out from the other side. The measured finger is then
+ * the nearest curled one, so its whole outline shows.
+ */
+const pointingHand = (end: number) =>
+  fullCurl(end, (finger, edge) => {
+    const straight = edgeOf(finger, edge) === 'thumb' ? 'index' : 'little'
+    return FINGER_NAMES.filter((f) => f !== straight)
+  })
+
+/** How far the open hand's palm turns toward the phone from the edge, so all four fingers show. */
+const OPEN_TURN = 25
+
+/** The open hand: every finger straightening, the palm turned a little toward the phone. */
+function openHand(): FigureMotion {
+  const mp = fingerJoint('mp', 90)
+  return {
+    ...mp,
+    angles: (reading, _side, finger = 'index', edge) => {
+      const arm = edgeArm(finger, edge)
+      const toPhone = edgeOf(finger, edge) === 'thumb' ? OPEN_TURN : -OPEN_TURN
+      const bends = (f: FingerName): FingerBends => FLAT_HAND.fingers[f].map((b, k) => b + reading * [0.5, 0.8, 0.4][k]) as FingerBends
+      const hand: HandJoints = { ...FLAT_HAND, fingers: { index: bends('index'), middle: bends('middle'), ring: bends('ring'), little: bends('little') } }
+      return { ...HANGING, ...arm, forearm: arm.forearm + toPhone, hand }
+    },
   }
 }
 
@@ -139,6 +192,25 @@ function thumbJoint(level: 'mp' | 'ip', end: number): FigureMotion {
     highlight: 'thumb',
     closeUp: true,
     arc: () => ({ pivot: `Finger0${k}`, along: (p) => p.thumbBones![k].dir, radius: 0.028, thin: 0.0016, toward: 0.018 }),
+  }
+}
+
+/** Share of the thumb's bend at the MP (the rest at the IP): normal 50° and 80° of 130°. */
+const THUMB_MP_SHARE = 50 / 130
+
+/**
+ * The hand test's thumb: straight and resting beside the index, then sliding across the palm, flat,
+ * bending at the knuckle and the tip together (the reading is MP + IP).
+ */
+function thumbAcross(end: number): FigureMotion {
+  const mp = thumbJoint('mp', end)
+  return {
+    ...mp,
+    angles: (reading) => {
+      const beside = { ...FLAT_HAND, thumbOut: 16, thumbForward: 8 }
+      const hand: HandJoints = { ...beside, thumbMp: reading * THUMB_MP_SHARE, thumbIp: reading * (1 - THUMB_MP_SHARE) }
+      return { ...HANGING, ...PALM_TO_PHONE, hand }
+    },
   }
 }
 
@@ -198,8 +270,13 @@ export const FIGURE_MOTION: Record<Figure, FigureMotion> = {
   'finger-mp': fingerJoint('mp', 90),
   'finger-pip': fingerJoint('pip', 100),
   'finger-dip': fingerJoint('dip', 90),
+  'finger-point': pointingHand(100),
+  'finger-curl': fullCurl(100, (finger) => [finger]),
+  'finger-fist': fullCurl(100, () => FINGER_NAMES),
+  'finger-open': openHand(),
   'thumb-mp': thumbJoint('mp', 50),
   'thumb-ip': thumbJoint('ip', 80),
+  'thumb-bend': thumbAcross(130),
 }
 
 /** A reading kept inside what the joint can do. */
@@ -214,9 +291,9 @@ const isRotation = (figure: Figure) => figure === 'shoulder-turn-up' || figure =
  * Key poses a demo plays through, in order. 'end' moves from the start position to the textbook end.
  * 'start' eases into the start position; for the rotations it shows getting there: arm out, then elbow bent.
  */
-export function demoKeyframes(figure: Figure, pose: Pose | 'whole', side: Side, finger?: FingerName): ArmAngles[] {
+export function demoKeyframes(figure: Figure, pose: Pose | 'whole', side: Side, finger?: FingerName, edge?: HandEdge): ArmAngles[] {
   const f = FIGURE_MOTION[figure]
-  const at = (r: number) => f.angles(r, side, finger)
+  const at = (r: number) => f.angles(r, side, finger, edge)
   if (pose === 'end' || pose === 'whole') return [at(0), at(f.end)]
   if (isRotation(figure)) {
     const out = at(0)

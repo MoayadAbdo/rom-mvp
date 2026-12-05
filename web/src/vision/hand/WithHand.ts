@@ -54,6 +54,11 @@ export function nearest(boxes: Box[], at: { x: number; y: number }, reach: numbe
 export const biggest = (boxes: Box[]): Box | null =>
   boxes.length ? boxes.reduce((p, q) => ((q.x2 - q.x1) * (q.y2 - q.y1) > (p.x2 - p.x1) * (p.y2 - p.y1) ? q : p)) : null
 
+/** With the hand finder, a found hand only has to be sure of its wrist and knuckles, and not tiny (a far hand). */
+const CLOSE_UP_LEAST = 0.05
+const closeUpHand = (hand: HandPoints | null, h: number): hand is HandPoints =>
+  confident(hand, false) && Math.hypot(hand[9].x - hand[0].x, hand[9].y - hand[0].y) >= CLOSE_UP_LEAST * h
+
 /** A square in the middle of the picture, as tall as the picture: where a close-up hand is. */
 const middleOf = (w: number, h: number): Box => {
   const side = Math.min(w, h)
@@ -103,7 +108,17 @@ export class WithHand implements PoseTracker {
       const least = minScore(endOn)
       points = hand.map((p) => ({ x: p.x / w, y: p.y / h, z: 0, visibility: Math.min(1, (p.score / least) * MIN_VISIBILITY) }))
     }
-    if (from.visibility >= MIN_VISIBILITY && wrist.visibility >= MIN_VISIBILITY) {
+    if (this.lookWithoutArm && this.finder) {
+      // A close-up of the hand (fingers, the hand test): the arm doesn't matter, and this close the
+      // forearm points at the camera and looks too short to tell whether a hand is on it.
+      let found = followed ? await this.hand.find(video, followed, timestampMs) : null
+      if (!closeUpHand(found, h)) {
+        const box = this.measuredHand(await this.handsFound(video, w, h), body, w, h)
+        found = box ? await this.hand.find(video, box, timestampMs) : null
+      }
+      remember(found, closeUpHand(found, h))
+      if (closeUpHand(found, h)) keep(found)
+    } else if (from.visibility >= MIN_VISIBILITY && wrist.visibility >= MIN_VISIBILITY) {
       const a = { x: from.x * w, y: from.y * h }
       const b = { x: wrist.x * w, y: wrist.y * h }
       const fromArm = endOn ? endOnHandBox(a, b) : handBox(a, b)
@@ -137,6 +152,24 @@ export class WithHand implements PoseTracker {
     }
     if (!frame && !this.last) return null
     return { ...(frame ?? { people: 0 }), image: [...body, ...points] }
+  }
+
+  /**
+   * Of the hands found close up, the one on the measured side: nearest that side's wrist when the
+   * body model sees it, else the biggest hand not on the other wrist (a hand that is plainly the
+   * other one is still returned when it's all there is, so the app can say which hand to use).
+   */
+  private measuredHand(boxes: Box[], body: Point3D[], w: number, h: number): Box | null {
+    const seen = (p: Point3D) => p.visibility >= MIN_VISIBILITY
+    const px = (p: Point3D) => ({ x: p.x * w, y: p.y * h })
+    const same = body[WRIST[this.side]]
+    const other = body[WRIST[this.side === 'left' ? 'right' : 'left']]
+    if (seen(same)) return nearest(boxes, px(same), h) ?? biggest(boxes)
+    if (seen(other)) {
+      const otherHand = nearest(boxes, px(other), 0.15 * h)
+      return biggest(boxes.filter((b) => b !== otherHand)) ?? otherHand
+    }
+    return biggest(boxes)
   }
 
   private handsFound(video: HTMLVideoElement, w: number, h: number): Promise<Box[]> {

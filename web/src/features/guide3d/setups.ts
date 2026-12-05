@@ -26,7 +26,7 @@ const STANDING_SIDE: GuideSetup = {
   posture: 'stand',
   camera: 'side',
   distance: 2,
-  distanceLabel: 'about 2 m',
+  distanceLabel: 'about 2 m, chest height',
   aim: 'chest',
   moveView: { turn: 26, lift: 8 },
 }
@@ -62,8 +62,13 @@ export const SETUPS: Record<Figure, GuideSetup> = {
   'finger-mp': CLOSE,
   'finger-pip': CLOSE,
   'finger-dip': CLOSE,
+  'finger-point': CLOSE,
+  'finger-open': CLOSE,
+  'finger-curl': CLOSE,
+  'finger-fist': CLOSE,
   'thumb-mp': CLOSE,
   'thumb-ip': CLOSE,
+  'thumb-bend': CLOSE,
 }
 
 /** From the filmed part toward the phone. Side views film the measured arm, so the phone is on its side. */

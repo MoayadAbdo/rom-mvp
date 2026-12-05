@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ANGLE_UI_INTERVAL_MS, MIN_VISIBILITY } from '../config'
 import { pickSide, type SideChoice } from '../features/body/pickSide'
 import type { Side } from '../features/body/side'
+import { StraightArm } from '../features/elbow/straightArm'
 import { movementChecks, type Camera, type Check } from '../features/movements/movementChecks'
 import type { MovementSpec } from '../features/movements/types'
 import { AngleSmoother } from '../smoothing/AngleSmoother'
@@ -45,8 +46,12 @@ export function useJointSession(spec: MovementSpec, choice: SideChoice) {
   const smoother = useRef(new AngleSmoother())
   const lastUpdate = useRef(0)
   const frames = useRef(0)
+  const straightArm = useRef(new StraightArm())
 
-  useEffect(() => smoother.current.reset(), [choice, spec])
+  useEffect(() => {
+    smoother.current.reset()
+    straightArm.current.reset()
+  }, [choice, spec])
 
   const handleFrame = useCallback((frame: PoseFrame | null, aspect: number, timeMs: number, camera: Camera = {}) => {
     const s = specRef.current
@@ -64,7 +69,10 @@ export function useJointSession(spec: MovementSpec, choice: SideChoice) {
     const raw2d = Number.isFinite(measuredAngle) ? measuredAngle : null
     // The steadied angle is for the screen; readings use the raw angle (no delay).
     const angle = smoother.current.update(raw2d, timeMs)
-    const checks = movementChecks(frame?.image ?? null, s, side.current, aspect, camera)
+    // The elbow's bend check needs the arm's straight lengths, learned in the start position.
+    if (s.checksBend && seen) straightArm.current.update(frame.image, side.current, aspect, raw2d)
+    const arm = s.checksBend ? { straight: straightArm.current.lengths(side.current), angle: raw2d } : null
+    const checks = movementChecks(frame?.image ?? null, s, side.current, aspect, camera, arm)
 
     const elapsed = timeMs - lastUpdate.current
     if (elapsed >= ANGLE_UI_INTERVAL_MS) {

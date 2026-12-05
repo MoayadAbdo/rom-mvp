@@ -3,6 +3,7 @@
 // Several (each needs its own WebGL context, so keep it under ~12): ?figures=elbow,shoulder-side&modes=start,end
 import { createRoot } from 'react-dom/client'
 import { Guide3D } from '../src/components/Guide3D'
+import { MirroredView } from '../src/components/mirroredView'
 import type { Side } from '../src/features/body/side'
 import { FIGURE_MOTION } from '../src/features/guide3d/figureMotion'
 import type { FingerName, Figure } from '../src/features/movements/types'
@@ -13,6 +14,7 @@ const figures = (q.get('figures') ?? q.get('figure') ?? 'elbow').split(',') as F
 const modes = (q.get('modes') ?? q.get('mode') ?? 'whole').split(',')
 const side = (q.get('side') ?? 'right') as Side
 const finger = (q.get('finger') ?? undefined) as FingerName | undefined
+const edge = (q.get('edge') ?? undefined) as 'thumb' | 'little' | undefined
 const width = Number(q.get('w') ?? (figures.length > 1 ? 220 : 320))
 
 function item(figure: Figure, mode: string) {
@@ -24,7 +26,7 @@ function item(figure: Figure, mode: string) {
   return (
     <div key={`${figure}-${mode}`}>
       <div style={{ width: mode === 'whole' ? width * 1.25 : width, height: width * (mode === 'whole' ? 1.25 : 1) * ratio }} className="review">
-        <Guide3D figure={figure} pose={pose} range={range} normalEnd={normalEnd} side={side} finger={finger} />
+        <Guide3D figure={figure} pose={pose} range={range} normalEnd={normalEnd} side={side} finger={finger} edge={edge} />
       </div>
       <p style={{ font: '13px system-ui', color: '#5d6b78', margin: '4px 0 0' }}>
         {figure}, {mode}, {side} arm
@@ -33,8 +35,11 @@ function item(figure: Figure, mode: string) {
   )
 }
 
+// ?mirror=1 draws the figures as a mirror image, as next to a mirrored camera preview.
 createRoot(document.getElementById('root')!).render(
-  <div style={{ padding: 12, display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-    {figures.flatMap((f) => modes.map((m) => item(f, m)))}
-  </div>,
+  <MirroredView.Provider value={q.get('mirror') === '1'}>
+    <div style={{ padding: 12, display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+      {figures.flatMap((f) => modes.map((m) => item(f, m)))}
+    </div>
+  </MirroredView.Provider>,
 )
