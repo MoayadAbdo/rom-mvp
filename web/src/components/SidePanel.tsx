@@ -4,6 +4,7 @@ import { MOVEMENTS } from '../features/movements/catalog'
 import type { Check } from '../features/movements/movementChecks'
 import type { MovementId, MovementSpec, WristSetup } from '../features/movements/types'
 import type { SessionState } from '../features/rom/RomSession'
+import { fingerOf } from '../features/movements/fingerMovements'
 import { isWrist } from '../features/movements/wristMovements'
 import { limbName } from '../features/rom/prompts'
 import { ReferenceInputs } from './check/ReferenceInputs'
@@ -42,7 +43,7 @@ function Intro({ spec, movements, wristSetup, onMovement, onWristSetup, onBegin 
   const limb = spec.view === 'fingers' ? 'hand' : 'arm'
   return (
     <>
-      <Guide3D figure={spec.figure} normalEnd={spec.normal?.end} side={arms === 'left' ? 'left' : 'right'} />
+      <Guide3D figure={spec.figure} finger={fingerOf(spec.id)} normalEnd={spec.normal?.end} side={arms === 'left' ? 'left' : 'right'} />
       <h2>{spec.name}</h2>
       <p>
         {stance}. For each {limb} you'll hold the starting position, then move as far as you can, holding each for 3
@@ -157,7 +158,7 @@ function Results({ session, spec, onRestart, check }: { session: SessionState; s
           const range = start !== null && end !== null ? { start, end } : undefined
           return (
             <section key={arm} className="result-arm">
-              <Guide3D figure={spec.figure} normalEnd={spec.normal?.end} range={range} rest={!range} side={arm} />
+              <Guide3D figure={spec.figure} finger={fingerOf(spec.id)} normalEnd={spec.normal?.end} range={range} rest={!range} side={arm} />
               <h3>{limbName(arm, spec)}</h3>
               <table className="rom-result">
                 <tbody>

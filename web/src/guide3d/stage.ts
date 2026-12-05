@@ -53,6 +53,7 @@ export function buildStage(rig: Rig, setup: GuideSetup, side: Side): Stage {
     group.add(chair(seatY, 0, hip.z + 0.17), floorShadow(1.1, 1.1))
     extent.push(new Vector3(0.25, 0, hip.z - 0.25), new Vector3(-0.25, seatY + 0.45, hip.z - 0.2))
   }
+  if (setup.posture === 'sit') device.add(stand(underPhone))
   if (setup.posture === 'sit-upright') {
     // both elbows rest on a table in front; the phone is propped on the far side of it
     const topY = elbow.y - 0.045

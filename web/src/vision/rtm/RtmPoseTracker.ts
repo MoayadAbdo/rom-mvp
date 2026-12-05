@@ -1,7 +1,7 @@
 import type { InferenceSession } from 'onnxruntime-web'
 import type { TargetLock } from '../../features/body/TargetLock'
 import type { Point3D } from '../../geometry/types'
-import type { PersonFinder } from './PersonFinder'
+import type { BoxFinder } from './BoxFinder'
 import { cropFor, decodeSimcc, poseInput, type InputSize } from './rtmImage'
 import { COCO_TO_MEDIAPIPE, toMediapipeLayout, type TensorFactory } from './tensor'
 
@@ -20,7 +20,7 @@ export class RtmPoseTracker {
   private readonly canvas: OffscreenCanvas
 
   constructor(
-    private readonly finder: PersonFinder,
+    private readonly finder: BoxFinder,
     private readonly pose: InferenceSession,
     private readonly tensor: TensorFactory,
     private readonly lock: TargetLock,

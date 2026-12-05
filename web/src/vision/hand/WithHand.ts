@@ -6,7 +6,7 @@ import { MIN_VISIBILITY } from '../../thresholds'
 import type { PoseFrame, PoseTracker } from '../PoseTracker'
 import type { Box } from '../rtm/rtmImage'
 import { HAND } from '../../features/wrist/handIndex'
-import type { HandModel, HandPoints } from './HandModel'
+import type { HandFinder, HandModel, HandPoints } from './HandModel'
 
 const SHOULDER = { left: 11, right: 12 } as const
 const ELBOW = { left: 13, right: 14 } as const
@@ -43,6 +43,17 @@ const clearCloseUp = (hand: HandPoints | null, h: number): hand is HandPoints =>
   hand.filter((p) => p.score >= HAND_MIN_SCORE).length >= CLOSE_UP_MIN_SEEN * hand.length &&
   Math.hypot(hand[9].x - hand[0].x, hand[9].y - hand[0].y) >= CLOSE_UP_MIN_SIZE * h
 
+/** The found hand whose centre is nearest a point, if it's within reach. */
+export function nearest(boxes: Box[], at: { x: number; y: number }, reach: number): Box | null {
+  const centre = (b: Box) => ({ x: (b.x1 + b.x2) / 2, y: (b.y1 + b.y2) / 2 })
+  const ranked = boxes.map((b) => ({ b, d: Math.hypot(centre(b).x - at.x, centre(b).y - at.y) })).sort((p, q) => p.d - q.d)
+  return ranked.length && ranked[0].d <= reach ? ranked[0].b : null
+}
+
+/** The biggest hand found (nearest the camera), for a close-up with no arm in view. */
+export const biggest = (boxes: Box[]): Box | null =>
+  boxes.length ? boxes.reduce((p, q) => ((q.x2 - q.x1) * (q.y2 - q.y1) > (p.x2 - p.x1) * (p.y2 - p.y1) ? q : p)) : null
+
 /** A square in the middle of the picture, as tall as the picture: where a close-up hand is. */
 const middleOf = (w: number, h: number): Box => {
   const side = Math.min(w, h)
@@ -51,11 +62,12 @@ const middleOf = (w: number, h: number): Box => {
 
 /**
  * Adds one hand's 21 points after the body's 33. The hand is followed from frame to frame: it's
- * looked for where it was last frame, so a bent wrist or a moving hand isn't lost; the first look
- * (or after losing it) uses a box made from that arm's elbow and wrist (shoulder and wrist when the
- * forearm points at the camera). Once found, the hand is followed even when the arm leaves the
- * picture (fingers, close to the camera). Hand scores are rescaled so the usual "seen" threshold
- * fits them (see HAND_MIN_SCORE and END_ON_MIN_SCORE).
+ * looked for where it was last frame, so a bent wrist or a moving hand isn't lost. The first look
+ * (or after losing it) asks the hand finder: the hand nearest that arm's wrist, or, with no arm in
+ * view (fingers, close to the camera), the biggest hand. Without a finder, or when it finds none near
+ * the wrist, a box made from the arm's elbow and wrist is used (shoulder and wrist when the forearm
+ * points at the camera). Hand scores are rescaled so the usual "seen" threshold fits them (see
+ * HAND_MIN_SCORE and END_ON_MIN_SCORE).
  */
 export class WithHand implements PoseTracker {
   /** Which arm's hand to find; the app sets it as the measured arm changes. */
@@ -69,6 +81,8 @@ export class WithHand implements PoseTracker {
   constructor(
     private readonly body: PoseTracker,
     private readonly hand: HandModel,
+    /** Finds hands anywhere in the picture; used only when the hand isn't being followed. */
+    private readonly finder?: HandFinder,
   ) {}
 
   async track(video: HTMLVideoElement, timestampMs: number): Promise<PoseFrame | null> {
@@ -97,9 +111,14 @@ export class WithHand implements PoseTracker {
       const onArm = (hand: HandPoints | null): hand is HandPoints =>
         !!hand && Math.hypot(hand[0].x - b.x, hand[0].y - b.y) <= WRIST_MATCH * armPart
       const good = (hand: HandPoints | null): hand is HandPoints => confident(hand, endOn) && onArm(hand)
-      let found = await this.hand.find(video, followed ?? fromArm, timestampMs)
-      // Lost it where it was: look again from the arm.
-      if (followed && !good(found)) found = await this.hand.find(video, fromArm, timestampMs)
+      let found = followed ? await this.hand.find(video, followed, timestampMs) : null
+      // Not following it (or lost it): the found hand nearest this wrist, else (or if that hand
+      // turns out not to be on this arm) the box from the arm.
+      if (!good(found)) {
+        const near = nearest(await this.handsFound(video, w, h), b, armPart)
+        found = await this.hand.find(video, near ?? fromArm, timestampMs)
+        if (near && !good(found)) found = await this.hand.find(video, fromArm, timestampMs)
+      }
       remember(found, good(found))
       if (onArm(found)) keep(found)
     } else if (followed) {
@@ -109,7 +128,8 @@ export class WithHand implements PoseTracker {
       remember(found, confident(found, endOn))
       if (confident(found, endOn)) keep(found)
     } else if (this.lookWithoutArm) {
-      const found = await this.hand.find(video, middleOf(w, h), timestampMs)
+      const box = this.finder ? biggest(await this.handsFound(video, w, h)) : middleOf(w, h)
+      const found = box ? await this.hand.find(video, box, timestampMs) : null
       remember(found, clearCloseUp(found, h))
       if (clearCloseUp(found, h)) keep(found)
     } else {
@@ -117,6 +137,10 @@ export class WithHand implements PoseTracker {
     }
     if (!frame && !this.last) return null
     return { ...(frame ?? { people: 0 }), image: [...body, ...points] }
+  }
+
+  private handsFound(video: HTMLVideoElement, w: number, h: number): Promise<Box[]> {
+    return this.finder ? this.finder.findAll(video, w, h) : Promise.resolve([])
   }
 
   lockAt(x: number, y: number): void {

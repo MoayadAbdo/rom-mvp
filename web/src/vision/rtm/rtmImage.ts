@@ -68,8 +68,8 @@ export function detectorInput(source: CanvasImageSource, w: number, h: number, c
   return { data: toPlanes(rgba, [2, 1, 0], DET_MEAN_BGR, DET_STD_BGR), scale }
 }
 
-/** Every person box above minScore (boxes are in detector pixels; scale maps back to source pixels). */
-export function allPeople(dets: Float32Array, scale: number, minScore = 0.3): Box[] {
+/** Every box above minScore (boxes are in detector pixels; scale maps back to source pixels). */
+export function allBoxes(dets: Float32Array, scale: number, minScore = 0.3): Box[] {
   const boxes: Box[] = []
   for (let i = 0; i + 4 < dets.length; i += 5) {
     const score = dets[i + 4]

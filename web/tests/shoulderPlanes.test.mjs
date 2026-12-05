@@ -113,6 +113,20 @@ test('start readings keep the position nearest 0°, from either side', () => {
   assert.equal(bestSustained(samples, 250, 'nearZero'), -4)
 })
 
+test('adduction/abduction: 0 down to 180 up; across the body and past straight up not counted', () => {
+  const reading = (arm) => shoulderAdductionAbduction2D(front(arm), 'left', ASPECT)
+  close(reading(0), 0)
+  close(reading(60), 60)
+  close(reading(90), 90)
+  close(reading(175), 175)
+  close(reading(-30), 0, 0) // across the body (hyperadduction)
+  close(reading(200), 180, 0) // over the head past straight up (hyperabduction)
+  const spec = MOVEMENTS['shoulder-abduction']
+  assert.equal(spec.name, 'Shoulder adduction/abduction')
+  assert.equal(MOVEMENTS['shoulder-adduction'], undefined, 'one movement, not two')
+  assert.match(spec.start.how, /palm facing forward/, 'starts from the anatomical position')
+})
+
 test('adduction/abduction works with the back to the camera too (out = away from the other shoulder)', () => {
   for (const arm of [0, 60, 120, 175]) {
     const p = front(arm)

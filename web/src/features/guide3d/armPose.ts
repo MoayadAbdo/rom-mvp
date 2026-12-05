@@ -1,4 +1,6 @@
 import type { Side } from '../body/side'
+import type { FingerName } from '../movements/types'
+import { blendHands, FINGER_NAMES, fingerSegments, type HandJoints, thumbSegments } from './handPose'
 import { type Vec3, axisToward, normalize, rotate, scale } from './vec'
 
 // Person frame: x = the person's left, y = up, z = forward (the way they face).
@@ -27,6 +29,8 @@ export interface ArmAngles {
   wristTilt: number
   /** Fingers held together and bent this much at the knuckles. */
   fingerCurl: number
+  /** Every finger and thumb joint, when the movement is in the hand (fingers, thumb, a fist); replaces fingerCurl. */
+  hand?: HandJoints
 }
 
 /** A part's direction (toward its far end) and the way its front faces. */
@@ -44,6 +48,9 @@ export interface ArmPose {
   hand: Segment
   /** Direction the thumb side of the hand faces. */
   thumb: Vec3
+  /** Each finger's three bones and the thumb's three, when the angles give every hand joint. */
+  fingers?: Record<FingerName, Segment[]>
+  thumbBones?: Segment[]
 }
 
 export const HANGING: ArmAngles = { toward: FORWARD, raise: 0, turn: 0, elbow: 0, forearm: 0, wristBend: 0, wristTilt: 0, fingerCurl: 12 }
@@ -82,7 +89,10 @@ export function armPose(a: ArmAngles, side: Side): ArmPose {
   beyond(axisToward(DOWN, FORWARD), a.elbow, false)
   beyond(axisToward(FORWARD, lateral(side)), a.turn, true)
   if (a.raise !== 0) beyond(axisToward(DOWN, normalize(a.toward)), a.raise, true)
-  return { upperArm, forearm, hand, thumb }
+  if (!a.hand) return { upperArm, forearm, hand, thumb }
+  const joints = a.hand
+  const fingers = Object.fromEntries(FINGER_NAMES.map((f) => [f, fingerSegments(hand, thumb, f, joints.fingers[f])])) as Record<FingerName, Segment[]>
+  return { upperArm, forearm, hand, thumb, fingers, thumbBones: thumbSegments(hand, thumb, joints) }
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
@@ -99,5 +109,6 @@ export function blendAngles(a: ArmAngles, b: ArmAngles, t: number): ArmAngles {
     wristBend: lerp(a.wristBend, b.wristBend, t),
     wristTilt: lerp(a.wristTilt, b.wristTilt, t),
     fingerCurl: lerp(a.fingerCurl, b.fingerCurl, t),
+    hand: a.hand && b.hand ? blendHands(a.hand, b.hand, t) : (a.hand ?? b.hand),
   }
 }

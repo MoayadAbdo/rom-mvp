@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { CameraView } from './components/CameraView'
 import { Controls } from './components/Controls'
 import { DebugReadout } from './components/DebugReadout'
+import { fingerOf } from './features/movements/fingerMovements'
 import { DemoInset } from './components/DemoInset'
 import { SidePanel } from './components/SidePanel'
 import { PeopleNote, QualityBanner, StepOverlay } from './components/StageOverlays'
@@ -45,8 +46,8 @@ export default function App({ joint, onHome }: Props) {
   const spec = movementSpec(movement, wristSetup)
   const { tracker: body, error: loadError, progress } = usePoseTracker(engine)
   // Wrist, forearm, thumb and finger movements also run the hand model, on the measured arm's hand.
-  const { hand, error: handError } = useHandModel(spec.usesHand === true)
-  const withHand = useMemo(() => (body && hand ? new WithHand(body, hand) : null), [body, hand])
+  const { hand, finder: handFinder, error: handError } = useHandModel(spec.usesHand === true)
+  const withHand = useMemo(() => (body && hand ? new WithHand(body, hand, handFinder ?? undefined) : null), [body, hand, handFinder])
   const tracker = spec.usesHand ? withHand : body
   const rom = useRomSession({ holds: test.holds })
   const s = rom.state
@@ -112,7 +113,7 @@ export default function App({ joint, onHome }: Props) {
           <CameraView videoRef={videoRef} canvasRef={canvasRef} facing={facing} onPick={(x, y) => tracker?.lockAt(x, y)}>
             {measuring && <QualityBanner message={issue} />}
             {step && (
-              <DemoInset figure={spec.figure} pose={step.pose} normalEnd={spec.normal?.end} stepKey={String(s.stepIndex)} side={step.arm} />
+              <DemoInset figure={spec.figure} finger={fingerOf(spec.id)} pose={step.pose} normalEnd={spec.normal?.end} stepKey={String(s.stepIndex)} side={step.arm} />
             )}
             <PeopleNote people={people} />
             <StepOverlay session={s} spec={spec} />

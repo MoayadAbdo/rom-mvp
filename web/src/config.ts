@@ -28,6 +28,8 @@ export const RTM_POSE_MODELS = {
 
 /** RTMPose-m hand (256×256), loaded only for wrist movements. */
 export const RTM_HAND_URL = `${BASE}models/rtmpose-hand.onnx`
+/** RTMDet-nano hand: finds hands anywhere in the picture (RTMPose's own hand finder). */
+export const RTM_HAND_FINDER_URL = `${BASE}models/rtmdet-hand.onnx`
 
 export const WASM_PATH = `${BASE}wasm`
 

@@ -1,9 +1,10 @@
 import type { InferenceSession } from 'onnxruntime-web'
 import { fetchModels } from '../rtm/fetchModel'
+import { BoxFinder } from '../rtm/BoxFinder'
 import { openSession, ortTensor, type Device } from '../rtm/onnx'
 import { cropFor, decodeSimcc, poseInput, type Box, type InputSize } from '../rtm/rtmImage'
 import type { TensorFactory } from '../rtm/tensor'
-import type { HandModel, HandPoints } from './HandModel'
+import type { HandFinder, HandModel, HandPoints } from './HandModel'
 
 const SIZE: InputSize = { width: 256, height: 256 }
 const POINTS = 21
@@ -33,4 +34,10 @@ export class RtmHandModel implements HandModel {
 export async function createRtmHandModel(url: string, device: Device = 'gpu'): Promise<RtmHandModel> {
   const [model] = await fetchModels([url])
   return new RtmHandModel(await openSession(model, device), ortTensor)
+}
+
+/** RTMDet-nano hand: the hand finder that goes with RTMPose's hand model. */
+export async function createRtmHandFinder(url: string, device: Device = 'gpu'): Promise<HandFinder> {
+  const [model] = await fetchModels([url])
+  return new BoxFinder(await openSession(model, device), ortTensor)
 }

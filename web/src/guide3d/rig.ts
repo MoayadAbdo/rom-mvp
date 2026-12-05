@@ -1,6 +1,7 @@
 import { type Bone, Matrix4, type Object3D, Quaternion, Vector3 } from 'three'
 import type { Side } from '../features/body/side'
 import type { ArmPose, Segment } from '../features/guide3d/armPose'
+import type { FingerName } from '../features/movements/types'
 import { type Vec3, axisToward, rotate } from '../features/guide3d/vec'
 
 /** Bone names in the Rocketbox (3ds Max Biped) skeleton. */
@@ -9,6 +10,16 @@ const ARM_PARTS = ['UpperArm', 'Forearm', 'Hand'] as const
 const FINGERS = ['Finger0', 'Finger01', 'Finger02', 'Finger1', 'Finger11', 'Finger12', 'Finger2', 'Finger21', 'Finger22', 'Finger3', 'Finger31', 'Finger32', 'Finger4', 'Finger41', 'Finger42']
 export const handBones = (side: Side) => [boneName(side, 'Hand'), ...FINGERS.map((f) => boneName(side, f))]
 export const armBones = (side: Side) => [boneName(side, 'UpperArm'), boneName(side, 'Forearm'), ...handBones(side)]
+/** Bones of each finger, knuckle to tip (Biped: Finger1 = index … Finger4 = little, Finger0 = thumb). */
+const FINGER_BONES: Record<FingerName, string[]> = {
+  index: ['Finger1', 'Finger11', 'Finger12'],
+  middle: ['Finger2', 'Finger21', 'Finger22'],
+  ring: ['Finger3', 'Finger31', 'Finger32'],
+  little: ['Finger4', 'Finger41', 'Finger42'],
+}
+const THUMB_BONES = ['Finger0', 'Finger01', 'Finger02']
+export const fingerBones = (side: Side, finger: FingerName | 'thumb') =>
+  (finger === 'thumb' ? THUMB_BONES : FINGER_BONES[finger]).map((b) => boneName(side, b))
 /** Index to little finger: how far each spreads from the middle finger when held together (toward the thumb +). */
 const TOGETHER = [
   ['Finger1', 3],
@@ -78,6 +89,7 @@ export class Rig {
   setArm(side: Side, pose: ArmPose, fingerCurl: number) {
     const parts: Record<(typeof ARM_PARTS)[number], Segment> = { UpperArm: pose.upperArm, Forearm: pose.forearm, Hand: pose.hand }
     for (const part of ARM_PARTS) this.aim(boneName(side, part), v3(parts[part].dir), v3(parts[part].front))
+    if (pose.fingers && pose.thumbBones) return this.setHand(side, pose.fingers, pose.thumbBones)
     // fingers side by side, bent at the knuckles (their middle and end joints keep the model's own bend)
     const { dir, front } = pose.hand
     for (const [finger, spread] of TOGETHER) {
@@ -85,6 +97,13 @@ export class Rig {
       const curl = axisToward(fanned, front)
       this.aim(boneName(side, finger), v3(rotate(fanned, curl, fingerCurl)), v3(rotate(front, curl, fingerCurl)))
     }
+  }
+
+  /** Every finger and thumb bone aimed, so each joint shows its exact bend. */
+  private setHand(side: Side, fingers: Record<FingerName, Segment[]>, thumb: Segment[]) {
+    const aimAll = (bones: string[], segments: Segment[]) => bones.forEach((b, k) => this.aim(b, v3(segments[k].dir), v3(segments[k].front)))
+    for (const finger of Object.keys(FINGER_BONES) as FingerName[]) aimAll(fingerBones(side, finger), fingers[finger])
+    aimAll(fingerBones(side, 'thumb'), thumb)
   }
 
   /** Lifts the shoulder girdle (as it does when the arm goes above shoulder height). */
@@ -138,7 +157,15 @@ export class Rig {
     this.restFrames.set(boneName(side, 'UpperArm'), basis(upperDir, foreDir)) // the rest pose's slight bend shows the crease
     this.restFrames.set(boneName(side, 'Forearm'), basis(foreDir, palm))
     this.restFrames.set(boneName(side, 'Hand'), basis(handDir, palm))
-    for (const [finger] of TOGETHER) this.restFrames.set(boneName(side, finger), basis(p(`${finger}1`).sub(p(finger)), palm))
+    // each finger and thumb bone along its own length (the bone's x axis), front toward the palm
+    for (const finger of [...Object.keys(FINGER_BONES), 'thumb'] as (FingerName | 'thumb')[]) {
+      for (const name of fingerBones(side, finger)) this.restFrames.set(name, basis(this.along(name), palm))
+    }
+  }
+
+  /** The way a bone points (its x axis), in the model's frame. */
+  private along(name: string): Vector3 {
+    return new Vector3(1, 0, 0).applyQuaternion(this.modelQuaternion(this.bone(name)))
   }
 
   private storeLegFrames(side: Side) {

@@ -15,7 +15,7 @@ import { runWristClips } from './wristClips'
 import { runFingerClips } from './fingerClips'
 import { runHandCrops } from './handCrops'
 import { runHandClips } from './handClips'
-import { handModel, runHands } from './hands'
+import { handFinder, handModel, runHands } from './hands'
 import { runPeople } from './people'
 import { mediapipe, mirrorAveraged, rtm, rtmw3d, withHandWrist, type Source } from './sources'
 
@@ -31,7 +31,7 @@ const name = q.get('name') ?? 'result'
 const set = q.get('set') ?? 'coco-img'
 const ortDevice = (q.get('ortdevice') ?? 'gpu') as 'gpu' | 'cpu'
 const joint = q.get('joint') === 'shoulder' ? 'shoulder' : 'elbow'
-const label = `${sourceName === 'mp' ? `mediapipe-${model}` : `${sourceName}-${ortDevice}`}${mirror ? '+mirror' : ''}${handWrist ? '+handwrist' : ''}${mode === 'handcrops' ? `hand-${q.get('hand') ?? 'rtm'} only` : ''}${mode === 'hands' ? ` + hand-${q.get('hand') ?? 'rtm'}${q.get('roi') ? ` (box: ${q.get('roi')})` : ''}` : ''}`
+const label = `${sourceName === 'mp' ? `mediapipe-${model}` : `${sourceName}-${ortDevice}`}${mirror ? '+mirror' : ''}${handWrist ? '+handwrist' : ''}${mode === 'handcrops' ? `hand-${q.get('hand') ?? 'rtm'} only${q.get('box') === 'finder' ? ' (hand finder)' : ''}` : ''}${mode === 'hands' ? ` + hand-${q.get('hand') ?? 'rtm'}${q.get('roi') ? ` (box: ${q.get('roi')})` : ''}` : ''}`
 const log = (msg: string) => console.log(`[harness] ${msg}`)
 
 const loadImage = (src: string) =>
@@ -138,9 +138,9 @@ async function main() {
       : mode === 'people' ? await runPeople(set)
       : mode === 'wristclips' ? await runWristClips(set, () => makeSource('VIDEO'), () => handModel(q.get('hand') ?? 'rtm', ortDevice))
       : mode === 'fingerclips' ? await runFingerClips(set, await handModel(q.get('hand') ?? 'rtm', ortDevice))
-      : mode === 'handcrops' ? await runHandCrops(set, await handModel(q.get('hand') ?? 'rtm', ortDevice))
+      : mode === 'handcrops' ? await runHandCrops(set, await handModel(q.get('hand') ?? 'rtm', ortDevice), q.get('box') === 'finder' ? await handFinder(ortDevice) : undefined)
       : mode === 'handclips' ? await runHandClips(set, await handModel(q.get('hand') ?? 'rtm', ortDevice), (q.get('files') ?? '').split(',').map(Number), Number(q.get('frames') ?? 180), Number(q.get('pad') ?? 0.4), { move: q.get('move') !== '0', noise: q.get('noise') !== '0' })
-      : mode === 'hands' ? await runHands(set, await makeSource('IMAGE'), await handModel(q.get('hand') ?? 'rtm', ortDevice), q.get('roi') ?? 'model')
+      : mode === 'hands' ? await runHands(set, await makeSource('IMAGE'), await handModel(q.get('hand') ?? 'rtm', ortDevice), q.get('roi') ?? 'model', q.get('roi') === 'finder' ? await handFinder(ortDevice) : undefined)
       : mode === 'clips' ? await runClips(set, () => makeSource('VIDEO'))
       : await runImages()
     body = { model: label, delegate, data }

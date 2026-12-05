@@ -202,3 +202,40 @@ test('a forearm pointing at the camera (looks short next to the hand) is refused
   pointing[HAND.middleKnuckle] = point(pointing[16].x, pointing[16].y - 0.12)
   assert.equal(forearmAcross(pointing, 'right', ASPECT), false)
 })
+
+test('with a hand finder, a close-up hand is found with no arm in view (fingers)', async () => {
+  const { WithHand } = await import('../build-tests/vision/hand/WithHand.js')
+  const body = { track: async () => null, lockAt() {}, dispose() {} } // no person found at all
+  const boxes = []
+  // A clear, big hand: wrist at (500, 800), middle knuckle 200 px above it.
+  const hand = {
+    find: async (_v, box) => {
+      boxes.push(box)
+      return Array.from({ length: 21 }, (_, k) => ({ x: 450 + 5 * k, y: k === 9 ? 600 : 800 - 10 * k, score: 0.9 }))
+    },
+    dispose() {},
+  }
+  const finder = { findAll: async () => [{ x1: 400, y1: 400, x2: 600, y2: 850, score: 0.9 }, { x1: 10, y1: 10, x2: 60, y2: 60, score: 0.8 }], dispose() {} }
+  const tracker = new WithHand(body, hand, finder)
+  tracker.side = 'left'
+  tracker.lookWithoutArm = true
+  const frame = await tracker.track({ videoWidth: 1000, videoHeight: 1000 }, 0)
+  assert.equal(boxes[0].x1, 400, 'looked in the biggest hand found')
+  assert.ok(frame.image[33].visibility > 0, 'hand points kept')
+})
+
+test('with a hand finder and the arm in view, the hand nearest that wrist is used', async () => {
+  const { WithHand } = await import('../build-tests/vision/hand/WithHand.js')
+  const image = Array.from({ length: 33 }, () => point(0.5, 0.5, 0.9))
+  image[13] = point(0.3, 0.8)
+  image[15] = point(0.3, 0.5) // left wrist at (300, 500), forearm 300 px
+  const body = { track: async () => ({ image, people: 1 }), lockAt() {}, dispose() {} }
+  const boxes = []
+  const hand = { find: async (_v, box) => (boxes.push(box), null), dispose() {} }
+  const other = { x1: 650, y1: 400, x2: 750, y2: 500, score: 0.95 } // the other hand
+  const mine = { x1: 260, y1: 380, x2: 360, y2: 480, score: 0.7 }
+  const tracker = new WithHand(body, hand, { findAll: async () => [other, mine], dispose() {} })
+  tracker.side = 'left'
+  await tracker.track({ videoWidth: 1000, videoHeight: 1000 }, 0)
+  assert.deepEqual(boxes[0], mine)
+})

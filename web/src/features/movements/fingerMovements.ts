@@ -96,7 +96,7 @@ function fingerSpec(finger: FingerName, level: Level): MovementSpec {
     // points are, whatever their score (in shaky clips the wrist alone dropped under 0.3 in 14–19% of frames).
     required: () => points,
     positions: [sideOn(edge)],
-    stance: `Sit with your hand close to the camera, side-on, ${EDGE_WORDS[edge]} toward it`,
+    stance: `Sit with your hand close to the camera (30–60 cm), side-on, ${EDGE_WORDS[edge]} toward it`,
     start: fingerStart(finger),
     end: fingerEnd(finger, level),
     minChange: limits.minChange,
@@ -127,7 +127,7 @@ function thumbSpec(level: 'mp' | 'ip'): MovementSpec {
     measured: () => points,
     required: () => points,
     positions: [PALM_ON],
-    stance: 'Sit with your hand close to the camera, palm toward it',
+    stance: 'Sit with your hand close to the camera (30–60 cm), palm toward it',
     start: THUMB_START,
     end: { title: mp ? 'Bend at the big knuckle' : 'Bend the tip', how: hold(how), spoken: `${how} Hold.`, result: 'Most bent' },
     minChange: mp ? 15 : 20,
@@ -153,3 +153,9 @@ export const FINGER_MOVEMENTS = Object.fromEntries(
     return [id, part === 'thumb' ? thumbSpec(level as 'mp' | 'ip') : fingerSpec(part as FingerName, level as Level)]
   }),
 ) as Record<FingerMovementId, MovementSpec>
+
+/** The finger a movement bends (index-pip → index); none for the thumb and other movements. */
+export function fingerOf(id: string): FingerName | undefined {
+  const finger = id.split('-')[0] as FingerName
+  return FINGERS.includes(finger) ? finger : undefined
+}

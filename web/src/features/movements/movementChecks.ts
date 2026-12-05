@@ -53,6 +53,7 @@ export const HAND_FIXES = {
   elbow: 'Sit back so your elbow is in the picture',
   shoulder: 'Sit back so your shoulder is in the picture',
   hand: 'Keep your whole hand in clear view',
+  closeUp: 'Hold your hand up in front of the camera',
 }
 
 /**
@@ -72,13 +73,10 @@ const IN_VIEW_LABEL = {
   'end-on': 'Shoulder and hand in view',
   fingers: 'Hand in view',
 }
-/**
- * Fingers: once the hand is found it's followed even if the elbow leaves the picture, so only ask for
- * the elbow (the first look starts from the arm) when no hand is found at all.
- */
-function fingersViewFix(image: Point3D[] | null, spec: MovementSpec, side: Side): string {
+/** Fingers: the hand finder needs no arm, so never ask for the elbow; just for the hand. */
+function fingersViewFix(image: Point3D[] | null): string {
   const handFound = (image?.[HAND.wrist]?.visibility ?? 0) >= MIN_VISIBILITY
-  return handFound ? HAND_FIXES.hand : handViewFix(image, spec, side, 0)
+  return handFound ? HAND_FIXES.hand : HAND_FIXES.closeUp
 }
 
 /** Would a straight arm raised overhead stay inside the picture? Uses the arm's length on screen. */
@@ -111,7 +109,7 @@ export function movementChecks(
       ok: inView,
       fix:
         spec.view === 'fingers'
-          ? fingersViewFix(image, spec, side)
+          ? fingersViewFix(image)
           : spec.view === 'hand' || spec.view === 'end-on'
             ? handViewFix(image, spec, side, 0)
             : (framing[0] ?? FRAMING_MESSAGES.hidden),

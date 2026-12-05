@@ -184,6 +184,36 @@ Check mode (`?check=1`): after each measurement, type the goniometer reading nex
 At his request abduction and adduction are one movement, "Shoulder adduction/abduction": arm down 0°, straight up 180°, raising out to the side is abduction and coming back down is adduction (normal 0–180, AAOS). Hyperadduction (across the body) reads 0 and hyperabduction (past straight up) reads 180; an arm more than 45° past straight up, or raised across the body above the shoulder, reads 0 so it can never give a false full range. Out to the side is taken as away from the other shoulder, so it reads right with the back to the camera too (the first try assumed facing the camera: on COCO, people seen from behind read 0 or a false 180). The across-the-body movement and its figures are gone; the movement keeps the id `shoulder-abduction`, so old links and saved check readings still match.
 COCO (118 labeled arms, RTMPose-m 384): median 2.5° (was 2.8°), 95% within 10°; one arm leaning 42° past straight up reads 0 against a label of 180, which raises the 90–180° mean. Hold clips: 27/32 finished as before, start error 3.1° (was 3.4°).
 
+## Hand finder (2026-12-04)
+
+Live finger test failed to start: with the hand close to a laptop camera the elbow was out of view, and the hand was only looked for from the body model's elbow and wrist ("Sit back so your elbow is in the picture", hand never found). Added RTMPose's own hand finder, RTMDet-nano hand (`rtmdet-hand.onnx`, 4 MB, same source and format as the person finder; `BoxFinder` now serves both). When the hand isn't being followed, the app asks the finder: the hand nearest the measured arm's wrist (within a forearm's length), or with no arm in view (fingers) the biggest hand; if that hand isn't on the arm, or none is found, the old box from the arm is used. Fingers never ask for the elbow now ("Hold your hand up in front of the camera").
+
+| Test | Arm box only (before) | Finder only | Finder, then arm box (now) |
+|---|---|---|---|
+| FreiHAND close-ups, no arm (3,960) | needs the elbow | 99.1% found, bone 2.7° (perfect box 2.6°) | same |
+| COCO-WholeBody, arm in view (331) | 282 measured, 5.9° median | – | 285 measured, 5.7° |
+| HaGRID, people 1–2 m away (300, hands 25–40 px) | 223 found | 167 (too small for it) | 225 found |
+
+MediaPipe as the finder: 91.4% on FreiHAND (bone 4.0°), and on COCO it finds only 45% of hands. RTMPose stays for the finger points. Heavier 3D hand models (WiLoR, HaMeR, 2024) handle hidden fingers much better but need a server.
+Tools: harness `handcrops&box=finder`, `hands&roi=finder`.
+
+## Bigger body models (2026-12-05)
+
+Same frames, RTMPose 384×288 m (55 MB, the default) against l (111 MB) and x (198 MB). CMU Panoptic, 4 sessions, 10 people, true 3D angles; median error, share under 9°:
+
+| | m | l | x |
+|---|---|---|---|
+| Elbow, bend square to the camera (all frames) | 3.7°, 95% | 3.2°, 96% | 2.5°, 96% |
+| Elbow, held peak (what the app reports, 35 runs) | 3.4°, 100% | 3.1°, 97% | 3.1°, 97% |
+| Shoulder flexion, side view | 5.8°, 72% | 5.6°, 73% | 5.7°, 73% |
+| Shoulder flexion, held peak (19 runs) | 3.7°, 89% | 3.2°, 84% | 3.5°, 79% |
+| Adduction/abduction, facing | 3.6°, 87% | 3.4°, 88% | 3.0°, 89% |
+| Adduction/abduction, held peak (33 runs) | 3.2°, 85% | 3.5°, 82% | 2.7°, 88% |
+| Model alone vs perfect 2D points | 1.9–2.8° | 2.1–2.5° | 1.6–2.3° |
+| Time per picture (headless laptop GPU) | 34 ms | 43 ms | 58 ms |
+
+Photos (COCO, same arms): elbow 4.0 / 4.0 / 3.6°, shoulder 3.4 / 4.0 / 3.7°. Decision: keep m. The bigger models shave 0.5–1° off single frames for the elbow and the side raise, nothing for forward raises, and the held readings are no better; most of the error is the camera's view, not the model. x would triple the download and cut the frame rate.
+
 ## Backlog (paused 2026-12-03)
 
 - Product design and therapist records: saved as local branch `design` (commit 5d55f45, not pushed), worktree `~/development/rom-mvp-design`. Demo sign-in, patient list and profile (left/right, change since last time, progress chart), new session (AROM/PROM/AAROM), summary with "limited" flags (more than 10° short of normal, therapist can change), printable report; data in IndexedDB on the device only, behind a store interface. Three directions in `design-shots/` (A recording form, recommended; B goniometer arcs; C dashboard). Backend proposal in that branch's PLAN.md (AWS in UAE/Bahrain recommended; Supabase, Google compared; hosted sign-in only). Before real patients: data law where patients are, consent, ethics approval, medical-device question, real backend, audit log, backups.
@@ -197,9 +227,11 @@ The flat stick figures are replaced by a 3D person (`Guide3D`) in the demo over 
 - Frame rate (pose models running, fake camera): laptop 1280×800, shoulder: 20 fps with the flat figure, 20 fps with the 3D replaying every 2 s, 20 fps idle. Phone size 390×844, wrist (body and hand models): 15 fps flat; 15 fps with 3D replaying non-stop, 2 of 13 samples at 13. In use the demo plays once (2–2.6 s) per step.
 - Each movement: start position eased into, then the textbook end (shoulder flexion and abduction 180, extension 60, adduction 40, external rotation 90, internal 70, elbow 150, wrist flexion 80, extension 70, ulnar 30, radial 20). Rotation start shows getting into 90/90: arm out to shoulder height, then elbow bent. The intro shows the setup (phone, stand, distance: about 2 m, or 60–90 cm) and plays the whole movement once; results show the arm at the measured end with the measured range in amber and the typical range faint. Tap replays; drag turns the view; reduced motion shows the end pose straight away.
 - Setups: shoulder and elbow standing, phone 2 m beside the measured arm (front for abduction and adduction); wrist upright sitting at a table, both elbows on it, leaning 19°, phone propped 75 cm in front; wrist on a table beside the chair, palm down, hand over the edge, phone at table height beside it (bending) or on an arm above the hand (tilting, hand flat on the table).
-- Anatomy (unit tested in `tests/guide3d.test.mjs`): elbow flexion with the palm up; abduction starts palm forward and turns outward on the way up (palm to the head at 180); adduction passes 60° in front of the body so the arm clears the chest, and its front-view angle equals the reading; 90/90 starts palm down; upright flexion has the little finger toward the camera, upright tilting the palm toward the camera (the thumb then points to the other side, so ulnar tilts outward); table palm down. Joint limits hold readings in range. Left and right mirror.
+- Anatomy (unit tested in `tests/guide3d.test.mjs`): elbow flexion with the palm up; adduction/abduction keeps the palm forward from start to end (upper arm turned outward, as the textbook starts it; thumb toward the head at 180), the other palm forward too (anatomical position); adduction passes 60° in front of the body so the arm clears the chest, and its front-view angle equals the reading; 90/90 starts palm down; upright flexion has the little finger toward the camera, upright tilting the palm toward the camera (the thumb then points to the other side, so ulnar tilts outward); table palm down. Joint limits hold readings in range. Left and right mirror.
 - Tools: `web/harness/guide3d.html?figures=…&modes=start,end,whole` (review page), `tools/cdp_shot.py` now takes `CHROME_EXTRA` flags and `REDUCED_MOTION=1`; headless Chrome draws WebGL without extra flags. Screenshots: `design-shots/`.
-- Not right yet: in the facing setups the figure faces you, so its right arm is on your left while the camera preview is a mirror (could mirror the figure when the preview is mirrored); the face is plain (no textures); the palm-up forearm turn slightly thins the elbow (the model has no forearm twist bone); fingers are low-detail; not yet looked at on a real phone or by the therapist.
+- Forearm, fingers and thumb (2026-12-04): every finger and thumb joint is posed exactly (`features/guide3d/handPose.ts`; the bones' own axes run along them). Forearm turning: seated, elbow at the side, fist pointing at the phone 60–90 cm away, thumb up at 0; the arc follows the thumb about the forearm. Fingers, phone 30–60 cm in front on the table: index and middle with the forearm across the table, palm up, thumb edge toward the phone (the other forearm moves to the lap); ring and little with the elbow on the table, forearm up, little-finger edge toward the phone; only the measured finger is amber and bends (PIP takes the fingertip a little with it). Thumb: palm toward the phone, thumb out to the side, bending across and in front of the palm. Unit tested: each drawn bend equals the reading, the right edge faces the phone, both sides.
+- Photo textures (2026-12-04, he found the flat colours cheap-looking): the model's own skin, face, clothes and hair cards are back (`convert-model.mjs --textured`): model 324 KB, `skin.jpg` 472 KB (body | head, 2048×1024), `hair.png` 455 KB (512, see-through); 1.25 MB in all, loaded with three.js only when a guide shows. The amber highlight is mixed over the texture by a small shader change (`guide3d/skinMaterial.ts`), keeping its light and shade; soft room light (three's RoomEnvironment) shades skin and cloth. If the textures fail to load, the flat colours are used.
+- Not right yet: in the facing setups the figure faces you, so its right arm is on your left while the camera preview is a mirror (could mirror the figure when the preview is mirrored); the palm-up forearm turn slightly thins the elbow (the model has no forearm twist bone); fingers are low-detail; not yet looked at on a real phone or by the therapist.
 ## Forearm rotation (2026-12-03)
 
 Idea: with the forearm pointing at the camera, the rotation happens in the picture, and the knuckle line (little-finger knuckle → index knuckle) turns like the pencil in the textbook's pencil method. Reading = its angle from straight up.

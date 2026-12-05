@@ -1,11 +1,13 @@
 # 3D guide model
 
-`person.glb` is made from the avatar **Male_Adult_01** of the Microsoft Rocketbox Avatar Library
-(https://github.com/microsoft/Microsoft-Rocketbox), released under the MIT License (below).
+`person.glb`, `skin.jpg` and `hair.png` are made from the avatar **Male_Adult_01** of the Microsoft
+Rocketbox Avatar Library (https://github.com/microsoft/Microsoft-Rocketbox), released under the MIT
+License (below).
 
-Changed for this app by `tools/guide3d/convert-model.mjs`: kept the high-detail body mesh, removed the
-hair cards and textures, replaced the textures with flat colours per part (skin, shirt, shorts, shoes,
-hair), folded the face bones into the head bone, and stored the model in metres.
+Changed for this app by `tools/guide3d/convert-model.mjs --textured`: kept the high-detail body mesh
+and the hair cards, folded the face bones into the head bone, stored the model in metres, put the
+body and head colour textures side by side at half size (`skin.jpg`), and the hair texture at a
+quarter size (`hair.png`). The model also keeps flat part colours, used if the textures don't load.
 
 Paper: Gonzalez-Franco M, Ofek E, Pan Y, et al. "The Rocketbox library and the utility of freely
 available rigged avatars." Frontiers in Virtual Reality, 2020. DOI 10.3389/frvir.2020.561558

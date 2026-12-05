@@ -1,13 +1,10 @@
 import type { Side } from '../body/side'
 import type { Figure } from '../movements/types'
-
-/** Figures the 3D person can show; forearm turning and finger joints keep the flat figure for now. */
-export type Figure3D = Exclude<Figure, 'forearm-sup' | 'forearm-pron' | `finger-${string}` | `thumb-${string}`>
-export const has3D = (figure: Figure): figure is Figure3D => !/^(forearm|finger|thumb)-/.test(figure)
 import { FORWARD, UP, lateral } from './armPose'
 import { type Vec3, add, normalize, scale } from './vec'
 
-export type Posture = 'stand' | 'sit-upright' | 'sit-table'
+/** Standing; seated at a table in front (elbows on it); at a table beside the chair; or just seated. */
+export type Posture = 'stand' | 'sit-upright' | 'sit-table' | 'sit'
 /** Where the phone stands, seen from the person: beside the measured arm, in front, or above the hand. */
 export type CameraPlace = 'side' | 'front' | 'above'
 /** 'setup' shows the person and the phone; 'move' looks closely at the movement. */
@@ -40,8 +37,12 @@ const NEAR = { distance: 0.75, distanceLabel: '60–90 cm', aim: 'hand', moveVie
 const UPRIGHT: GuideSetup = { posture: 'sit-upright', camera: 'front', ...NEAR }
 const TABLE_SIDE: GuideSetup = { posture: 'sit-table', camera: 'side', ...NEAR }
 const TABLE_ABOVE: GuideSetup = { posture: 'sit-table', camera: 'above', ...NEAR, moveView: { turn: 0, lift: 72 } }
+/** Forearm turning: seated, no table, phone level with the fist in front. */
+const FIST_TO_PHONE: GuideSetup = { posture: 'sit', camera: 'front', ...NEAR, moveView: { turn: 34, lift: 14 } }
+/** Fingers and thumb: hand close to the phone, which stands on the table in front. */
+const CLOSE: GuideSetup = { posture: 'sit-upright', camera: 'front', distance: 0.45, distanceLabel: '30–60 cm', aim: 'hand', moveView: { turn: 12, lift: 6 } }
 
-export const SETUPS: Record<Figure3D, GuideSetup> = {
+export const SETUPS: Record<Figure, GuideSetup> = {
   elbow: STANDING_SIDE,
   'shoulder-side': STANDING_SIDE,
   'shoulder-back': STANDING_SIDE,
@@ -56,6 +57,13 @@ export const SETUPS: Record<Figure3D, GuideSetup> = {
   'wrist-table-ext': TABLE_SIDE,
   'wrist-table-ulnar': TABLE_ABOVE,
   'wrist-table-radial': TABLE_ABOVE,
+  'forearm-sup': FIST_TO_PHONE,
+  'forearm-pron': FIST_TO_PHONE,
+  'finger-mp': CLOSE,
+  'finger-pip': CLOSE,
+  'finger-dip': CLOSE,
+  'thumb-mp': CLOSE,
+  'thumb-ip': CLOSE,
 }
 
 /** From the filmed part toward the phone. Side views film the measured arm, so the phone is on its side. */

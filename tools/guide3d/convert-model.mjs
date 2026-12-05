@@ -1,6 +1,9 @@
 // Builds web/public/guide3d/person.glb from a Microsoft Rocketbox avatar (MIT licence).
 // Local helper, run once by hand:
 //   node convert-model.mjs <avatar dir with Male_Adult_01.fbx and m002_*_color.tga> <out.glb> [debug dir]
+//   node convert-model.mjs <avatar dir> <out.glb> --textured <texture dir>
+//     keeps the photo textures: body and head side by side in one picture (skin.png, 2048×1024),
+//     the hair cards and lashes as a second mesh with their see-through texture (hair.png, 512)
 // Source files: github.com/microsoft/Microsoft-Rocketbox, Assets/Avatars/Adults/Male_Adult_01
 // (Export/Male_Adult_01.fbx, Textures/m002_body_color.tga, Textures/m002_head_color.tga).
 // The debug dir gets part maps over the textures, to check the colour rules by eye.
@@ -30,7 +33,10 @@ const { FBXLoader } = await import('../../web/node_modules/three/examples/jsm/lo
 const { GLTFExporter } = await import('../../web/node_modules/three/examples/jsm/exporters/GLTFExporter.js')
 const { mergeVertices } = await import('../../web/node_modules/three/examples/jsm/utils/BufferGeometryUtils.js')
 
-const [dir, out, debugDir] = process.argv.slice(2)
+const args = process.argv.slice(2)
+const texturedAt = args.indexOf('--textured')
+const textureDir = texturedAt >= 0 ? args[texturedAt + 1] : null
+const [dir, out, debugDir] = texturedAt >= 0 ? [args[0], args[1], null] : args
 
 /** Key colours per part; the app recolours them (src/guide3d/palette.ts must use the same keys). */
 const PARTS = {
@@ -150,12 +156,47 @@ const headNew = newIndex.get(head)
 const outPos = []
 const outNor = []
 const outCol = []
+const outUv = []
 const outJoint = []
 const outWeight = []
+const hair = { pos: [], nor: [], uv: [], joint: [], weight: [] }
 const counts = {}
+
+/** Joints of one vertex: fold face bones into the head, merge duplicates, keep the 4 largest, sum to 255. */
+function jointsOf(i, joints, weights) {
+  const w = new Map()
+  for (let c = 0; c < 4; c++) {
+    const weight = sw.getComponent(i, c)
+    if (weight <= 0) continue
+    const j = newIndex.has(si.getComponent(i, c)) ? newIndex.get(si.getComponent(i, c)) : headNew
+    w.set(j, (w.get(j) ?? 0) + weight)
+  }
+  const top = [...w.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4)
+  const total = top.reduce((s, [, x]) => s + x, 0)
+  const q = top.map(([j, x]) => [j, Math.round((x / total) * 255)])
+  q[0][1] += 255 - q.reduce((s, [, x]) => s + x, 0)
+  while (q.length < 4) q.push([0, 0])
+  for (const [j, x] of q) {
+    joints.push(j)
+    weights.push(x)
+  }
+}
+
 for (let t = 0; t < pos.count; t += 3) {
   const mat = matNames[groupOf(t).materialIndex]
-  if (mat.includes('opacity')) continue // hair cards and lashes need alpha textures; dropped
+  if (mat.includes('opacity')) {
+    // hair cards and lashes need their see-through texture: kept only with the textures
+    if (textureDir) {
+      for (let k = 0; k < 3; k++) {
+        const i = t + k
+        hair.pos.push(pos.getX(i), pos.getY(i), pos.getZ(i))
+        hair.nor.push(nor.getX(i), nor.getY(i), nor.getZ(i))
+        hair.uv.push(uv.getX(i), uv.getY(i))
+        jointsOf(i, hair.joint, hair.weight)
+      }
+    }
+    continue
+  }
   const img = mat.includes('head') ? tex.head : tex.body
   // Average the triangle's footprint: centroid, corners and edge midpoints.
   const us = [0, 1, 2].map((k) => uv.getX(t + k))
@@ -182,23 +223,9 @@ for (let t = 0; t < pos.count; t += 3) {
     outPos.push(pos.getX(i), pos.getY(i), pos.getZ(i))
     outNor.push(nor.getX(i), nor.getY(i), nor.getZ(i))
     outCol.push(...PARTS[part], blendHair ? skinShare(sample(img, uv.getX(i), uv.getY(i))) : 255)
-    // Joints: fold face bones into the head, merge duplicates, keep the 4 largest, sum to 255.
-    const w = new Map()
-    for (let c = 0; c < 4; c++) {
-      const weight = sw.getComponent(i, c)
-      if (weight <= 0) continue
-      const j = newIndex.has(si.getComponent(i, c)) ? newIndex.get(si.getComponent(i, c)) : headNew
-      w.set(j, (w.get(j) ?? 0) + weight)
-    }
-    const top = [...w.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4)
-    const total = top.reduce((s, [, x]) => s + x, 0)
-    const q = top.map(([j, x]) => [j, Math.round((x / total) * 255)])
-    q[0][1] += 255 - q.reduce((s, [, x]) => s + x, 0)
-    while (q.length < 4) q.push([0, 0])
-    for (const [j, x] of q) {
-      outJoint.push(j)
-      outWeight.push(x)
-    }
+    // one picture holds both textures: body on the left half, head on the right
+    outUv.push((mat.includes('head') ? 0.5 : 0) + uv.getX(i) / 2, uv.getY(i))
+    jointsOf(i, outJoint, outWeight)
   }
 }
 console.log('triangles per part', counts)
@@ -209,6 +236,7 @@ geo.setAttribute('normal', new THREE.Float32BufferAttribute(outNor, 3))
 geo.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(outCol), 4, true))
 geo.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(outJoint), 4))
 geo.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(outWeight), 4, true))
+if (textureDir) geo.setAttribute('uv', new THREE.Float32BufferAttribute(outUv, 2))
 const merged = mergeVertices(geo, 1e-3)
 console.log('vertices', merged.attributes.position.count, 'triangles', merged.index.count / 3)
 
@@ -236,7 +264,22 @@ scene.name = 'guide-person'
 scene.add(skeletonRoot)
 scene.add(person)
 scene.updateMatrixWorld(true)
-person.bind(new THREE.Skeleton(kept.map((i) => bones[i]), boneInverses), new THREE.Matrix4())
+const skeleton = new THREE.Skeleton(kept.map((i) => bones[i]), boneInverses)
+person.bind(skeleton, new THREE.Matrix4())
+if (textureDir) {
+  const hg = new THREE.BufferGeometry()
+  hg.setAttribute('position', new THREE.Float32BufferAttribute(hair.pos, 3))
+  hg.setAttribute('normal', new THREE.Float32BufferAttribute(hair.nor, 3))
+  hg.setAttribute('uv', new THREE.Float32BufferAttribute(hair.uv, 2))
+  hg.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(hair.joint), 4))
+  hg.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(hair.weight), 4, true))
+  const hairMesh = new THREE.SkinnedMesh(mergeVertices(hg, 1e-4), new THREE.MeshStandardMaterial({ name: 'hair' }))
+  hairMesh.name = 'hair'
+  scene.add(hairMesh)
+  hairMesh.bind(skeleton, new THREE.Matrix4())
+  console.log('hair triangles', hair.pos.length / 9)
+  writeTextures(textureDir)
+}
 
 const glb = await new GLTFExporter().parseAsync(scene, { binary: true })
 writeFileSync(out, Buffer.from(glb))
@@ -256,4 +299,20 @@ if (debugDir) {
       }
     writeFileSync(join(debugDir, `parts-${name}.png`), writePng(map, false))
   }
+}
+
+/** The photo textures for the textured model: skin.png (body | head) and hair.png (see-through). */
+function writeTextures(at) {
+  mkdirSync(at, { recursive: true })
+  const half = (name) => shrink(readTga(readFileSync(join(dir, `m002_${name}_color.tga`))), 2)
+  const body = half('body')
+  const head = half('head')
+  const skin = { width: body.width * 2, height: body.height, data: new Uint8Array(body.width * 2 * body.height * 4) }
+  for (let y = 0; y < body.height; y++) {
+    skin.data.set(body.data.subarray(y * body.width * 4, (y + 1) * body.width * 4), y * skin.width * 4)
+    skin.data.set(head.data.subarray(y * head.width * 4, (y + 1) * head.width * 4), (y * skin.width + body.width) * 4)
+  }
+  writeFileSync(join(at, 'skin.png'), writePng(skin, false))
+  writeFileSync(join(at, 'hair.png'), writePng(shrink(readTga(readFileSync(join(dir, 'm002_opacity_color.tga'))), 4), true))
+  console.log('wrote textures to', at)
 }

@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import type { Side } from '../features/body/side'
-import type { Figure, Pose } from '../features/movements/types'
+import type { FingerName, Figure, Pose } from '../features/movements/types'
 import type { GuideMode, GuideScene, LabelSpot } from '../guide3d'
 import { MoveGuide } from './MoveGuide'
-import { has3D, type Figure3D } from '../features/guide3d/setups'
 
 interface Props {
   figure: Figure
@@ -19,6 +18,8 @@ interface Props {
   replay?: number
   /** Just the start position, still (a skipped step in the results). */
   rest?: boolean
+  /** For finger joints: which finger bends. */
+  finger?: FingerName
 }
 
 type Engine = typeof import('../guide3d')
@@ -56,13 +57,7 @@ function describe(mode: GuideMode): string {
  * Loads three.js and the model only when shown; the flat figure stands in while loading and
  * whenever 3D can't be drawn (no WebGL, model failed to load, lost graphics context).
  */
-export function Guide3D(props: Props) {
-  const { figure } = props
-  if (!has3D(figure)) return <MoveGuide figure={figure} pose={props.pose} range={props.range} normalEnd={props.normalEnd} />
-  return <Guide3DScene {...props} figure={figure} />
-}
-
-function Guide3DScene({ figure, pose, range, normalEnd = null, side = 'right', replay = 0, rest = false }: Props & { figure: Figure3D }) {
+export function Guide3D({ figure, pose, range, normalEnd = null, side = 'right', replay = 0, rest = false, finger }: Props) {
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>(() => (canDraw3D() ? 'loading' : 'failed'))
   const [label, setLabel] = useState<LabelSpot | null>(null)
   const boxRef = useRef<HTMLDivElement>(null)
@@ -107,8 +102,8 @@ function Guide3DScene({ figure, pose, range, normalEnd = null, side = 'right', r
   useEffect(() => {
     if (state !== 'ready') return
     const mode = modeOf(pose, rangeStart !== undefined && rangeEnd !== undefined ? { start: rangeStart, end: rangeEnd } : undefined, rest)
-    sceneRef.current?.show({ figure, side, mode, normalEnd, framing: mode.kind === 'whole' ? 'setup' : 'move' })
-  }, [state, figure, side, pose, rangeStart, rangeEnd, normalEnd, rest])
+    sceneRef.current?.show({ figure, finger, side, mode, normalEnd, framing: mode.kind === 'whole' ? 'setup' : 'move' })
+  }, [state, figure, finger, side, pose, rangeStart, rangeEnd, normalEnd, rest])
 
   useEffect(() => {
     if (replay) sceneRef.current?.replay()

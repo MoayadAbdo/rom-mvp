@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Side } from '../features/body/side'
-import type { Figure, Pose } from '../features/movements/types'
+import type { FingerName, Figure, Pose } from '../features/movements/types'
 import { Guide3D } from './Guide3D'
 
 interface Props {
@@ -10,10 +10,12 @@ interface Props {
   stepKey: string
   /** The arm this step measures. */
   side?: Side
+  /** For finger joints: which finger bends. */
+  finger?: FingerName
 }
 
 /** Small demo over the camera: plays the movement once and holds the pose. Tap to replay. */
-export function DemoInset({ figure, pose, normalEnd, stepKey, side }: Props) {
+export function DemoInset({ figure, pose, normalEnd, stepKey, side, finger }: Props) {
   const [replays, setReplays] = useState(0)
   const [hidden, setHidden] = useState(false)
 
@@ -27,7 +29,7 @@ export function DemoInset({ figure, pose, normalEnd, stepKey, side }: Props) {
   return (
     <div className="demo">
       <button className="demo-play" onClick={() => setReplays((n) => n + 1)} aria-label="Replay the demo">
-        <Guide3D key={stepKey} figure={figure} pose={pose} normalEnd={normalEnd} side={side} replay={replays} />
+        <Guide3D key={stepKey} figure={figure} finger={finger} pose={pose} normalEnd={normalEnd} side={side} replay={replays} />
       </button>
       <button className="demo-hide" onClick={() => setHidden(true)}>
         Hide

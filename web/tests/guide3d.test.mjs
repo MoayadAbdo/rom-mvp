@@ -26,11 +26,16 @@ test('backward raise goes behind the body by the reading', () => {
   assert.ok(dot(arm, BACK) > 0.8)
 })
 
-test('side raise: out to the side at 90 with the palm forward first, up at 180 with the palm toward the head', () => {
-  near(pose('shoulder-front', 0).hand.front, FORWARD, 2, 'palm forward at the start')
-  near(pose('shoulder-front', 90).upperArm.dir, lateral('right'))
-  near(pose('shoulder-front', 180).upperArm.dir, UP)
-  near(pose('shoulder-front', 180).hand.front, medial('right'), 2, 'palm toward the head at the top')
+test('side raise: palm forward from start to end (frontal plane), thumb toward the head at the top', () => {
+  for (const side of ['left', 'right']) {
+    for (const r of [0, 90, 180]) near(pose('shoulder-front', r, side).hand.front, FORWARD, 2, `${side} palm at ${r}`)
+    near(pose('shoulder-front', 90, side).upperArm.dir, lateral(side))
+    near(pose('shoulder-front', 180, side).upperArm.dir, UP)
+    near(pose('shoulder-front', 180, side).thumb, medial(side), 2, 'thumb toward the head')
+  }
+  // anatomical position: the other palm faces forward too
+  const other = FIGURE_MOTION['shoulder-front'].otherArm('left', 'index')
+  near(armPose(other, 'left').hand.front, FORWARD, 12, 'other palm forward')
 })
 
 test('rotation at 90/90: forearm forward and palm down at 0; up when turned out, down when turned in', () => {
@@ -181,4 +186,50 @@ test('the shoulder girdle lifts only above shoulder height', () => {
   assert.equal(shrugFor(pose('shoulder-side', 90)), 0)
   assert.ok(Math.abs(shrugFor(pose('shoulder-side', 180)) - 18) < 1e-6)
   assert.ok(shrugFor(pose('shoulder-front', 135)) > 5)
+})
+
+const fingerPose = (figure, reading, finger, side = 'right') => armPose(FIGURE_MOTION[figure].angles(reading, side, finger), side)
+const bendAt = (bones, k) => angleBetween(bones[k - 1].dir, bones[k].dir)
+
+test('forearm turning: fist pointing at the phone, thumb up at 0; palm up when supinated, down when pronated', () => {
+  for (const side of ['left', 'right']) {
+    const start = pose('forearm-sup', 0, side)
+    near(start.forearm.dir, FORWARD, 8, 'forearm toward the phone')
+    near(start.thumb, UP, 8, 'thumb up')
+    near(pose('forearm-sup', 90, side).hand.front, UP, 8, 'palm up')
+    near(pose('forearm-pron', 90, side).hand.front, DOWN, 8, 'palm down')
+    assert.ok(start.fingers.index[0] && bendAt(start.fingers.index, 1) > 80, 'fist closed')
+  }
+})
+
+test('finger joints: the drawn bend equals the reading, one joint at a time', () => {
+  for (const finger of ['index', 'middle', 'ring', 'little']) {
+    const mp = fingerPose('finger-mp', 70, finger)
+    assert.ok(Math.abs(angleBetween(mp.hand.dir, mp.fingers[finger][0].dir) - 70) < 4, `${finger} MP`)
+    assert.ok(bendAt(mp.fingers[finger], 1) < 1, `${finger} PIP stays straight`)
+    const pip = fingerPose('finger-pip', 80, finger)
+    assert.ok(Math.abs(bendAt(pip.fingers[finger], 1) - 80) < 0.5, `${finger} PIP`)
+    const dip = fingerPose('finger-dip', 60, finger)
+    assert.ok(Math.abs(bendAt(dip.fingers[finger], 2) - 60) < 0.5, `${finger} DIP`)
+    // the other fingers stay straight
+    const other = finger === 'index' ? 'little' : 'index'
+    assert.ok(bendAt(pip.fingers[other], 1) < 3, `${other} straight while ${finger} bends`)
+  }
+})
+
+test('fingers side-on to the phone: thumb edge for index and middle, little-finger edge for ring and little', () => {
+  for (const side of ['left', 'right']) {
+    for (const finger of ['index', 'middle']) near(fingerPose('finger-pip', 0, finger, side).thumb, FORWARD, 20, `${side} ${finger}: thumb toward the phone`)
+    for (const finger of ['ring', 'little']) near(fingerPose('finger-pip', 0, finger, side).thumb, BACK, 20, `${side} ${finger}: little finger toward the phone`)
+  }
+})
+
+test('thumb: palm toward the phone, thumb out to the side, the bent joint equals the reading', () => {
+  for (const side of ['left', 'right']) {
+    near(pose('thumb-mp', 0, side).hand.front, FORWARD, 20, 'palm toward the phone')
+    const mp = pose('thumb-mp', 50, side).thumbBones
+    assert.ok(Math.abs(bendAt(mp, 1) - 50) < 0.5, 'MP')
+    const ip = pose('thumb-ip', 70, side).thumbBones
+    assert.ok(Math.abs(bendAt(ip, 2) - 70) < 0.5 && bendAt(ip, 1) < 0.5, 'IP alone')
+  }
 })

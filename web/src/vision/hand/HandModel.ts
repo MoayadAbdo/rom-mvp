@@ -10,3 +10,9 @@ export interface HandModel {
   find(source: CanvasImageSource, box: Box, timeMs?: number): Promise<HandPoints | null>
   dispose(): void
 }
+
+/** Finds hands anywhere in the picture: boxes in source pixels. */
+export interface HandFinder {
+  findAll(source: CanvasImageSource, w: number, h: number): Promise<Box[]>
+  dispose(): void
+}

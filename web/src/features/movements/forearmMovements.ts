@@ -42,7 +42,7 @@ const common = {
   measured,
   required,
   positions: [FIST],
-  stance: 'Sit facing the camera, with the camera level and at the height of your hand',
+  stance: 'Sit facing the camera, about 60–90 cm away, with the camera level and at the height of your hand',
   start: START,
   // Wider than the wrist's 15°: the knuckle line's own tilt differs a few degrees from person to person.
   maxStart: 20,

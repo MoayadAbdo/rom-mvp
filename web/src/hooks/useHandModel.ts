@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { RTM_HAND_URL } from '../config'
-import type { HandModel } from '../vision/hand/HandModel'
+import { RTM_HAND_FINDER_URL, RTM_HAND_URL } from '../config'
+import type { HandFinder, HandModel } from '../vision/hand/HandModel'
 
-/** Loads the hand model the first time a movement needs it, and keeps it until the page closes. */
+/** Loads the hand model and the hand finder the first time a movement needs them, and keeps them until the page closes. */
 export function useHandModel(needed: boolean) {
-  const [hand, setHand] = useState<HandModel | null>(null)
+  const [models, setModels] = useState<{ hand: HandModel; finder: HandFinder } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [wanted, setWanted] = useState(needed)
   if (needed && !wanted) setWanted(true)
@@ -12,20 +12,28 @@ export function useHandModel(needed: boolean) {
   useEffect(() => {
     if (!wanted) return
     let cancelled = false
-    let created: HandModel | null = null
+    let created: { hand: HandModel; finder: HandFinder } | null = null
     import('../vision/hand/RtmHandModel')
-      .then(({ createRtmHandModel }) => createRtmHandModel(RTM_HAND_URL))
-      .then((model) => {
-        if (cancelled) return model.dispose()
-        created = model
-        setHand(model)
+      .then(async ({ createRtmHandModel, createRtmHandFinder }) => ({
+        hand: await createRtmHandModel(RTM_HAND_URL),
+        finder: await createRtmHandFinder(RTM_HAND_FINDER_URL),
+      }))
+      .then((loaded) => {
+        if (cancelled) {
+          loaded.hand.dispose()
+          loaded.finder.dispose()
+          return
+        }
+        created = loaded
+        setModels(loaded)
       })
       .catch((e) => !cancelled && setError(`Hand model failed to load: ${String(e)}`))
     return () => {
       cancelled = true
-      created?.dispose()
+      created?.hand.dispose()
+      created?.finder.dispose()
     }
   }, [wanted])
 
-  return { hand, error }
+  return { hand: models?.hand ?? null, finder: models?.finder ?? null, error }
 }

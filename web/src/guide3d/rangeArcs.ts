@@ -1,15 +1,25 @@
 import { type Mesh, Vector3 } from 'three'
 import { armPose } from '../features/guide3d/armPose'
-import { clampReading, FIGURE_MOTION } from '../features/guide3d/figureMotion'
+import { clampReading, FIGURE_MOTION, type FigureMotion, type MotionArc } from '../features/guide3d/figureMotion'
 import { SETUPS, cameraDirection } from '../features/guide3d/setups'
 import { rangeArc, readingsBetween } from './arcs'
 import { COLORS } from './palette'
-import { posePerson } from './posePerson'
+import { poseView } from './posePerson'
 import { boneName, type Rig } from './rig'
 import type { GuideView } from './types'
 
-const RADIUS = { upperArm: 0.2, forearm: 0.13, hand: 0.085 }
-const PIVOT = { upperArm: 'UpperArm', forearm: 'Forearm', hand: 'Hand' }
+const PART_ARC = {
+  upperArm: { pivot: 'UpperArm', radius: 0.2, thin: 0.008, toward: 0.06 },
+  forearm: { pivot: 'Forearm', radius: 0.13, thin: 0.008, toward: 0.06 },
+  hand: { pivot: 'Hand', radius: 0.085, thin: 0.004, toward: 0.03 },
+}
+
+/** The moving part's arc around its near joint, unless the movement names another. */
+function arcOf(motion: FigureMotion, view: GuideView): MotionArc {
+  if (motion.arc) return motion.arc(view.finger ?? 'index')
+  const part = motion.moving
+  return { ...PART_ARC[part], along: (p) => p[part].dir }
+}
 
 /**
  * Arcs around the moving joint, like the flat figure's: the typical range faint, the measured range
@@ -18,13 +28,13 @@ const PIVOT = { upperArm: 'UpperArm', forearm: 'Forearm', hand: 'Hand' }
 export function rangeArcs(rig: Rig, view: GuideView): Mesh[] {
   const motion = FIGURE_MOTION[view.figure]
   const setup = SETUPS[view.figure]
-  posePerson(rig, setup.posture, view.side, motion.angles(0, view.side))
+  poseView(rig, view, motion.angles(0, view.side, view.finger))
+  const arc = arcOf(motion, view)
   const toward = new Vector3(...cameraDirection(setup, view.side))
-  const centre = rig.position(boneName(view.side, PIVOT[motion.moving])).addScaledVector(toward, motion.moving === 'hand' ? 0.03 : 0.06)
+  const centre = rig.position(boneName(view.side, arc.pivot)).addScaledVector(toward, arc.toward)
   const directions = (a: number, b: number) =>
-    readingsBetween(a, b).map((r) => armPose(motion.angles(r, view.side), view.side)[motion.moving].dir)
-  const radius = RADIUS[motion.moving]
-  const thin = motion.moving === 'hand' ? 0.004 : 0.008
+    readingsBetween(a, b).map((r) => arc.along(armPose(motion.angles(r, view.side, view.finger), view.side)))
+  const { radius, thin } = arc
   const arcs: (Mesh | null)[] = []
   if (view.normalEnd !== null) arcs.push(rangeArc(centre, directions(0, view.normalEnd), radius, thin, COLORS.normalArc, 0.55))
   if (view.mode.kind === 'range') {

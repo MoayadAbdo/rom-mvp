@@ -5,21 +5,24 @@ import {
   NeutralToneMapping,
   Object3D,
   PerspectiveCamera,
+  PMREMGenerator,
+  type Texture,
   Scene,
   Vector3,
   WebGLRenderer,
 } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { type ArmAngles, blendAngles } from '../features/guide3d/armPose'
 import { clampReading, demoKeyframes, FIGURE_MOTION } from '../features/guide3d/figureMotion'
 import { fitPoints } from '../features/guide3d/fit'
 import { SETUPS, viewDirection } from '../features/guide3d/setups'
 import { framePoints } from './framing'
-import { createPerson, type Person } from './person'
-import { posePerson } from './posePerson'
+import { createPerson, type Person, type PersonTemplate } from './person'
+import { poseView } from './posePerson'
 import { disposeTree } from './props'
 import { rangeArcs } from './rangeArcs'
-import { armBones, handBones, Rig } from './rig'
+import { armBones, boneName, fingerBones, handBones, Rig } from './rig'
 import { buildStage, type Stage } from './stage'
 import type { GuideMode, GuideView, LabelSpot } from './types'
 
@@ -31,6 +34,23 @@ export interface GuideOptions {
 
 const FOV = 30
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
+
+/** Bones drawn in amber: the arm, the hand, forearm and hand, or the measured finger or thumb. */
+function highlighted(view: GuideView): string[] {
+  const { side } = view
+  switch (FIGURE_MOTION[view.figure].highlight) {
+    case 'hand':
+      return handBones(side)
+    case 'forearm':
+      return [boneName(side, 'Forearm'), ...handBones(side)]
+    case 'finger':
+      return fingerBones(side, view.finger ?? 'index')
+    case 'thumb':
+      return fingerBones(side, 'thumb')
+    default:
+      return armBones(side)
+  }
+}
 
 /** Timing of a demo: wait, then play through the key poses once and hold the last. */
 function timing(mode: GuideMode, keys: number) {
@@ -51,6 +71,8 @@ export class GuideScene {
   private readonly person: Person
   private readonly rig: Rig
   private readonly arcs = new Group()
+  /** Soft light from a plain room all around, so skin and cloth shade the way they do indoors. */
+  private readonly room: Texture
   private stage: Stage | null = null
   private view: GuideView | null = null
   private keys: ArmAngles[] = []
@@ -58,7 +80,7 @@ export class GuideScene {
   private frame = 0
   private aspect = 1
 
-  constructor(canvas: HTMLCanvasElement, template: Object3D, private readonly options: GuideOptions) {
+  constructor(canvas: HTMLCanvasElement, template: PersonTemplate, private readonly options: GuideOptions) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' })
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     this.renderer.setClearColor(0x000000, 0)
@@ -66,9 +88,16 @@ export class GuideScene {
     this.person = createPerson(template)
     this.rig = new Rig(this.person.root)
     this.scene.add(this.person.root, this.arcs, this.camera)
-    this.scene.add(new HemisphereLight('#ffffff', '#aab3b0', 1.9))
+    const pmrem = new PMREMGenerator(this.renderer)
+    const roomScene = new RoomEnvironment()
+    this.room = pmrem.fromScene(roomScene, 0.04).texture
+    roomScene.dispose()
+    pmrem.dispose()
+    this.scene.environment = this.room
+    this.scene.environmentIntensity = 0.75
+    this.scene.add(new HemisphereLight('#ffffff', '#aab3b0', 0.7))
     // key light rides with the viewer, from above and to the left, so the figure reads from any angle
-    const key = new DirectionalLight('#ffffff', 1.7)
+    const key = new DirectionalLight('#ffffff', 1.5)
     const keyTarget = new Object3D()
     key.position.set(-1.2, 2, 1.5)
     keyTarget.position.set(0, 0, -3)
@@ -90,15 +119,16 @@ export class GuideScene {
     this.view = view
     const motion = FIGURE_MOTION[view.figure]
     const setup = SETUPS[view.figure]
-    if (!before || before.figure !== view.figure || before.side !== view.side) {
-      this.person.highlight(motion.highlight === 'hand' ? handBones(view.side) : armBones(view.side))
+    if (!before || before.figure !== view.figure || before.side !== view.side || before.finger !== view.finger) {
+      this.person.highlight(highlighted(view))
     }
     const { mode } = view
-    if (mode.kind === 'range') this.keys = [motion.angles(clampReading(view.figure, mode.end), view.side)]
-    else if (mode.kind === 'rest') this.keys = [motion.angles(0, view.side)]
-    else this.keys = demoKeyframes(view.figure, mode.kind === 'whole' ? 'whole' : mode.pose, view.side)
+    const at = (r: number) => motion.angles(r, view.side, view.finger)
+    if (mode.kind === 'range') this.keys = [at(clampReading(view.figure, mode.end))]
+    else if (mode.kind === 'rest') this.keys = [at(0)]
+    else this.keys = demoKeyframes(view.figure, mode.kind === 'whole' ? 'whole' : mode.pose, view.side, view.finger)
     // furniture and the phone are placed from the start position
-    posePerson(this.rig, setup.posture, view.side, motion.angles(0, view.side))
+    poseView(this.rig, view, at(0))
     this.removeStage()
     this.stage = buildStage(this.rig, setup, view.side)
     this.stage.device.visible = view.framing === 'setup'
@@ -129,6 +159,7 @@ export class GuideScene {
     this.removeStage()
     disposeTree(this.arcs)
     this.person.dispose()
+    this.room.dispose()
     this.renderer.dispose()
     this.renderer.forceContextLoss()
   }
@@ -151,7 +182,7 @@ export class GuideScene {
     if (!view) return
     const { delay, duration } = timing(view.mode, this.keys.length)
     const t = this.options.reducedMotion || duration === 0 ? 1 : Math.max(0, Math.min(1, (now - this.started - delay) / duration))
-    posePerson(this.rig, SETUPS[view.figure].posture, view.side, this.anglesAt(ease(t)))
+    poseView(this.rig, view, this.anglesAt(ease(t)))
     this.renderer.render(this.scene, this.camera)
     this.placeLabel()
     if (t < 1) this.requestDraw()

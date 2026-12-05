@@ -1,7 +1,6 @@
 import type { Side } from '../features/body/side'
 import type { Framing } from '../features/guide3d/setups'
-import type { Pose } from '../features/movements/types'
-import type { Figure3D } from '../features/guide3d/setups'
+import type { FingerName, Figure, Pose } from '../features/movements/types'
 
 /** A demo of one pose, the whole movement (intro), a measured range (results), or the start, still. */
 export type GuideMode =
@@ -11,7 +10,9 @@ export type GuideMode =
   | { kind: 'rest' }
 
 export interface GuideView {
-  figure: Figure3D
+  figure: Figure
+  /** For finger joints: which finger (index when not given). */
+  finger?: FingerName
   side: Side
   mode: GuideMode
   /** Typical end of the range, drawn faintly; null = none listed. */

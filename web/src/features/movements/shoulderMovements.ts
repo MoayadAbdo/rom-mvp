@@ -24,6 +24,17 @@ const ARM_DOWN: PoseText = {
   result: 'Arm down',
 }
 
+/**
+ * Adduction/abduction starts from the anatomical position, palm forward (Pedretti makes the
+ * exception only for flexion). Turning the arm outward lets it go all the way up.
+ */
+const ARM_DOWN_PALM_FORWARD: PoseText = {
+  title: 'Arm down by your side, palm forward',
+  how: 'Let your arm hang straight down with your palm facing forward, and hold still.',
+  spoken: 'Let your arm hang straight down with your palm facing forward, and hold still.',
+  result: 'Arm down',
+}
+
 const FOREARM_FORWARD: PoseText = {
   title: 'Arm out, forearm forward',
   how: 'Raise your arm out to the side to shoulder height, pointing at the camera. Bend your elbow so your forearm points forward, and hold still.',
@@ -111,11 +122,11 @@ export const SHOULDER_MOVEMENTS: Record<ShoulderId, MovementSpec> = {
     view: 'front',
     angle: shoulderAdductionAbduction2D,
     headroom: true,
-    start: ARM_DOWN,
+    start: ARM_DOWN_PALM_FORWARD,
     end: {
       title: 'Raise your arm out to the side',
-      how: 'Keep it straight, raise it out to the side and up as high as you can, and hold still.',
-      spoken: 'Keep your arm straight. Raise it out to the side and up as high as you can, and hold still.',
+      how: 'Keep it straight and your palm facing forward. Raise it out to the side and up as high as you can, and hold still.',
+      spoken: 'Keep your arm straight and your palm facing forward. Raise it out to the side and up as high as you can, and hold still.',
       result: 'Highest',
     },
     normal: { start: 0, end: 180, source: 'AAOS' },

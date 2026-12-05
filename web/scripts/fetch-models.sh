@@ -1,5 +1,5 @@
 #!/bin/bash
-# Downloads the RTMDet-nano (person finder), RTMPose-m (body joints, two input sizes) and RTMPose-m hand
+# Downloads the RTMDet-nano person and hand finders, RTMPose-m (body joints, two input sizes) and RTMPose-m hand
 # ONNX models into public/models,
 # and checks each file against a fixed SHA-256 so a changed download is refused.
 set -euo pipefail
@@ -28,3 +28,5 @@ fetch rtmpose-m_simcc-body7_pt-body7_420e-384x288-65e718c4_20230504.zip rtmpose-
   a4c4f6fd983c0be353042a7a6b3845b0894ada22b8c02964373554afcdcd6e8e
 fetch rtmpose-m_simcc-hand5_pt-aic-coco_210e-256x256-74fb594_20230320.zip rtmpose-hand.onnx \
   39e858936bca0f94c09847d4e70b68a51d6c0adac61f36b457fcadb54621cd29
+fetch rtmdet_nano_8xb32-300e_hand-267f9c8f.zip rtmdet-hand.onnx \
+  568d3ea97a5b142488366b67e036b6a5cb0a1fef9087a710cb8e66b6979fbac2

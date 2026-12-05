@@ -1,6 +1,6 @@
 import type { InferenceSession } from 'onnxruntime-web'
 import type { Point3D } from '../../geometry/types'
-import type { PersonFinder } from './PersonFinder'
+import type { BoxFinder } from './BoxFinder'
 import { cropFor, poseInput, toSource, type InputSize } from './rtmImage'
 import { COCO_TO_MEDIAPIPE, toMediapipeLayout, type TensorFactory } from './tensor'
 
@@ -22,7 +22,7 @@ export class Rtmw3dTracker {
   private readonly canvas = new OffscreenCanvas(SIZE.width, SIZE.height)
 
   constructor(
-    private readonly finder: PersonFinder,
+    private readonly finder: BoxFinder,
     private readonly pose: InferenceSession,
     private readonly tensor: TensorFactory,
   ) {}
