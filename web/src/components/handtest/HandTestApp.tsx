@@ -15,6 +15,8 @@ import { CameraView } from '../CameraView'
 import { DemoInset } from '../DemoInset'
 import { QualityBanner } from '../StageOverlays'
 import { HandTestPanel } from './HandTestPanel'
+import { CameraControls } from '../CameraControls'
+import { LoadError } from '../LoadError'
 import './handtest.css'
 
 interface Props {
@@ -23,13 +25,13 @@ interface Props {
 
 /** The whole-hand test: every finger and thumb joint in a few holds, results as TAM, flexion and extension. */
 export function HandTestApp({ onHome }: Props) {
-  const { videoRef, facing, toggleFacing, error } = useCamera()
+  const { videoRef, facing, toggleFacing, error, cameras, cameraId, chooseCamera, zoom, setZoom } = useCamera()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [engine] = useState(() => initialEngine(location.search))
   const [settings] = useState(() => testSettings(location.search))
-  const { tracker: body, error: loadError } = usePoseTracker(engine)
+  const { tracker: body, error: loadError, retry: retryBody } = usePoseTracker(engine)
   // After the body model: two models starting the ONNX engine at once can fail to load it.
-  const { hand: handModel, finder, error: handError } = useHandModel(body !== null, handEngine(location.search, 'fingers'))
+  const { hand: handModel, finder, error: handError, retry: retryHand } = useHandModel(body !== null, handEngine(location.search, 'fingers'))
   const withHand = useMemo(() => (body && handModel ? new WithHand(body, handModel, finder ?? undefined) : null), [body, handModel, finder])
   const test = useHandTest()
   const [fix, setFix] = useState<string | null>(null)
@@ -91,7 +93,13 @@ export function HandTestApp({ onHome }: Props) {
               <DemoInset figure={test.step.figure} finger={test.step.finger} edge={edgeOfView(test.step.view)} pose={test.step.pose} stepKey={`${test.state.handIndex}:${test.step.id}`} side={test.hand ?? 'right'} />
             )}
           </CameraView>
-          {status ? <div className="readout dim">{status}</div> : measuring && live && <p className="hand-live">{live}</p>}
+          {loadError || handError ? (
+            <LoadError message={(loadError ?? handError)!} onRetry={loadError ? retryBody : retryHand} />
+          ) : status ? (
+            <div className="readout dim">{status}</div>
+          ) : (
+            measuring && live && <p className="hand-live">{live}</p>
+          )}
         </div>
         <HandTestPanel
           state={test.state}
@@ -107,6 +115,7 @@ export function HandTestApp({ onHome }: Props) {
       </div>
       <div className="controls">
         <button onClick={toggleFacing}>Switch camera</button>
+        <CameraControls cameras={cameras} cameraId={cameraId} onCamera={chooseCamera} zoom={zoom} onZoom={setZoom} />
         <button onClick={voice.toggleMute}>{voice.muted ? 'Voice off' : 'Voice on'}</button>
       </div>
     </main>

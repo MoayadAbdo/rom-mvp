@@ -14,6 +14,10 @@ export class RtmVideoTracker implements PoseTracker {
     this.rtm.lockAt(x, y)
   }
 
+  reset(): void {
+    this.rtm.reset()
+  }
+
   dispose(): void {
     this.rtm.dispose()
   }

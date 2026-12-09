@@ -26,8 +26,26 @@ export function bestSustained(samples: Sample[], sustainMs: number, best: Best):
 }
 
 /**
+ * A hold only ends once the reading has stopped moving: the last half second's median within this
+ * of the half second before. Testers saw the bar fill while the arm was still rising toward its
+ * limit (the zone starts 30° past the start, so a slow raise counted as holding).
+ */
+const STILL_DEG = 4
+const HALF_MS = 500
+/** ...but a reading that keeps wobbling ends at most this long after the hold time. */
+const MAX_EXTRA_MS = 3000
+
+/** Still moving: the median of the last half second differs from the half second before. */
+function moving(samples: Sample[], now: number): boolean {
+  const last = samples.filter((s) => s.t > now - HALF_MS).map((s) => s.angle)
+  const before = samples.filter((s) => s.t <= now - HALF_MS && s.t > now - 2 * HALF_MS).map((s) => s.angle)
+  return last.length > 0 && before.length > 0 && Math.abs(median(last) - median(before)) > STILL_DEG
+}
+
+/**
  * Times a hold the way DIGITS does: the clock runs while the pose stays in its target zone,
- * so wobble inside the zone doesn't restart it; leaving the zone does.
+ * so wobble inside the zone doesn't restart it; leaving the zone does. It ends once the pose is
+ * held still, not while still moving toward the limit.
  */
 export class ZoneHold {
   private start: number | null = null
@@ -46,8 +64,10 @@ export class ZoneHold {
     }
     if (this.start === null) this.start = timeMs
     this.samples.push({ t: timeMs, angle })
-    const progress = Math.min(1, (timeMs - this.start) / this.holdMs)
+    const elapsed = timeMs - this.start
+    const progress = Math.min(1, elapsed / this.holdMs)
     if (progress < 1) return { progress, held: null }
+    if (moving(this.samples, timeMs) && elapsed < this.holdMs + MAX_EXTRA_MS) return { progress: 0.95, held: null }
     const held = bestSustained(this.samples, this.sustainMs, best)
     this.reset()
     return { progress: 1, held }

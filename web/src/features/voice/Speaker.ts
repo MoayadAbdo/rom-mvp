@@ -1,3 +1,5 @@
+import { forSpeech, pickEnglishVoice, SPEECH_LANG } from './voicePick'
+
 export interface SpeechOutput {
   speak(text: string): void
   cancel(): void
@@ -32,12 +34,20 @@ export class Speaker {
   }
 }
 
-/** The browser's built-in voice, or null where there is none. */
+/**
+ * The browser's built-in voice, or null where there is none. Always English, with the same voice
+ * picked on every device that has it (see pickEnglishVoice); the list can arrive late, so it is read
+ * again when it changes.
+ */
 export function browserSpeech(): SpeechOutput | null {
   if (typeof speechSynthesis === 'undefined') return null
+  let voice = pickEnglishVoice(speechSynthesis.getVoices())
+  speechSynthesis.addEventListener?.('voiceschanged', () => (voice = pickEnglishVoice(speechSynthesis.getVoices())))
   return {
     speak(text) {
-      const u = new SpeechSynthesisUtterance(text)
+      const u = new SpeechSynthesisUtterance(forSpeech(text))
+      u.lang = voice?.lang ?? SPEECH_LANG
+      if (voice) u.voice = voice
       u.rate = 0.95
       speechSynthesis.speak(u)
     },

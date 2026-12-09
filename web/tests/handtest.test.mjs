@@ -270,3 +270,26 @@ test('curls and the front finger want the hand nearly edge-on; a hand turned ~35
   assert.match(readStep(fist, image(0.45), 'right', 16 / 9).fix ?? '', /little-finger side/, 'turned ~35°: too far for a curl')
   assert.equal(readStep(turned, image(0.45), 'right', 16 / 9).fix, null, 'but right for the palm-turned step')
 })
+
+test('models are loaded once and shared by every assessment; another choice closes the old one; a failed load is tried again', async () => {
+  const { ModelSlot } = await import('../build-tests/vision/ModelSlot.js')
+  const slot = new ModelSlot()
+  let loads = 0
+  const closed = []
+  const load = (name) => async () => {
+    loads++
+    return { name, dispose: () => closed.push(name) }
+  }
+  const a = await slot.get('m384', load('m384'))
+  const again = await slot.get('m384', load('m384'))
+  assert.equal(a, again, 'the same model for the next assessment')
+  assert.equal(loads, 1)
+  await slot.get('light', load('light'))
+  await new Promise((r) => setTimeout(r, 0))
+  assert.deepEqual(closed, ['m384'], 'a new choice closes the old model')
+  const failing = new ModelSlot()
+  await assert.rejects(failing.get('x', async () => { throw new Error('download failed') }))
+  await new Promise((r) => setTimeout(r, 0))
+  const ok = await failing.get('x', load('x'))
+  assert.equal(ok.name, 'x', 'after a failure the next try loads again')
+})

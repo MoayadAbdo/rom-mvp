@@ -37,3 +37,31 @@ test('best sustained: a brief spike does not win, a reached limit held 0.5 s doe
   assert.equal(bestSustained(samples, 500, 'max'), 140)
   assert.equal(bestSustained(samples.map((s) => ({ ...s, angle: 200 - s.angle })), 500, 'nearZero'), 60)
 })
+
+test('zone hold: does not end while the reading still rises; ends once still; a wobbling one ends within 3 s extra', () => {
+  const h = new ZoneHold(3000, 500)
+  let r
+  for (let i = 0; i <= 3 * FPS; i++) r = h.update(60 + i, at(i), 'max') // rising 30°/s through the hold
+  assert.equal(r.held, null, 'still rising at 3 s')
+  let held = null
+  for (let i = 3 * FPS + 1; i <= 5 * FPS && held === null; i++) held = h.update(150, at(i), 'max').held
+  assert.ok(held !== null && held >= 148, `ends once still: ${held}`)
+  const w = new ZoneHold(3000, 500)
+  let end = null
+  for (let i = 0; i <= 8 * FPS && end === null; i++) {
+    const out = w.update(120 + (Math.floor(i / 15) % 2) * 12, at(i), 'max') // jumps 12° every half second
+    if (out.held !== null) end = i / FPS
+  }
+  assert.ok(end !== null && end <= 6.1, `a wobbling reading still ends: ${end}`)
+})
+
+test('rest zero: the resting reading becomes 0°, fading to no change at 90°', async () => {
+  const { fromRest } = await import('../build-tests/features/rom/restZero.js')
+  assert.equal(fromRest(8, 8), 0)
+  assert.equal(fromRest(90, 8), 90)
+  assert.equal(fromRest(150, 8), 150)
+  assert.ok(Math.abs(fromRest(49, 8) - 45) < 0.1, 'half way: about 4° less')
+  assert.equal(fromRest(4, 8), 0, 'never below 0')
+  assert.equal(fromRest(40, null), 40)
+  assert.equal(fromRest(40, 25), 40, 'not a resting lean')
+})

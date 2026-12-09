@@ -19,6 +19,7 @@ const steps: StepDef[] = [
 const base: SessionState = {
   phase: 'intro', steps, stepIndex: 0, arm: 'left', holdProgress: 0, settling: false, lastReading: null,
   results: { left: { start: null, end: null }, right: { start: null, end: null } },
+  rest: { left: null, right: null },
 }
 const checks: Check[] = [
   { id: 'person', label: 'Person in view', ok: true, fix: '' },

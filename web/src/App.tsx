@@ -13,6 +13,8 @@ import type { Side } from './features/body/side'
 import { initialMovement, initialWristSetup, movementSpec } from './features/movements/catalog'
 import { failing, type Camera } from './features/movements/movementChecks'
 import { offered, type Joint } from './features/movements/joints'
+import { LoadError } from './components/LoadError'
+import { fromRest } from './features/rom/restZero'
 import type { MovementId, WristSetup } from './features/movements/types'
 import { useBrightness } from './hooks/useBrightness'
 import { useCamera } from './hooks/useCamera'
@@ -36,7 +38,7 @@ interface Props {
 /** The assessment for one joint: only its movements are offered. */
 export default function App({ joint, onHome }: Props) {
   const [movements] = useState(() => offered(joint, location.search))
-  const { videoRef, facing, toggleFacing, error } = useCamera()
+  const { videoRef, facing, toggleFacing, error, cameras, cameraId, chooseCamera, zoom, setZoom } = useCamera()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [engine, setEngine] = useState<EngineName>(() => initialEngine(location.search))
   const [movement, setMovement] = useState<MovementId>(() => initialMovement(location.search, movements))
@@ -45,9 +47,9 @@ export default function App({ joint, onHome }: Props) {
   const checkRecords = useCheckRecords()
   const [showAccuracy, setShowAccuracy] = useState(false)
   const spec = movementSpec(movement, wristSetup)
-  const { tracker: body, error: loadError, progress } = usePoseTracker(engine)
+  const { tracker: body, error: loadError, progress, retry: retryBody } = usePoseTracker(engine)
   // Wrist, forearm, thumb and finger movements also run the hand model, on the measured arm's hand.
-  const { hand, finder: handFinder, error: handError } = useHandModel(spec.usesHand === true, handEngine(location.search, spec.view === 'fingers' ? 'fingers' : 'wrist'))
+  const { hand, finder: handFinder, error: handError, retry: retryHand } = useHandModel(spec.usesHand === true, handEngine(location.search, spec.view === 'fingers' ? 'fingers' : 'wrist'))
   const withHand = useMemo(() => (body && hand ? new WithHand(body, hand, handFinder ?? undefined) : null), [body, hand, handFinder])
   const tracker = spec.usesHand ? withHand : body
   const rom = useRomSession({ holds: test.holds })
@@ -86,7 +88,7 @@ export default function App({ joint, onHome }: Props) {
   const begin = (arms: Side[]) => {
     voice.unlock()
     void requestPermission()
-    rom.begin(arms, { maxStart: spec.maxStart, minChange: spec.minChange, minEndAlone: spec.minEndAlone })
+    rom.begin(arms, { maxStart: spec.maxStart, minChange: spec.minChange, minEndAlone: spec.minEndAlone, zeroAtRest: spec.zeroAtRest })
   }
 
   const loading = progress === null ? 'Loading model…' : `Loading model… ${Math.round(progress * 100)}%`
@@ -120,9 +122,13 @@ export default function App({ joint, onHome }: Props) {
             <PeopleNote people={people} />
             <StepOverlay session={s} spec={spec} />
           </CameraView>
-          <div className={positionOk ? 'readout' : 'readout dim'}>
-            {status ?? (angle === null ? '–' : `${angle.toFixed(0)}°`)}
-          </div>
+          {loadError || handError ? (
+            <LoadError message={(loadError ?? handError)!} onRetry={loadError ? retryBody : retryHand} />
+          ) : (
+            <div className={positionOk ? 'readout' : 'readout dim'}>
+              {status ?? (angle === null ? '–' : `${(s.arm ? fromRest(angle, s.rest[s.arm]) : angle).toFixed(0)}°`)}
+            </div>
+          )}
         </div>
         {showAccuracy ? (
           <AccuracyPanel
@@ -148,6 +154,7 @@ export default function App({ joint, onHome }: Props) {
         )}
       </div>
       <Controls
+        camera={{ cameras, cameraId, onCamera: chooseCamera, zoom, onZoom: setZoom }}
         engine={engine}
         onEngine={setEngine}
         onSwitchCamera={toggleFacing}

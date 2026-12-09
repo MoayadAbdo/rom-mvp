@@ -104,6 +104,8 @@ export interface MovementSpec {
   minChange: number
   /** ...or above this when the start step was skipped. */
   minEndAlone: number
+  /** The resting arm's own reading is taken as 0° (see features/rom/restZero). */
+  zeroAtRest?: boolean
   /** Typical adult range; null when the reference form lists none. */
   normal: { start: number; end: number; source: string } | null
   figure: Figure

@@ -785,3 +785,22 @@ button.link {
   max-width: 200px;
   margin: 0 0 4px;
 }
+
+.load-error {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.camera-tip {
+  flex-basis: 100%;
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--muted, #5b6672);
+}

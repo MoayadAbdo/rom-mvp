@@ -121,6 +121,7 @@ export const SHOULDER_MOVEMENTS: Record<ShoulderId, MovementSpec> = {
     name: 'Shoulder adduction/abduction',
     view: 'front',
     angle: shoulderAdductionAbduction2D,
+    zeroAtRest: true,
     headroom: true,
     start: ARM_DOWN_PALM_FORWARD,
     end: {

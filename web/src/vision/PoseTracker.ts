@@ -15,5 +15,7 @@ export interface PoseTracker {
   track(video: HTMLVideoElement, timestampMs: number): Promise<PoseFrame | null>
   /** Follow the person at this point (picture coordinates 0–1, not mirrored). */
   lockAt(x: number, y: number): void
+  /** Forget whom it followed: a new assessment starts. */
+  reset?(): void
   dispose(): void
 }

@@ -56,6 +56,10 @@ export class RtmPoseTracker {
     this.lock.lockAt(x, y)
   }
 
+  reset(): void {
+    this.lock.reset()
+  }
+
   dispose(): void {
     this.finder.dispose()
     void this.pose.release()

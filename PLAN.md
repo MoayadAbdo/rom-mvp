@@ -396,3 +396,32 @@ Hand points: 21 per hand. Body points: 33.
 - Folder layout and component names
 - Which reference to use for the first accuracy check
 - Whether to add a depth camera later
+
+## Tester feedback round 1 (2026-12-09)
+
+From the team's iPad and tablet tests (items as they listed them):
+- **Model failed on the third assessment (5).** Every assessment loaded the models again: 10 in a row created 28 ONNX sessions plus 2 MediaPipe hand models (harness `repeat.html`, fake camera). Tablets ran out of memory. Now each model loads once per page and is reused (`vision/ModelSlot.ts`; the person lock is reset for each assessment). 12 assessments in a row gave 4 ONNX sessions and 1 MediaPipe hand model, with no failures. A failed load shows "Try again" instead of needing a reopened page.
+- **Bar finished before the position was reached (4).**
+  - Get-ready time is now 2.5 s (was 1.5 s).
+  - A hold no longer ends while the reading is still moving: the last half second's median must be within 4° of the half second before, for at most 3 s extra. The zone starts 30° past the start, so a slow raise used to count as holding.
+  - On 84 recorded still holds (real model jitter) this added no time and changed no reading.
+- **Voice accent (2).** The browser's default voice was used, and an iPad set to Arabic read English with the Arabic voice. Now:
+  - the language is always set to English;
+  - an English voice is picked in a fixed order: Samantha/Ava… on Apple, Google US English on Android and Chrome, Microsoft Aria/Jenny on Edge;
+  - joke and robotic voices are never picked;
+  - abbreviations and "°" are said as words (`features/voice/voicePick.ts`).
+- **Camera view differed between tablets (3).**
+  - The camera is asked for its full picture with no browser crop (`resizeMode: none`, 16:9).
+  - Zoom starts at the widest setting and has a slider where the browser allows it (Chrome on Android; Safari doesn't).
+  - A camera menu appears when there are several.
+  - On iPads, a tip says to turn off Center Stage.
+  - Choices are remembered.
+  - Angles use the picture's own proportions, so zoom doesn't change them.
+- **Adduction/abduction read 7–11° with the arm at the side (1).**
+  - COCO labels, 91 arms hanging straight by the side, facing the camera: median 6°, 10–90% −0.4° to 12°. The upper arm's line leans out from the spine's.
+  - Now each person's own arm-down reading (if 0–15°) is taken as 0°. The correction fades to nothing at 90°, where the level arm is read right already (`features/rom/restZero.ts`).
+  - Above 15° it is kept as read, as a real limitation.
+  - The results say "Arm down at your side is taken as 0° (read 8°)".
+  - To check with the goniometer at 0, 45, 90, 135 and 180°.
+- **Shoulder flexion against the goniometer (6).** Test plan in `TESTING-shoulder-flexion.md`, using check mode (`&check=1`, CSV). COCO side-view arms "hanging" read a median 12.8°, but these are mostly walking people with swinging arms, so it is not settled: the plan checks 0° first.
+- **Forearm, wrist and fingers (7):** after the shoulder results.

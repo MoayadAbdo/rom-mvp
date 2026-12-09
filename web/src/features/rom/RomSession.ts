@@ -1,6 +1,7 @@
 import type { Side } from '../body/side'
 import type { Pose } from '../movements/types'
 import { QualityVote } from './QualityVote'
+import { fromRest, isRestLean } from './restZero'
 import { StrictHold } from './StrictHold'
 import { ZoneHold } from './ZoneHold'
 
@@ -25,6 +26,8 @@ export interface EndLimits {
   minChange: number
   /** ...or above this when the start step was skipped. */
   minEndAlone: number
+  /** The resting arm's own reading becomes 0° (shoulder adduction/abduction; see restZero). */
+  zeroAtRest?: boolean
 }
 
 export interface SessionState {
@@ -40,6 +43,8 @@ export interface SessionState {
   results: Record<Side, ArmResult>
   /** Last reading taken, for the "Well done" message. */
   lastReading: number | null
+  /** Each arm's resting reading taken as 0°, when the movement does that. */
+  rest: Record<Side, number | null>
 }
 
 export interface SessionOptions {
@@ -56,11 +61,12 @@ export interface SessionOptions {
   holds: 'new' | 'old'
 }
 
-// Timings follow DIGITS' hand assessment: 3 s holds after a 1.5 s grace, 1.5 s "well done".
+// Timings follow DIGITS' hand assessment: 3 s holds, 1.5 s "well done"; the grace to get into
+// the pose is 2.5 s (DIGITS: 1.5 s; testers needed more time to reach the position).
 export const SESSION_DEFAULTS: SessionOptions = {
   setupMs: 1000,
   holdMs: 3000,
-  settleMs: 1500,
+  settleMs: 2500,
   celebrateMs: 1500,
   switchMs: 3000,
   // Half the hold: long enough to average out sway, short enough to catch a limit reached late
@@ -94,6 +100,7 @@ export class RomSession {
   private phaseStart = 0
   private progress = 0
   private results = emptyResults()
+  private rest: Record<Side, number | null> = { left: null, right: null }
   private lastReading: number | null = null
   private now = 0
   private limits: EndLimits = { maxStart: 60, minChange: 30, minEndAlone: 60 }
@@ -112,6 +119,7 @@ export class RomSession {
       { arm, pose: 'end' as const },
     ])
     this.results = emptyResults()
+    this.rest = { left: null, right: null }
     this.lastReading = null
     this.stepIndex = 0
     this.vote.reset()
@@ -131,8 +139,11 @@ export class RomSession {
     this.progress = 0
   }
 
-  update(angle: number | null, positionOk: boolean, timeMs: number): SessionState {
+  update(raw: number | null, positionOk: boolean, timeMs: number): SessionState {
     this.now = timeMs
+    // Once the resting arm is measured, readings count from it.
+    const arm = this.steps[this.stepIndex]?.arm
+    const angle = raw === null || !arm ? raw : fromRest(raw, this.rest[arm])
     const elapsed = timeMs - this.phaseStart
     const o = this.options
     // One jittery frame can't stop a hold: most recent frames must agree the position is bad.
@@ -185,8 +196,11 @@ export class RomSession {
 
   private record(held: number) {
     const step = this.steps[this.stepIndex]
-    this.results[step.arm][step.pose] = held
-    this.lastReading = held
+    const restLean = step.pose === 'start' && this.limits.zeroAtRest === true && isRestLean(held)
+    if (restLean) this.rest[step.arm] = held
+    const reading = restLean ? 0 : held
+    this.results[step.arm][step.pose] = reading
+    this.lastReading = reading
     this.enter('celebrate')
   }
 
@@ -221,6 +235,7 @@ export class RomSession {
       settling: this.phase === 'step' && this.now - this.phaseStart < this.options.settleMs,
       results: { left: { ...this.results.left }, right: { ...this.results.right } },
       lastReading: this.lastReading,
+      rest: { ...this.rest },
     }
   }
 }

@@ -1,27 +1,35 @@
 import { useEffect, useState } from 'react'
 import type { EngineName } from '../config'
 import { createPoseTracker } from '../vision/createPoseTracker'
+import { ModelSlot } from '../vision/ModelSlot'
 import type { PoseTracker } from '../vision/PoseTracker'
 
 const RELOADED = 'rom-engine-reloaded'
 
-/** Loads the chosen model, and closes the old one when the choice changes. */
+/** The body model, loaded once for the page and shared by every assessment. */
+const bodyModel = new ModelSlot<PoseTracker>()
+/** The screen waiting for the model now, to show the download's progress. */
+let showProgress: ((fraction: number) => void) | null = null
+
+/** The chosen body model: loaded the first time, then the same one for every later assessment. */
 export function usePoseTracker(engine: EngineName) {
   const [tracker, setTracker] = useState<PoseTracker | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [progress, setProgress] = useState<number | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let cancelled = false
-    let created: PoseTracker | null = null
     setTracker(null)
     setError(null)
     setProgress(null)
-    createPoseTracker(engine, (p) => !cancelled && setProgress(p))
+    showProgress = setProgress
+    bodyModel
+      .get(engine, () => createPoseTracker(engine, (p) => showProgress?.(p)))
       .then((t) => {
-        if (cancelled) return t.dispose()
-        created = t
+        if (cancelled) return
         sessionStorage.removeItem(RELOADED)
+        t.reset?.()
         setTracker(t)
       })
       .catch((e) => {
@@ -37,9 +45,11 @@ export function usePoseTracker(engine: EngineName) {
       })
     return () => {
       cancelled = true
-      created?.dispose()
+      if (showProgress === setProgress) showProgress = null
     }
-  }, [engine])
+  }, [engine, attempt])
 
-  return { tracker, error, progress }
+  /** Load again after a failure (a failed load isn't kept). */
+  const retry = () => setAttempt((n) => n + 1)
+  return { tracker, error, progress, retry }
 }

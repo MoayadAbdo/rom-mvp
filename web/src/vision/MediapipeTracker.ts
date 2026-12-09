@@ -42,6 +42,10 @@ export class MediapipeTracker implements PoseTracker {
     this.lock.lockAt(x, y)
   }
 
+  reset(): void {
+    this.lock.reset()
+  }
+
   dispose(): void {
     this.landmarker.close()
   }

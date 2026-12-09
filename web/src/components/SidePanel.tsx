@@ -172,6 +172,16 @@ function Results({ session, spec, onRestart, check }: { session: SessionState; s
           )
         })}
       </div>
+      {arms.some((arm) => session.rest[arm] !== null) && (
+        <p className="norm">
+          Arm down at your side is taken as 0°
+          {arms
+            .filter((arm) => session.rest[arm] !== null)
+            .map((arm) => ` (${limbName(arm, spec).toLowerCase()}: read ${Math.round(session.rest[arm]!)}°)`)
+            .join('')}
+          .
+        </p>
+      )}
       <p className="norm">
         {spec.normal
           ? `Typical adult: ${spec.normal.start}–${spec.normal.end}° (${spec.normal.source}).`
