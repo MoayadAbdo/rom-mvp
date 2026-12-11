@@ -10,9 +10,9 @@ test('the golden layer is on unless ?golden=0', () => {
   assert.equal(goldenLayerOn('?golden=0'), false)
 })
 
-test('with no switches the app opens golden, navy, with silhouettes and the simple page', () => {
-  assert.deepEqual(switchClasses(readSwitches('')), ['golden', 'palette-navy', 'body-silhouette', 'view-simple'])
-  assert.deepEqual(switchClasses(readSwitches('?joint=elbow&palette=red')), ['golden', 'palette-navy', 'body-silhouette', 'view-simple'])
+test('with no switches the app opens golden, deep, with silhouettes and the simple page', () => {
+  assert.deepEqual(switchClasses(readSwitches('')), ['golden', 'palette-deep', 'body-silhouette', 'view-simple'])
+  assert.deepEqual(switchClasses(readSwitches('?joint=elbow&palette=red')), ['golden', 'palette-deep', 'body-silhouette', 'view-simple'])
 })
 
 test('each default can be turned back', () => {
@@ -22,19 +22,19 @@ test('each default can be turned back', () => {
   assert.equal(readSwitches('?palette=sage').palette, null)
 })
 
-test('palette takes one value, and an unknown one keeps navy', () => {
-  assert.equal(readSwitches('?palette=deep').palette, 'deep')
+test('palette takes one value, and an unknown one keeps deep', () => {
+  assert.equal(readSwitches('?palette=navy').palette, 'navy')
   assert.equal(readSwitches('?palette=teal').palette, 'teal')
   assert.equal(readSwitches('?palette=sky').palette, 'sky')
-  assert.equal(readSwitches('?palette=purple').palette, 'navy')
+  assert.equal(readSwitches('?palette=purple').palette, 'deep')
   assert.equal(readSwitches('?dev=1').dev, true)
   assert.equal(readSwitches('?joint=elbow').dev, false)
 })
 
 test('the silhouette takes the palette colour, sage on the first palette, and is off with ?body=photo', () => {
-  assert.equal(silhouetteColour(readSwitches('')), 'navy')
+  assert.equal(silhouetteColour(readSwitches('')), 'deep')
   assert.equal(silhouetteColour(readSwitches('?palette=sage')), 'sage')
-  assert.equal(silhouetteColour(readSwitches('?palette=deep')), 'deep')
+  assert.equal(silhouetteColour(readSwitches('?palette=navy')), 'navy')
   assert.equal(silhouetteColour(readSwitches('?palette=teal')), 'teal')
   assert.equal(silhouetteColour(readSwitches('?body=photo')), null)
 })

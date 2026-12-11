@@ -1,7 +1,7 @@
 /**
  * Display switches read from the address, for comparing the same screens with a layer on or off.
- * The app opens with golden spacing, the navy palette, silhouette bodies and the simple patient page.
- * Each can be turned back: ?golden=0, ?palette=sage (or deep, sky, teal), ?body=photo, ?view=full.
+ * The app opens with golden spacing, the deep palette, silhouette bodies and the simple patient page.
+ * Each can be turned back: ?golden=0, ?palette=sage (or navy, sky, teal), ?body=photo, ?view=full.
  */
 export type Palette = 'navy' | 'deep' | 'sky' | 'teal'
 const PALETTES: Palette[] = ['navy', 'deep', 'sky', 'teal']
@@ -24,7 +24,7 @@ export function readSwitches(search: string): DisplaySwitches {
   return {
     golden: q.get('golden') !== '0',
     // "sage" is the first light palette, the stylesheet's own colours with no palette layer.
-    palette: q.get('palette') === 'sage' ? null : (PALETTES.find((p) => p === q.get('palette')) ?? 'navy'),
+    palette: q.get('palette') === 'sage' ? null : (PALETTES.find((p) => p === q.get('palette')) ?? 'deep'),
     body: q.get('body') === 'photo' ? null : 'silhouette',
     view: q.get('view') === 'full' ? null : 'simple',
     dev: q.get('dev') === '1',
