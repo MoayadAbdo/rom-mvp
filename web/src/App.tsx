@@ -5,6 +5,7 @@ import { Controls } from './components/Controls'
 import { DebugReadout } from './components/DebugReadout'
 import { fingerOf } from './features/movements/fingerMovements'
 import { DemoInset } from './components/DemoInset'
+import { MeasureHeader } from './components/MeasureHeader'
 import { SidePanel } from './components/SidePanel'
 import { PeopleNote, QualityBanner, StepOverlay } from './components/StageOverlays'
 import { handEngine, initialEngine, testSettings, type EngineName } from './config'
@@ -16,6 +17,7 @@ import { offered, type Joint } from './features/movements/joints'
 import { LoadError } from './components/LoadError'
 import { fromRest } from './features/rom/restZero'
 import type { MovementId, WristSetup } from './features/movements/types'
+import { readingsFrom } from './features/records/sessionPlan'
 import { useBrightness } from './hooks/useBrightness'
 import { useCamera } from './hooks/useCamera'
 import { useCameraTilt } from './hooks/useCameraTilt'
@@ -23,28 +25,42 @@ import { useCheckRecords } from './hooks/useCheckRecords'
 import { useHandModel } from './hooks/useHandModel'
 import { AccuracyPanel } from './components/check/AccuracyPanel'
 import { useJointSession } from './hooks/useJointSession'
+import { usePlanSteps, type MeasurePlan } from './hooks/usePlanSteps'
 import { usePoseLoop } from './hooks/usePoseLoop'
 import { usePoseTracker } from './hooks/usePoseTracker'
 import { useRomSession } from './hooks/useRomSession'
 import { useVoice } from './hooks/useVoice'
 import { clearOverlay, drawPose } from './overlay/drawPose'
+import { useVideoPlaying } from './hooks/useVideoPlaying'
+import { ARM_CHOICES, nowLine } from './features/measure/armsLine'
+import { startBlocker, trackingStatus } from './features/measure/trackingStatus'
+import { readSwitches } from './features/display/displaySwitches'
+import './screens/measure.css'
+import { text } from './text'
 import { WithHand } from './vision/hand/WithHand'
 
 interface Props {
   joint: Joint
   onHome: () => void
+  /** A patient's session: the movements and arms chosen beforehand, measured in turn. */
+  plan?: MeasurePlan
 }
 
 /** The assessment for one joint: only its movements are offered. */
-export default function App({ joint, onHome }: Props) {
-  const [movements] = useState(() => offered(joint, location.search))
+export default function App({ joint, onHome, plan }: Props) {
+  const steps = usePlanSteps(plan)
+  const [movements] = useState(() => plan?.movements ?? offered(joint, location.search))
   const { videoRef, facing, toggleFacing, error, cameras, cameraId, chooseCamera, zoom, setZoom } = useCamera()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [engine, setEngine] = useState<EngineName>(() => initialEngine(location.search))
-  const [movement, setMovement] = useState<MovementId>(() => initialMovement(location.search, movements))
+  const [chosen, setMovement] = useState<MovementId>(() => initialMovement(location.search, movements))
+  const movement = steps?.movement ?? chosen
   const [wristSetup, setWristSetup] = useState<WristSetup>(() => initialWristSetup(location.search))
   const [test] = useState(() => testSettings(location.search))
   const checkRecords = useCheckRecords()
+  const [dev] = useState(() => readSwitches(location.search).dev)
+  const [armsChoice, setArmsChoice] = useState<keyof typeof ARM_CHOICES>('both')
+  const cameraOn = useVideoPlaying(videoRef)
   const [showAccuracy, setShowAccuracy] = useState(false)
   const spec = movementSpec(movement, wristSetup)
   const { tracker: body, error: loadError, progress, retry: retryBody } = usePoseTracker(engine)
@@ -91,30 +107,42 @@ export default function App({ joint, onHome }: Props) {
     rom.begin(arms, { maxStart: spec.maxStart, minChange: spec.minChange, minEndAlone: spec.minEndAlone, zeroAtRest: spec.zeroAtRest })
   }
 
-  const loading = progress === null ? 'Loading model…' : `Loading model… ${Math.round(progress * 100)}%`
-  const status = error ?? loadError ?? handError ?? (tracker ? null : body ? 'Loading hand model…' : loading)
+  // Patient sessions: keep this movement's readings and go on to the next (or finish).
+  const keep = () => {
+    if (!steps) return
+    const arms = [...new Set(s.steps.map((st) => st.arm))]
+    const method = { model: engine, ...(spec.usesHand ? { wristSetup } : {}) }
+    steps.keep(readingsFrom(s.results, arms, spec.id, spec.normal, method))
+    rom.restart()
+  }
+  const leave = () => {
+    const losing = steps && (steps.hasReadings() || s.phase !== 'intro')
+    if (losing && !confirm(text.measure.stopConfirm)) return
+    if (steps) steps.plan.onStop()
+    else onHome()
+  }
+
+  // One plain line under the camera, and why Start waits; developer words stay behind Advanced.
+  const ready = { cameraError: error, cameraOn, trackerError: loadError ?? handError, trackerReady: tracker !== null }
+  const status = trackingStatus({ ...ready, progress, fix: issue, checked: checks.length > 0 })
+  const blocker = startBlocker(ready)
+  const armOrder = s.phase !== 'intro' && s.steps.length > 0 ? [...new Set(s.steps.map((st) => st.arm))] : steps ? steps.plan.arms : ARM_CHOICES[armsChoice]
+  const now = nowLine(armOrder, s.phase === 'intro' ? null : s.arm, spec.view === 'fingers' ? 'hand' : 'arm')
   const step = s.phase === 'step' ? s.steps[s.stepIndex] : null
   const positionOk = checks.length > 0 && checks.every((c) => c.ok)
 
   return (
     <MirroredView.Provider value={facing === 'user'}>
-    <main>
-      <header className="page-head">
-        <button className="back" onClick={onHome}>
-          All joints
+    <main className="measure">
+      <MeasureHeader movementName={spec.name} now={now} steps={steps} onLeave={leave} />
+      {test.check && (
+        <button className="back" onClick={() => setShowAccuracy((v) => !v)}>
+          Accuracy so far ({checkRecords.records.length})
         </button>
-        <h1>
-          {spec.name} <span className="side">{side} {spec.view === 'fingers' ? 'hand' : 'arm'}</span>
-        </h1>
-        {test.check && (
-          <button className="back" onClick={() => setShowAccuracy((v) => !v)}>
-            Accuracy so far ({checkRecords.records.length})
-          </button>
-        )}
-      </header>
+      )}
       <div className="stage">
         <div className="camera-col">
-          <CameraView videoRef={videoRef} canvasRef={canvasRef} facing={facing} onPick={(x, y) => tracker?.lockAt(x, y)}>
+          <CameraView videoRef={videoRef} canvasRef={canvasRef} facing={facing} onPick={(x, y) => tracker?.lockAt(x, y)} starting={!cameraOn && !error}>
             {measuring && <QualityBanner message={issue} />}
             {step && test.overlay && (
               <DemoInset figure={spec.figure} finger={fingerOf(spec.id)} pose={step.pose} normalEnd={spec.normal?.end} stepKey={String(s.stepIndex)} side={step.arm} />
@@ -123,11 +151,18 @@ export default function App({ joint, onHome }: Props) {
             <StepOverlay session={s} spec={spec} />
           </CameraView>
           {loadError || handError ? (
-            <LoadError message={(loadError ?? handError)!} onRetry={loadError ? retryBody : retryHand} />
+            <LoadError message={status.text} onRetry={loadError ? retryBody : retryHand} />
           ) : (
-            <div className={positionOk ? 'readout' : 'readout dim'}>
-              {status ?? (angle === null ? '–' : `${(s.arm ? fromRest(angle, s.rest[s.arm]) : angle).toFixed(0)}°`)}
-            </div>
+            <>
+              {cameraOn && tracker && angle !== null && (
+                <div className={positionOk ? 'readout' : 'readout dim'}>
+                  {angle === null ? '–' : <>{(s.arm ? fromRest(angle, s.rest[s.arm]) : angle).toFixed(0)}<span className="unit">°</span></>}
+                </div>
+              )}
+              <p className={`tracking-status is-${status.tone}`} role="status" aria-live="polite">
+                {status.text}
+              </p>
+            </>
           )}
         </div>
         {showAccuracy ? (
@@ -144,12 +179,17 @@ export default function App({ joint, onHome }: Props) {
             checks={checks}
             movements={movements}
             wristSetup={wristSetup}
+            steps={steps}
             onMovement={setMovement}
             onWristSetup={setWristSetup}
             onBegin={begin}
             onSkip={rom.skip}
             onRestart={rom.restart}
+            onKeep={keep}
             check={test.check ? { model: engine, setup: spec.usesHand ? wristSetup : undefined, onSave: checkRecords.add } : undefined}
+            arms={armsChoice}
+            onArms={setArmsChoice}
+            blocker={blocker}
           />
         )}
       </div>
@@ -160,13 +200,15 @@ export default function App({ joint, onHome }: Props) {
         onSwitchCamera={toggleFacing}
         muted={voice.muted}
         onToggleVoice={voice.toggleMute}
-      />
-      <DebugReadout {...debug} />
-      {(test.smoothReadings || test.holds === 'old') && (
-        <p className="debug">
-          Test settings: readings from the {test.smoothReadings ? 'stabilized' : 'raw'} angle, {test.holds} hold rule
-        </p>
-      )}
+        dev={dev}
+      >
+        <DebugReadout {...debug} />
+        {(test.smoothReadings || test.holds === 'old') && (
+          <p className="debug">
+            Test settings: readings from the {test.smoothReadings ? 'stabilized' : 'raw'} angle, {test.holds} hold rule
+          </p>
+        )}
+      </Controls>
     </main>
     </MirroredView.Provider>
   )

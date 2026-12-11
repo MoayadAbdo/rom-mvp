@@ -1,0 +1,75 @@
+/* New visit: the sheet of movements to tick on the start side; the body, type and side beside it. */
+
+.visit .title { max-width: none; text-wrap: pretty; }
+.visit-filled { margin: var(--space-xs) 0 0; color: var(--color-ink-2); }
+.visit-change { max-width: 64ch; margin-top: var(--space-sm); }
+.visit-main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: var(--space-xl); align-items: start; margin-top: var(--space-md); }
+.visit-help { margin-bottom: var(--space-xs); }
+.visit-side { position: sticky; top: var(--space-md); }
+.visit-body { max-width: 300px; margin-inline: auto; }
+.visit-options { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-lg); margin-top: var(--space-sm); }
+.visit-options .field { margin-bottom: var(--space-sm); gap: var(--space-2xs); }
+.visit-options legend.field-label { margin-bottom: var(--space-2xs); }
+.visit-go { padding-top: var(--space-2xs); }
+.visit-plan { margin: 0; }
+.visit-plan b { font-weight: 500; }
+.visit-go .actions { margin-top: var(--space-sm); }
+.visit-go .actions .button { min-height: 40px; }
+@media (pointer: coarse) { .visit-go .actions .button { min-height: 48px; } }
+.visit-go .field-help { margin-top: var(--space-xs); }
+.visit-go .saved { margin: var(--space-xs) 0 0; font-size: var(--text-sm); }
+
+/* The sheet: joint headings that open, a row per movement, today's empty box. */
+.pick-sheet { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--glass); -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.35); backdrop-filter: blur(var(--glass-blur)) saturate(1.35); border: 0; border-radius: var(--radius-card); box-shadow: var(--glass-hi), var(--shadow-card); font-size: var(--text-sm); }
+.pick-sheet th, .pick-sheet td { text-align: start; vertical-align: middle; font-weight: 400; padding: var(--space-xs) var(--space-sm); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.pick-sheet thead th { font-size: var(--text-sm); font-weight: 500; color: var(--color-ink-2); vertical-align: top; padding-top: var(--space-sm); }
+.pick-sheet thead small { display: block; font-size: var(--text-xs); font-weight: 400; color: var(--color-muted); }
+.pick-sheet .today { width: 34%; border-inline-start: var(--rule-hair) solid var(--color-rule-2); }
+.pick-sheet thead th:nth-child(2) { width: 22%; }
+.pick-sheet tr.group th { padding: 0; border-bottom: 0; }
+.pick-sheet tbody + tbody tr.group th { border-top: var(--rule-hair) solid var(--color-rule); }
+.pick-sheet tr.group button, .pick-sheet tr.group th > .group-name {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2xs) var(--space-sm); width: 100%; min-height: 48px;
+  padding: var(--space-sm) var(--space-sm) var(--space-xs); text-align: start; color: var(--color-ink); background: none; border: 0; cursor: pointer;
+  transition: background-color var(--dur-short) var(--ease-out);
+}
+.pick-sheet tr.group button:hover { background: var(--color-inner); }
+.pick-sheet tr.group button:focus-visible { outline-offset: -3px; }
+.pick-sheet tr.group th > .group-name { cursor: default; }
+.pick-sheet tr.group button::before {
+  content: ''; flex: none; margin-inline-end: var(--space-3xs); width: 7px; height: 7px;
+  border-inline-end: 1.5px solid var(--color-ink-2); border-bottom: 1.5px solid var(--color-ink-2); transform: rotate(-45deg);
+  transition: transform var(--dur-short) var(--ease-in-out);
+}
+[dir='rtl'] .pick-sheet tr.group button::before { transform: rotate(45deg); }
+.pick-sheet tr.group button[aria-expanded='true']::before { transform: rotate(45deg); }
+.group-name { font-family: var(--font-display); font-size: var(--text-md); font-weight: 500; }
+.group-count { font-size: var(--text-sm); color: var(--color-muted); }
+.group-tag { display: inline-flex; align-items: center; gap: var(--space-xs); font-size: var(--text-xs); font-weight: 500; color: var(--color-ink); padding: var(--space-3xs) var(--space-sm); border: 0; box-shadow: inset 0 0 0 var(--rule-hair) var(--color-accent-ring); border-radius: var(--radius-chip); background: var(--color-accent-soft); }
+.group-tag::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--color-accent); }
+.pick-sheet tbody:last-child tr:last-child > * { border-bottom: 0; }
+.pick-sheet .check { min-height: 32px; font-weight: 400; font-size: var(--text-md); }
+.pick-last { display: block; }
+.pick-sheet td .sub { font-size: var(--text-xs); }
+.pick-sheet tr.picked > * { background: var(--color-accent-soft); }
+.slot { display: flex; align-items: center; height: 30px; padding: 0 var(--space-sm); border: 1.5px dashed var(--color-field); border-radius: var(--radius-pill); font-size: var(--text-sm); color: var(--color-ink-2); background: var(--color-ghost); }
+/* Just added from the body: the sage tint of what is picked. */
+.pick-sheet tbody.lit > tr > * { background: var(--color-accent-soft); }
+.pick-sheet tbody.lit .slot { border-color: var(--color-accent); }
+.hand-entry { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-xs) var(--space-lg); padding-bottom: var(--space-xs); }
+.pick-sheet .hand-entry .sub { flex: 1 1 30ch; max-width: 56ch; margin: 0; font-size: var(--text-sm); color: var(--color-ink-2); }
+
+@media screen and (max-width: 960px) {
+  .visit-main { grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); }
+  /* On a tablet or phone the body comes first, then the list; the start button stays in reach. */
+  .visit-side { position: static; display: contents; }
+  .visit-body { order: -2; max-width: 340px; justify-self: center; width: 100%; }
+  .visit-options { order: -1; margin-top: 0; }
+  .visit-go { position: sticky; bottom: 0; z-index: var(--z-sticky); margin-inline: calc(-1 * var(--gutter)); padding: var(--space-sm) var(--gutter) var(--space-md); background: var(--glass-bar); -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3); box-shadow: 0 calc(-1 * var(--rule-hair)) 0 var(--color-seam); }
+}
+
+@media screen and (max-width: 680px) {
+  .pick-sheet .today, .pick-sheet td.today { display: none; }
+  .pick-sheet thead th:nth-child(2) { width: auto; }
+  .visit-go .actions .button { flex: 1; }
+}

@@ -1,0 +1,30 @@
+/* Switch: the owner's teal palette, on only with ?palette=teal (html.palette-teal, src/features/display/displaySwitches.ts)
+ * his colours: #FCF8EF cream ground, #1D5C61 teal ink and actions, #87B1BA grey-blue for Normal and quiet lines, #F7DC9F sand for Limited fills
+ * text shades derived for AA: teal 7.2:1 on cream, muted #56706F 5.0:1, dark amber #7A4F00 6.0:1 on pale sand;
+ * dots (not text) at least 3:1 on cream: amber #B07A12 3.5:1, blue-grey #5E8F98 3.4:1 */
+:root.palette-teal {
+  --color-bone: #FCF8EF; --color-pale-sage: #DCE8EA; --color-sage: #87B1BA; --color-gold: #F7DC9F;
+  --color-paper: #FCF8EF; --color-paper-2: #FFFFFF; --color-paper-3: #F3EEE2;
+  --color-ink: #1D5C61; --color-ink-2: #2E5F64; --color-muted: #56706F; --color-head: #123E42;
+  --color-rule: #E6E0D2; --color-rule-2: #C5D6D9; --color-field: #7E9A9C; --color-track: #E7ECEA; --color-past: #7F9A9D;
+  --color-shade: #1D5C61;
+  --color-seam: #1D5C6114; --color-inner: #1D5C610D; --color-ghost-edge: #1D5C6129; --color-ghost-edge-hover: #1D5C6140;
+  --color-wash-sage: #87B1BA24; --color-wash-gold: #F7DC9F3D; --color-wash-0: #FCF8EF00;
+  --color-accent: #1D5C61; --color-accent-hover: #154A4E; --color-accent-edge: #154A4E; --color-accent-deep: #1D5C61;
+  --color-accent-soft: #1D5C611A; --color-accent-row: #1D5C612E; --color-accent-ring: #1D5C6133; --color-accent-ink: #FFFFFF; --color-focus: #1D5C61;
+  --color-cool: #1D5C61; --color-cool-soft: #87B1BA2E;
+  --color-ok: #1D5C61; --color-ok-soft: #DCE8EA; --color-ok-edge: #B5CFD4; --color-ok-mark: #5E8F98;
+  --color-bad: #7A4F00; --color-bad-soft: #FBEBC6; --color-bad-edge: #F7DC9F; --color-bad-mark: #B07A12;
+  --color-error: #7A4F00; --color-success: #1D5C61;
+  --color-day-ink: #1D5C61; --color-day-muted: #2E5F64; --color-fog: #FCF8EF;
+  --color-camera: #123E42; --color-scrim: #123E42BD;
+  --glass-bar: #FCF8EFC7;
+  --glass-hi: inset 0 1px 0 #FFFFFF, inset 0 0 0 1px #1D5C6112;
+  --shadow-card: 0 1px 2px #1D5C610D, 0 28px 56px -30px #1D5C6152;
+  --shadow-pill: inset 0 1px 0 #FFFFFF38, 0 1px 2px #1D5C612E;
+  --shadow-sheet: 0 0 0 1px #1D5C6112, 0 24px 48px -24px #1D5C6140;
+}
+/* The strongest heads in the darkest teal. */
+html.palette-teal h1, html.palette-teal .title, html.palette-teal .pp-title { color: var(--color-head); }
+/* The camera banner sits on the sand: dark teal words on it (8.8:1). */
+html.palette-teal .banner { color: var(--color-head); }

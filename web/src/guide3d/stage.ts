@@ -1,11 +1,11 @@
-import { Group, Vector3 } from 'three'
+import { Group, type Mesh, Vector3 } from 'three'
 import type { Side } from '../features/body/side'
 import { type GuideSetup, cameraDirection } from '../features/guide3d/setups'
 import { boneName, type Rig } from './rig'
-import { boomStand, chair, floorShadow, phone, sightLine, stand, table } from './props'
+import { boomStand, chair, phone, sightLine, stand, table } from './props'
 
 export interface Stage {
-  /** Floor shadow, chair and table. */
+  /** Chair and table. */
   group: Group
   /** The phone, its stand and the sight line (shown in the setup view). */
   device: Group
@@ -45,12 +45,11 @@ export function buildStage(rig: Rig, setup: GuideSetup, side: Side): Stage {
   const underPhone = at.clone().setY(at.y - 0.075 * size)
 
   if (setup.posture === 'stand') {
-    group.add(floorShadow(0.9, 0.7))
     device.add(stand(underPhone))
   } else {
     const hip = rig.position(boneName(side, 'Thigh'))
     const seatY = hip.y - 0.085
-    group.add(chair(seatY, 0, hip.z + 0.17), floorShadow(1.1, 1.1))
+    group.add(chair(seatY, 0, hip.z + 0.17))
     extent.push(new Vector3(0.25, 0, hip.z - 0.25), new Vector3(-0.25, seatY + 0.45, hip.z - 0.2))
   }
   if (setup.posture === 'sit') device.add(stand(underPhone))
@@ -75,6 +74,7 @@ export function buildStage(rig: Rig, setup: GuideSetup, side: Side): Stage {
     extent.push(new Vector3(box.minX, topY, box.minZ), new Vector3(box.maxX, 0, box.maxZ))
   }
   extent.push(at.clone().setY(0))
+  for (const part of [group, device]) part.traverse((o) => (o.castShadow = o.receiveShadow = (o as Mesh).isMesh === true))
 
   // the label sits nearer the phone, so it doesn't cover the hand
   return { group, device, phone: at, aim, label: at.clone().lerp(aim, 0.38), extent }

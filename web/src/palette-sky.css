@@ -1,0 +1,31 @@
+/* Hallmark · switch: the owner's sky palette, on only with ?palette=sky (html.palette-sky, src/features/display/displaySwitches.ts)
+ * his colours: #F7F8F0 ground, #355872 for text and the primary pill, #9CD5FF and #7AAACE for picked, today and the washes; #3D77A2 (derived) where a line needs 3:1
+ * one added warm colour for Limited, a muted amber (#86561B words on #F8EBD5, #C08A3E dots); every pairing checked in .hallmark/checks/contrast_blues.py */
+:root.palette-sky {
+  --color-bone: #F7F8F0; --color-pale-sage: #DCEFFD; --color-sage: #7AAACE; --color-gold: #F8EBD5;
+  --color-paper: #F7F8F0; --color-paper-2: #FFFFFF; --color-paper-3: #EEF1EC;
+  --color-ink: #355872; --color-ink-2: #2E4D64; --color-muted: #4F6577;
+  --color-rule: #DCE1E2; --color-rule-2: #BFCAD2; --color-field: #7B8E9C; --color-track: #E3E8EB; --color-past: #7C8D99;
+  --color-shade: #2E4D64;
+  --color-seam: #35587214; --color-inner: #9CD5FF1F; --color-ghost-edge: #35587229; --color-ghost-edge-hover: #35587240;
+  --color-wash-sage: #9CD5FF38; --color-wash-gold: #7AAACE1F; --color-wash-0: #F7F8F000;
+  --color-primary: #355872; --color-primary-hover: #2A4A61;
+  --color-accent: #3D77A2; --color-accent-hover: #355872; --color-accent-edge: #355872; --color-accent-deep: #3D77A2;
+  --color-accent-soft: #9CD5FF57; --color-accent-row: #9CD5FF80; --color-accent-ring: #7AAACE66; --color-accent-ink: #FFFFFF; --color-focus: #3D77A2;
+  --color-cool: #3D77A2; --color-cool-soft: #9CD5FF57;
+  --color-ok: #2E4D64; --color-ok-soft: #DCEFFD; --color-ok-edge: #9CD5FF; --color-ok-mark: #3D77A2;
+  --color-bad: #86561B; --color-bad-soft: #F8EBD5; --color-bad-edge: #E2C397; --color-bad-mark: #C08A3E;
+  --color-error: #86561B; --color-success: #2E4D64;
+  --color-day-ink: #2E4D64; --color-day-muted: #355872; --color-fog: #F7F8F0;
+  --color-camera: #2E4D64; --color-scrim: #2E4D64BD;
+  --glass-bar: #F7F8F0C7;
+  --glass-hi: inset 0 1px 0 #FFFFFF, inset 0 0 0 1px #35587212;
+  --shadow-card: 0 1px 2px #3558720D, 0 28px 56px -30px #35587252;
+  --shadow-pill: inset 0 1px 0 #FFFFFF30, 0 1px 2px #3558722E;
+  --shadow-sheet: 0 0 0 1px #35587212, 0 24px 48px -24px #35587240;
+}
+/* The primary pill in #355872; the light blues stay for what is picked and today. */
+html.palette-sky .button.primary, html.palette-sky .pp-btn.main, html.palette-sky .accuracy button.primary { background: var(--color-primary); }
+html.palette-sky .button.primary:hover:not(:disabled), html.palette-sky .pp-btn.main:hover { background: var(--color-primary-hover); }
+/* The camera banner on pale amber with dark amber words (5.3:1), never #355872 on the amber dot colour. */
+html.palette-sky .banner { background: var(--color-bad-soft); color: var(--color-bad); box-shadow: inset 0 0 0 var(--rule-hair) var(--color-bad-edge); }

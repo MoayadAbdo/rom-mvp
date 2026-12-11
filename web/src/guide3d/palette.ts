@@ -2,12 +2,13 @@
 export const COLORS = {
   ink: '#152230',
   arm: '#f59e0b',
-  skin: '#d9c0aa',
-  shirt: '#b8c3cc',
-  shorts: '#3b4d5f',
-  shoe: '#556170',
+  // the person, when the photo textures don't load: navy vest, white shorts and trainers
+  skin: '#d9b9a0',
+  shirt: '#2f4466',
+  shorts: '#e6e8ea',
+  shoe: '#cfd4d8',
   sole: '#eef0ee',
-  hair: '#3a3431',
+  hair: '#4a3a30',
   eye: '#2c3138',
   tableTop: '#e3e7e4',
   tableSide: '#c7cfcb',

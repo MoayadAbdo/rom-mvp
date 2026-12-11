@@ -1,0 +1,60 @@
+{
+  "image": "woman-cardigan-front.png",
+  "small_image": "woman-cardigan-front-160.png",
+  "view": "front",
+  "person": "Woman, long-sleeved cardigan and trousers",
+  "width": 387,
+  "height": 900,
+  "small_width": 69,
+  "small_height": 160,
+  "coordinates": "fractions of the picture: x of the width from the left, y of the height from the top; the same fractions fit the small picture",
+  "sides": "left and right are the person's own sides; in this front view the person's right side is on the left of the picture",
+  "joints_from": "the avatar's skeleton after posing: shoulder = upper arm bone start, elbow = forearm bone start, wrist = hand bone start, forearm = halfway between elbow and wrist, hand = halfway from the wrist to the last joint of the middle finger",
+  "source": "Microsoft Rocketbox avatar Female_Adult_14 (MIT licence), https://github.com/microsoft/Microsoft-Rocketbox; posed and rendered for this app",
+  "joints": {
+    "left": {
+      "shoulder": {
+        "x": 0.7185,
+        "y": 0.2171
+      },
+      "elbow": {
+        "x": 0.7693,
+        "y": 0.3549
+      },
+      "forearm": {
+        "x": 0.8145,
+        "y": 0.4181
+      },
+      "wrist": {
+        "x": 0.8598,
+        "y": 0.4814
+      },
+      "hand": {
+        "x": 0.885,
+        "y": 0.5245
+      }
+    },
+    "right": {
+      "shoulder": {
+        "x": 0.2815,
+        "y": 0.2171
+      },
+      "elbow": {
+        "x": 0.2307,
+        "y": 0.3549
+      },
+      "forearm": {
+        "x": 0.1855,
+        "y": 0.4181
+      },
+      "wrist": {
+        "x": 0.1402,
+        "y": 0.4814
+      },
+      "hand": {
+        "x": 0.115,
+        "y": 0.5245
+      }
+    }
+  }
+}

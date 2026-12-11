@@ -1,0 +1,94 @@
+/* The simpler patient page (?view=simple): large, readable type and plenty of room. One card per joint
+   in frosted glass with each movement's newest number, its normal, the change since last visit and the
+   word; the body, the cards and the chart side by side; the full sheet behind a disclosure. Logical properties throughout. */
+
+.sp { max-width: var(--container); margin: 0 auto; padding: var(--space-lg) var(--gutter) var(--space-3xl); font-size: 1.0625rem; line-height: 1.55; }
+
+/* ---------- Head: who, one plain line, one big action ---------- */
+.sp-head { display: grid; justify-items: start; gap: var(--space-xs); margin-bottom: var(--space-xl); }
+.sp-name-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2xs) var(--space-md); }
+.sp-title { font-size: var(--text-3xl); letter-spacing: var(--tracking-display); line-height: 1.08; }
+.sp-sum { max-width: 52ch; font-size: var(--text-lg); line-height: 1.45; color: var(--color-ink); }
+.sp-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-xl); margin-top: var(--space-md); }
+.sp .button.sp-start { min-height: 56px; padding: 0 var(--space-xl); font-size: var(--text-lg); }
+.sp-more { display: flex; flex-wrap: wrap; gap: var(--space-sm) var(--space-lg); }
+.sp-more .pp-link { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--text-md); }
+
+/* ---------- The type and side switches, small, above the cards ---------- */
+.sp-switches { display: flex; flex-wrap: wrap; gap: var(--space-sm) var(--space-xl); margin-bottom: var(--space-lg); }
+
+/* ---------- The body, the cards and the chart side by side ---------- */
+.sp-main { display: grid; grid-template-columns: 180px minmax(0, 1fr) minmax(0, 1.15fr); gap: var(--space-xl); align-items: start; }
+.sp-body { position: sticky; top: var(--space-lg); }
+.sp-body .bodymap { max-width: 180px; margin-inline: auto; }
+/* The chart stays in view while the cards scroll beside it. */
+.sp-main > .sp-progress-box { position: sticky; top: var(--space-lg); }
+
+/* The chart: always open, as wide as the page allows. */
+.sp-progress-box { min-width: 0; scroll-margin-top: var(--space-lg); }
+.sp-progress {
+  padding: var(--space-md) var(--space-lg) var(--space-sm);
+  background: var(--glass); -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.35); backdrop-filter: blur(var(--glass-blur)) saturate(1.35);
+  border-radius: var(--radius-card); box-shadow: var(--glass-hi), var(--shadow-card);
+}
+.sp-progress:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.sp-progress-pick { max-width: 22rem; margin-bottom: var(--space-sm); }
+.sp-body-note { margin-top: var(--space-xs); text-align: center; font-size: var(--text-sm); color: var(--color-muted); }
+
+/* ---------- One card per joint ---------- */
+.sp-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); align-items: start; }
+.sp-card {
+  padding: var(--space-md) var(--space-lg) var(--space-xs); scroll-margin-top: var(--space-lg);
+  background: var(--glass); -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.35); backdrop-filter: blur(var(--glass-blur)) saturate(1.35);
+  border-radius: var(--radius-card); box-shadow: var(--glass-hi), var(--shadow-card); transition: box-shadow var(--dur-short) var(--ease-out);
+}
+.sp-card.is-picked { box-shadow: var(--glass-hi), 0 0 0 2px var(--color-accent), var(--shadow-card); }
+.sp-card:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.sp-card-h { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); padding-bottom: var(--space-xs); border-bottom: var(--rule-hair) solid var(--color-seam); }
+.sp-card-h h2 { font-size: var(--text-xl); }
+.sp-rows { list-style: none; margin: 0; padding: 0; }
+.sp-rows > li + li { border-top: var(--rule-hair) solid var(--color-seam); }
+
+/* A movement: the name and the word on top, today's number large with the change beside it, normal small. */
+.sp-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name word' 'value change' 'normal change';
+  align-items: center; gap: var(--space-3xs) var(--space-md); width: calc(100% + 2 * var(--space-xs)); margin-inline: calc(-1 * var(--space-xs));
+  padding: var(--space-sm) var(--space-xs); border: 0; border-radius: var(--radius-inner); background: none; color: var(--color-ink);
+  font: inherit; text-align: start; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out);
+}
+.sp-row:hover { background: var(--color-inner); }
+.sp-row:active { background: var(--color-accent-soft); }
+.sp-row:focus-visible { outline-offset: -2px; }
+.sp-row[aria-pressed='true'] { background: var(--color-accent-soft); --color-muted: var(--color-ink-2); }
+.sp-row.is-empty { cursor: default; }
+.sp-row.is-empty:hover { background: none; }
+.sp-name { grid-area: name; font-weight: 500; }
+.sp-word { grid-area: word; justify-self: end; }
+.sp-value { grid-area: value; font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 500; line-height: 1.1; letter-spacing: var(--tracking-head); }
+.sp-value .pp-n { font-size: inherit; font-weight: inherit; }
+.sp-change { grid-area: change; justify-self: end; font-size: var(--text-sm); font-weight: 500; color: var(--color-ink-2); text-align: end; }
+.sp-normal { grid-area: normal; font-size: var(--text-sm); color: var(--color-muted); }
+.sp-none { grid-area: value; color: var(--color-muted); }
+
+
+/* ---------- The full sheet, behind its disclosure ---------- */
+.sp-all > .pp-sheet-box { margin-top: var(--space-md); }
+
+/* ---------- Narrow screens: the chart first, then the body small, then the cards ---------- */
+/* Tablets: the chart across the top, the body beside the cards under it. */
+@media (max-width: 1100px) {
+  .sp-main { grid-template-columns: 180px minmax(0, 1fr); }
+  .sp-main > .sp-progress-box { grid-column: 1 / -1; position: static; order: -1; }
+}
+@media (max-width: 760px) {
+  .sp-main { grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); }
+  .sp-body { position: static; }
+  .sp-body .bodymap { max-width: 150px; }
+  .sp-progress { padding-inline: var(--space-md); }
+}
+@media (max-width: 480px) {
+  .sp { padding-top: var(--space-md); }
+  .sp-acts { width: 100%; }
+  .sp .button.sp-start { flex: 1 1 100%; }
+  .sp-card { padding-inline: var(--space-md); }
+}

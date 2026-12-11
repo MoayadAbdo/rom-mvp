@@ -1,20 +1,23 @@
 // Builds web/public/guide3d/person.glb from a Microsoft Rocketbox avatar (MIT licence).
-// Local helper, run once by hand:
-//   node convert-model.mjs <avatar dir with Male_Adult_01.fbx and m002_*_color.tga> <out.glb> [debug dir]
+// Local helper, run once by hand (needs cwebp for the textures: brew install webp):
+//   node convert-model.mjs <avatar dir> <out.glb> [debug dir]
 //   node convert-model.mjs <avatar dir> <out.glb> --textured <texture dir>
-//     keeps the photo textures: body and head side by side in one picture (skin.png, 2048×1024),
-//     the hair cards and lashes as a second mesh with their see-through texture (hair.png, 512)
-// Source files: github.com/microsoft/Microsoft-Rocketbox, Assets/Avatars/Adults/Male_Adult_01
-// (Export/Male_Adult_01.fbx, Textures/m002_body_color.tga, Textures/m002_head_color.tga).
+//     also writes the photo textures (see textures.mjs): skin, normal and surface atlases with the
+//     body and head side by side, and the hair cards' see-through texture if the avatar has them
+// The avatar dir is named after the avatar and holds <name>.fbx and <prefix>_{body,head}_*.tga
+// (github.com/microsoft/Microsoft-Rocketbox, Assets/Avatars/.../<name>: Export/ and Textures/).
+// The app uses Professions/Sports_Male_04; avatars.mjs holds each avatar's part colour rules.
 // The debug dir gets part maps over the textures, to check the colour rules by eye.
 // What it does:
-// - keeps the high-detail body mesh, drops the hair cards (the hair is painted on the scalp too)
+// - keeps the high-detail body mesh; the hair cards and lashes become a second mesh (textured only)
 // - folds the face bones into the head bone (the guide never moves the face)
-// - replaces the photo textures with flat colours per part (skin, shirt, shorts, shoes, hair),
-//   stored as vertex colours; the app maps them to its own palette
-// - stores the model in metres, with small vertex formats (no textures, no compression needed)
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
-import { join } from 'node:path'
+// - stores flat colours per part (skin, shirt, shorts, shoes, hair) as vertex colours, for when
+//   the textures don't load; the app maps them to its own palette
+// - stores the model in metres, with small vertex formats
+import { readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { basename, join } from 'node:path'
+import { BODY_RULES, headPart, PARTS, skinShare } from './avatars.mjs'
+import { writeTextures } from './textures.mjs'
 import { readTga, shrink, writePng } from './tga.mjs'
 
 // three's loaders expect a browser; the FBX parse only needs these stubs (textures are not loaded).
@@ -38,18 +41,13 @@ const texturedAt = args.indexOf('--textured')
 const textureDir = texturedAt >= 0 ? args[texturedAt + 1] : null
 const [dir, out, debugDir] = texturedAt >= 0 ? [args[0], args[1], null] : args
 
-/** Key colours per part; the app recolours them (src/guide3d/palette.ts must use the same keys). */
-const PARTS = {
-  skin: [200, 160, 140],
-  shirt: [230, 230, 230],
-  shorts: [190, 170, 120],
-  shoe: [90, 90, 90],
-  sole: [250, 250, 250],
-  hair: [60, 40, 30],
-  eye: [20, 20, 20],
-}
+const name = basename(dir)
+const prefix = readdirSync(dir).map((f) => f.match(/^(\w+)_body_color\.tga$/)?.[1]).find(Boolean)
+if (!prefix) throw new Error(`no <prefix>_body_color.tga in ${dir}`)
+const bodyPart = BODY_RULES[name]
+if (!bodyPart) throw new Error(`no part colour rules for ${name} in avatars.mjs`)
 
-const fbxBuf = readFileSync(join(dir, 'Male_Adult_01.fbx'))
+const fbxBuf = readFileSync(join(dir, `${name}.fbx`))
 const root = new FBXLoader().parse(fbxBuf.buffer.slice(fbxBuf.byteOffset, fbxBuf.byteOffset + fbxBuf.byteLength), '')
 root.updateMatrixWorld(true)
 let mesh = null
@@ -59,8 +57,8 @@ root.traverse((o) => {
 if (!mesh) throw new Error('no hipoly skinned mesh')
 
 const tex = {
-  body: shrink(readTga(readFileSync(join(dir, 'm002_body_color.tga'))), 4),
-  head: shrink(readTga(readFileSync(join(dir, 'm002_head_color.tga'))), 4),
+  body: shrink(readTga(readFileSync(join(dir, `${prefix}_body_color.tga`))), 4),
+  head: shrink(readTga(readFileSync(join(dir, `${prefix}_head_color.tga`))), 4),
 }
 
 /** Average colour around a UV point (3×3 texels at 512 px). FBX UVs have v = 0 at the bottom. */
@@ -80,54 +78,6 @@ function sample(img, u, v) {
       n++
     }
   return s.map((c) => c / n / 255)
-}
-
-function hsv([r, g, b]) {
-  const max = Math.max(r, g, b)
-  const min = Math.min(r, g, b)
-  const d = max - min
-  let h = 0
-  if (d > 0) {
-    if (max === r) h = ((g - b) / d) % 6
-    else if (max === g) h = (b - r) / d + 2
-    else h = (r - g) / d + 4
-    h *= 60
-    if (h < 0) h += 360
-  }
-  return { h, s: max === 0 ? 0 : d / max, v: max }
-}
-
-/** Torso texture: the shirt is the middle column of the body texture (u, v with v up). */
-const inShirtColumn = (u, v) => u > 0.31 && u < 0.69 && v > 0.12
-
-/** Body parts by colour, and by height for the shoes (their texture islands touch the shirt's). */
-function bodyPart(rgb, u, v, height) {
-  const { h, s, v: val } = hsv(rgb)
-  const skinLike = s > 0.25 && (h < 32 || h > 340)
-  if (height < 0.025 && !skinLike) return 'sole'
-  if (height < 0.14 && !skinLike) return val > 0.85 && s < 0.08 ? 'sole' : 'shoe'
-  if (inShirtColumn(u, v)) return 'shirt'
-  if (s < 0.22) return 'shirt' // sleeves and collar: white with brown stripes
-  if (h >= 32 && h < 70) return 'shorts'
-  return 'skin'
-}
-
-/** 255 for skin, 0 for hair, smooth in between (hair is dark and a little saturated). */
-function skinShare(rgb) {
-  const { s, v } = hsv(rgb)
-  const t = Math.max(0, Math.min(1, (v - 0.3) / 0.14))
-  const hair = s > 0.15 ? 1 - t * t * (3 - 2 * t) : 0
-  return Math.round(255 * (1 - hair))
-}
-
-/** Head parts: eyeballs by distance from the eye bones, hair by colour (it is painted on the scalp). */
-function headPart(rgb, u, v, _height, eyeDistance) {
-  const { s, v: val } = hsv(rgb)
-  if (eyeDistance < 0.016) return 'eye'
-  // the inside of the mouth sits in the bottom-left corner of the head texture, dark red
-  if (v < 0.42 && u < 0.4 && val < 0.5) return 'eye'
-  if (val < 0.36 && s > 0.2) return 'hair'
-  return 'skin'
 }
 
 const eyes = ['Bip01_LEye', 'Bip01_REye'].map((n) => new THREE.Vector3().setFromMatrixPosition(root.getObjectByName(n).matrixWorld).multiplyScalar(0.01))
@@ -266,7 +216,7 @@ scene.add(person)
 scene.updateMatrixWorld(true)
 const skeleton = new THREE.Skeleton(kept.map((i) => bones[i]), boneInverses)
 person.bind(skeleton, new THREE.Matrix4())
-if (textureDir) {
+if (textureDir && hair.pos.length) {
   const hg = new THREE.BufferGeometry()
   hg.setAttribute('position', new THREE.Float32BufferAttribute(hair.pos, 3))
   hg.setAttribute('normal', new THREE.Float32BufferAttribute(hair.nor, 3))
@@ -278,8 +228,8 @@ if (textureDir) {
   scene.add(hairMesh)
   hairMesh.bind(skeleton, new THREE.Matrix4())
   console.log('hair triangles', hair.pos.length / 9)
-  writeTextures(textureDir)
 }
+if (textureDir) writeTextures(textureDir, { dir, prefix })
 
 const glb = await new GLTFExporter().parseAsync(scene, { binary: true })
 writeFileSync(out, Buffer.from(glb))
@@ -288,7 +238,7 @@ console.log('wrote', out, (glb.byteLength / 1024).toFixed(0), 'KB, bones', kept.
 if (debugDir) {
   // Part map over the body texture, to check the colour rules by eye.
   mkdirSync(debugDir, { recursive: true })
-  for (const [name, img, rule] of [['body', tex.body, bodyPart], ['head', tex.head, headPart]]) {
+  for (const [part, img, rule] of [['body', tex.body, bodyPart], ['head', tex.head, headPart]]) {
     const map = { width: img.width, height: img.height, data: new Uint8Array(img.data.length) }
     for (let y = 0; y < img.height; y++)
       for (let x = 0; x < img.width; x++) {
@@ -297,22 +247,6 @@ if (debugDir) {
         const c = rgb[0] + rgb[1] + rgb[2] < 0.06 ? [0, 0, 0] : PARTS[rule(rgb, x / img.width, 1 - y / img.height, 1, 1)]
         map.data.set([...c, 255], o)
       }
-    writeFileSync(join(debugDir, `parts-${name}.png`), writePng(map, false))
+    writeFileSync(join(debugDir, `parts-${part}.png`), writePng(map, false))
   }
-}
-
-/** The photo textures for the textured model: skin.png (body | head) and hair.png (see-through). */
-function writeTextures(at) {
-  mkdirSync(at, { recursive: true })
-  const half = (name) => shrink(readTga(readFileSync(join(dir, `m002_${name}_color.tga`))), 2)
-  const body = half('body')
-  const head = half('head')
-  const skin = { width: body.width * 2, height: body.height, data: new Uint8Array(body.width * 2 * body.height * 4) }
-  for (let y = 0; y < body.height; y++) {
-    skin.data.set(body.data.subarray(y * body.width * 4, (y + 1) * body.width * 4), y * skin.width * 4)
-    skin.data.set(head.data.subarray(y * head.width * 4, (y + 1) * head.width * 4), (y * skin.width + body.width) * 4)
-  }
-  writeFileSync(join(at, 'skin.png'), writePng(skin, false))
-  writeFileSync(join(at, 'hair.png'), writePng(shrink(readTga(readFileSync(join(dir, 'm002_opacity_color.tga'))), 4), true))
-  console.log('wrote textures to', at)
 }

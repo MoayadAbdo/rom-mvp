@@ -1,7 +1,5 @@
 import {
-  BoxGeometry,
   BufferGeometry,
-  CanvasTexture,
   CylinderGeometry,
   Group,
   Line,
@@ -10,34 +8,16 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   type Object3D,
-  PlaneGeometry,
   Vector3,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { COLORS } from './palette'
 
 const matte = (color: string) => new MeshStandardMaterial({ color, roughness: 0.9, metalness: 0 })
-
-/** Soft round shadow on the floor, so the person stands on something without drawing a floor. */
-export function floorShadow(width: number, depth: number): Mesh {
-  const size = 64
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = size
-  const ctx = canvas.getContext('2d')!
-  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
-  g.addColorStop(0, 'rgba(21, 34, 48, 0.22)')
-  g.addColorStop(0.55, 'rgba(21, 34, 48, 0.09)')
-  g.addColorStop(1, 'rgba(21, 34, 48, 0)')
-  ctx.fillStyle = g
-  ctx.fillRect(0, 0, size, size)
-  const shadow = new Mesh(
-    new PlaneGeometry(width, depth),
-    new MeshBasicMaterial({ map: new CanvasTexture(canvas), transparent: true, depthWrite: false }),
-  )
-  shadow.rotation.x = -Math.PI / 2
-  shadow.position.y = 0.002
-  return shadow
-}
+/** Laminate and powder-coated steel: a soft sheen, like clinic furniture. */
+const satin = (color: string) => new MeshStandardMaterial({ color, roughness: 0.55, metalness: 0 })
+const rounded = (w: number, h: number, d: number, r: number) => new RoundedBoxGeometry(w, h, d, 3, r)
+const tube = (height: number, radius: number) => new CylinderGeometry(radius, radius, height, 16)
 
 export interface Box {
   minX: number
@@ -52,12 +32,12 @@ export function table(topY: number, box: Box): Group {
   const thick = 0.03
   const w = box.maxX - box.minX
   const d = box.maxZ - box.minZ
-  const top = new Mesh(new BoxGeometry(w, thick, d), matte(COLORS.tableTop))
+  const top = new Mesh(rounded(w, thick, d, 0.012), satin(COLORS.tableTop))
   top.position.set((box.minX + box.maxX) / 2, topY - thick / 2, (box.minZ + box.maxZ) / 2)
   group.add(top)
   const legHeight = topY - thick
-  const leg = new BoxGeometry(0.035, legHeight, 0.035)
-  const legMat = matte(COLORS.tableSide)
+  const leg = tube(legHeight, 0.017)
+  const legMat = satin(COLORS.tableSide)
   for (const x of [box.minX + 0.05, box.maxX - 0.05])
     for (const z of [box.minZ + 0.05, box.maxZ - 0.05]) {
       const m = new Mesh(leg, legMat)
@@ -70,13 +50,13 @@ export function table(topY: number, box: Box): Group {
 /** Plain chair: seat top at seatY centred on (x, z), back behind. */
 export function chair(seatY: number, x: number, z: number): Group {
   const group = new Group()
-  const mat = matte(COLORS.chair)
-  const seat = new Mesh(new BoxGeometry(0.44, 0.04, 0.42), mat)
+  const mat = satin(COLORS.chair)
+  const seat = new Mesh(rounded(0.44, 0.04, 0.42, 0.015), mat)
   seat.position.set(x, seatY - 0.02, z)
-  const back = new Mesh(new BoxGeometry(0.42, 0.42, 0.03), mat)
+  const back = new Mesh(rounded(0.42, 0.42, 0.03, 0.012), mat)
   back.position.set(x, seatY + 0.26, z - 0.2)
   group.add(seat, back)
-  const leg = new BoxGeometry(0.03, seatY - 0.04, 0.03)
+  const leg = tube(seatY - 0.04, 0.014)
   for (const dx of [-0.19, 0.19])
     for (const dz of [-0.18, 0.18]) {
       const m = new Mesh(leg, mat)

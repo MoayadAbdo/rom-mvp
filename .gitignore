@@ -6,3 +6,5 @@ testdata
 tools/out
 .DS_Store
 web/public/models
+
+__pycache__/

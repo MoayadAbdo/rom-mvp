@@ -1,23 +1,12 @@
-import {
-  DirectionalLight,
-  Group,
-  HemisphereLight,
-  NeutralToneMapping,
-  Object3D,
-  PerspectiveCamera,
-  PMREMGenerator,
-  type Texture,
-  Scene,
-  Vector3,
-  WebGLRenderer,
-} from 'three'
+import { Group, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { type ArmAngles, blendAngles } from '../features/guide3d/armPose'
 import { clampReading, demoKeyframes, FIGURE_MOTION } from '../features/guide3d/figureMotion'
 import { fitPoints } from '../features/guide3d/fit'
 import { SETUPS, viewDirection } from '../features/guide3d/setups'
+import { ContactShadow } from './contactShadow'
 import { framePoints } from './framing'
+import { StudioLights } from './lighting'
 import { createPerson, type Person, type PersonTemplate } from './person'
 import { poseView } from './posePerson'
 import { disposeTree } from './props'
@@ -71,8 +60,8 @@ export class GuideScene {
   private readonly person: Person
   private readonly rig: Rig
   private readonly arcs = new Group()
-  /** Soft light from a plain room all around, so skin and cloth shade the way they do indoors. */
-  private readonly room: Texture
+  private readonly lights: StudioLights
+  private readonly floor = new ContactShadow()
   private stage: Stage | null = null
   private view: GuideView | null = null
   private keys: ArmAngles[] = []
@@ -85,24 +74,12 @@ export class GuideScene {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     this.renderer.setClearColor(0x000000, 0)
     this.renderer.toneMapping = NeutralToneMapping
+    this.renderer.shadowMap.enabled = true
+    this.renderer.shadowMap.type = PCFShadowMap
     this.person = createPerson(template)
     this.rig = new Rig(this.person.root)
-    this.scene.add(this.person.root, this.arcs, this.camera)
-    const pmrem = new PMREMGenerator(this.renderer)
-    const roomScene = new RoomEnvironment()
-    this.room = pmrem.fromScene(roomScene, 0.04).texture
-    roomScene.dispose()
-    pmrem.dispose()
-    this.scene.environment = this.room
-    this.scene.environmentIntensity = 0.75
-    this.scene.add(new HemisphereLight('#ffffff', '#aab3b0', 0.7))
-    // key light rides with the viewer, from above and to the left, so the figure reads from any angle
-    const key = new DirectionalLight('#ffffff', 1.5)
-    const keyTarget = new Object3D()
-    key.position.set(-1.2, 2, 1.5)
-    keyTarget.position.set(0, 0, -3)
-    key.target = keyTarget
-    this.camera.add(key, keyTarget)
+    this.scene.add(this.person.root, this.arcs, this.camera, this.floor.group)
+    this.lights = new StudioLights(this.renderer, this.scene, this.camera)
     this.controls = new OrbitControls(this.camera, canvas)
     this.controls.enableZoom = false
     this.controls.enablePan = false
@@ -159,7 +136,8 @@ export class GuideScene {
     this.removeStage()
     disposeTree(this.arcs)
     this.person.dispose()
-    this.room.dispose()
+    this.lights.dispose()
+    this.floor.dispose()
     this.renderer.dispose()
     this.renderer.forceContextLoss()
   }
@@ -183,6 +161,7 @@ export class GuideScene {
     const { delay, duration } = timing(view.mode, this.keys.length)
     const t = this.options.reducedMotion || duration === 0 ? 1 : Math.max(0, Math.min(1, (now - this.started - delay) / duration))
     poseView(this.rig, view, this.anglesAt(ease(t)))
+    this.floor.update(this.renderer, this.scene, [this.arcs])
     this.renderer.render(this.scene, this.camera)
     this.placeLabel()
     if (t < 1) this.requestDraw()
@@ -216,6 +195,9 @@ export class GuideScene {
     this.camera.far = fit.distance * 4
     this.camera.updateProjectionMatrix()
     this.controls.update()
+    // shadows cover what is in the picture, with some room for things just outside it casting in
+    const halfHeight = fit.distance * Math.tan((FOV * Math.PI) / 360)
+    this.lights.frame(fit.distance, halfHeight * Math.hypot(1, this.aspect) * 1.3)
   }
 
   private placeLabel() {

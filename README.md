@@ -27,7 +27,7 @@ Open http://localhost:5173 and allow the camera. Stand side-on, 1.5–2 m away, 
 
 - RTMPose-m and RTMDet-nano (OpenMMLab, Apache-2.0), the default. Downloaded at build time by `web/scripts/fetch-models.sh`, which checks each file's checksum.
 - MediaPipe Pose Landmarker (Google, Apache-2.0), in the model menu (`?engine=mediapipe-heavy`)
-- 3D guide person: Microsoft Rocketbox avatar Male_Adult_01 (MIT), simplified to `web/public/guide3d/person.glb` by `tools/guide3d/convert-model.mjs`; credits in `web/public/guide3d/CREDITS.md`
+- 3D guide person: Microsoft Rocketbox avatar Sports_Male_04 (MIT), converted to `web/public/guide3d/person.glb` and its textures by `tools/guide3d/convert-model.mjs`; credits in `web/public/guide3d/CREDITS.md`
 
 ## Accuracy so far
 

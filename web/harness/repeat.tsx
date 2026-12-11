@@ -6,7 +6,9 @@ import { HandLandmarker } from '@mediapipe/tasks-vision'
 import * as ort from 'onnxruntime-web'
 import { createRoot } from 'react-dom/client'
 import '../src/index.css'
+import { onDeviceDeps } from '../src/app/deps'
 import Root from '../src/Root'
+import '../src/records.css'
 
 const q = new URLSearchParams(location.search)
 const name = q.get('name') ?? 'repeat'
@@ -38,7 +40,8 @@ async function until(test: () => boolean, ms: number) {
 }
 
 async function main() {
-  createRoot(document.getElementById('root')!).render(<Root />)
+  if (!location.hash) history.replaceState(null, '', `${location.pathname}${location.search}#/measure`)
+  createRoot(document.getElementById('root')!).render(<Root deps={onDeviceDeps()} />)
   const rows = []
   for (let i = 0; i < rounds; i++) {
     const joint = ORDER[i % ORDER.length]
@@ -50,7 +53,7 @@ async function main() {
     }
     const t0 = performance.now()
     button.click()
-    const ready = await until(() => /failed to load/i.test(text()) || (!/Loading( hand)? model/i.test(text()) && !/Loading models/i.test(text()) && document.querySelector('.back') !== null), 90000)
+    const ready = await until(() => /failed to load/i.test(text()) || (!/Loading( hand)? model/i.test(text()) && !/Loading models/i.test(text()) && document.querySelector('.page-head button') !== null), 90000)
     const failed = /failed to load/i.test(text())
     await wait(2500) // let it run on camera frames
     rows.push({
@@ -63,7 +66,7 @@ async function main() {
       heapMB: Math.round(((performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0) / 1e6),
       error: failed ? (text().match(/[^\n]*failed to load[^\n]*/i)?.[0] ?? 'failed') : null,
     })
-    document.querySelector<HTMLButtonElement>('.back')?.click()
+    document.querySelector<HTMLButtonElement>('.page-head button')?.click()
     await wait(800)
   }
   await fetch(`http://127.0.0.1:5199/results/${name}`, { method: 'POST', body: JSON.stringify({ data: rows }) })

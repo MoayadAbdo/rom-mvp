@@ -1,0 +1,29 @@
+/* Hallmark · switch: the owner's deep palette, on only with ?palette=deep (html.palette-deep, src/features/display/displaySwitches.ts)
+ * his colours: #F4F4F4 ground, #0C2B4E deep navy for text and the primary pill, #1D546C teal for picked, today, focus and the patient's chart line, #1A3D64 for Normal
+ * one added warm colour for Limited, a muted amber (#87561A words on #F7EAD6, #C08A3E dots); every pairing checked in .hallmark/checks/contrast_blues.py */
+:root.palette-deep {
+  --color-bone: #F4F4F4; --color-pale-sage: #DCE6EF; --color-sage: #1A3D64; --color-gold: #C08A3E;
+  --color-paper: #F4F4F4; --color-paper-2: #FFFFFF; --color-paper-3: #EAEBEC;
+  --color-ink: #0C2B4E; --color-ink-2: #1A3D64; --color-muted: #4B5D6F;
+  --color-rule: #DADDE0; --color-rule-2: #BCC4CC; --color-field: #7A8794; --color-track: #E1E4E7; --color-past: #7E8B97;
+  --color-shade: #0C2B4E;
+  --color-seam: #0C2B4E14; --color-inner: #1D546C0D; --color-ghost-edge: #0C2B4E29; --color-ghost-edge-hover: #0C2B4E40;
+  --color-wash-sage: #1D546C12; --color-wash-gold: #1A3D640D; --color-wash-0: #F4F4F400;
+  --color-primary: #0C2B4E; --color-primary-hover: #1A3D64;
+  --color-accent: #1D546C; --color-accent-hover: #164558; --color-accent-edge: #164558; --color-accent-deep: #1D546C;
+  --color-accent-soft: #1D546C1F; --color-accent-row: #1D546C38; --color-accent-ring: #1D546C33; --color-accent-ink: #FFFFFF; --color-focus: #1D546C;
+  --color-cool: #1D546C; --color-cool-soft: #1D546C1F;
+  --color-ok: #1A3D64; --color-ok-soft: #DCE6EF; --color-ok-edge: #B9C9D8; --color-ok-mark: #1A3D64;
+  --color-bad: #87561A; --color-bad-soft: #F7EAD6; --color-bad-edge: #E2C397; --color-bad-mark: #C08A3E;
+  --color-error: #87561A; --color-success: #1A3D64;
+  --color-day-ink: #0C2B4E; --color-day-muted: #1A3D64; --color-fog: #F4F4F4;
+  --color-camera: #0C2B4E; --color-scrim: #0C2B4EBD;
+  --glass-bar: #F4F4F4C7;
+  --glass-hi: inset 0 1px 0 #FFFFFF, inset 0 0 0 1px #0C2B4E12;
+  --shadow-card: 0 1px 2px #0C2B4E0D, 0 28px 56px -30px #0C2B4E52;
+  --shadow-pill: inset 0 1px 0 #FFFFFF30, 0 1px 2px #0C2B4E2E;
+  --shadow-sheet: 0 0 0 1px #0C2B4E12, 0 24px 48px -24px #0C2B4E40;
+}
+/* The primary pill in deep navy; teal stays for what is picked, today and focused. */
+html.palette-deep .button.primary, html.palette-deep .pp-btn.main, html.palette-deep .accuracy button.primary { background: var(--color-primary); }
+html.palette-deep .button.primary:hover:not(:disabled), html.palette-deep .pp-btn.main:hover { background: var(--color-primary-hover); }

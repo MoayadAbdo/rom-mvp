@@ -1,0 +1,60 @@
+{
+  "image": "man-shirt-back.png",
+  "small_image": "man-shirt-back-160.png",
+  "view": "back",
+  "person": "Man, shirt with rolled sleeves and trousers",
+  "width": 417,
+  "height": 900,
+  "small_width": 74,
+  "small_height": 160,
+  "coordinates": "fractions of the picture: x of the width from the left, y of the height from the top; the same fractions fit the small picture",
+  "sides": "left and right are the person's own sides; in this back view the person's right side is on the right of the picture",
+  "joints_from": "the avatar's skeleton after posing: shoulder = upper arm bone start, elbow = forearm bone start, wrist = hand bone start, forearm = halfway between elbow and wrist, hand = halfway from the wrist to the last joint of the middle finger",
+  "source": "Microsoft Rocketbox avatar Male_Adult_08 (MIT licence), https://github.com/microsoft/Microsoft-Rocketbox; posed and rendered for this app",
+  "joints": {
+    "left": {
+      "shoulder": {
+        "x": 0.2612,
+        "y": 0.2276
+      },
+      "elbow": {
+        "x": 0.2099,
+        "y": 0.3777
+      },
+      "forearm": {
+        "x": 0.1648,
+        "y": 0.4465
+      },
+      "wrist": {
+        "x": 0.1198,
+        "y": 0.5152
+      },
+      "hand": {
+        "x": 0.0967,
+        "y": 0.5548
+      }
+    },
+    "right": {
+      "shoulder": {
+        "x": 0.7388,
+        "y": 0.2276
+      },
+      "elbow": {
+        "x": 0.7901,
+        "y": 0.3777
+      },
+      "forearm": {
+        "x": 0.8352,
+        "y": 0.4465
+      },
+      "wrist": {
+        "x": 0.8802,
+        "y": 0.5152
+      },
+      "hand": {
+        "x": 0.9033,
+        "y": 0.5548
+      }
+    }
+  }
+}

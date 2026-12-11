@@ -8,7 +8,7 @@ Browser app that measures joint angles with a camera. Goal: find out how accurat
 - App: browser only, React + Vite + TypeScript
 - Models: MediaPipe Tasks Vision (Pose and Hands), run in the browser
 - Devices: laptop, phone, tablet (front/back camera switch)
-- Scope: one live scan, nothing saved, nothing sent to a server
+- Scope: live scans; since 2026-12-03 patients and readings are kept in this browser only (prototype, see "Product design and records"), nothing sent to a server
 - Joints: shoulder, elbow, wrist, fingers (each has its own setup screen)
 - Screen: live angle + skeleton overlay + camera-position check
 - No goniometer yet: check accuracy with a phone level app, known-angle wedges, or a cheap plastic goniometer later
@@ -279,6 +279,7 @@ The flat stick figures are replaced by a 3D person (`Guide3D`) in the demo over 
 - Forearm, fingers and thumb (2026-12-04): every finger and thumb joint is posed exactly (`features/guide3d/handPose.ts`; the bones' own axes run along them). Forearm turning: seated, elbow at the side, fist pointing at the phone 60–90 cm away, thumb up at 0; the arc follows the thumb about the forearm. Fingers, phone 30–60 cm in front on the table: index and middle with the forearm across the table, palm up, thumb edge toward the phone (the other forearm moves to the lap); ring and little with the elbow on the table, forearm up, little-finger edge toward the phone; only the measured finger is amber and bends (PIP takes the fingertip a little with it). Thumb: palm toward the phone, thumb out to the side, bending across and in front of the palm. Unit tested: each drawn bend equals the reading, the right edge faces the phone, both sides.
 - Photo textures (2026-12-04, he found the flat colours cheap-looking): the model's own skin, face, clothes and hair cards are back (`convert-model.mjs --textured`): model 324 KB, `skin.jpg` 472 KB (body | head, 2048×1024), `hair.png` 455 KB (512, see-through); 1.25 MB in all, loaded with three.js only when a guide shows. The amber highlight is mixed over the texture by a small shader change (`guide3d/skinMaterial.ts`), keeping its light and shade; soft room light (three's RoomEnvironment) shades skin and cloth. If the textures fail to load, the flat colours are used.
 - Mirror (2026-12-05): next to a mirrored camera preview (front camera) the guide is a mirror image too, done by posing the other arm seen from the mirrored side (mirroring the scene's coordinates broke the bone turning), so the person's right hand shows on the same side of the screen in both. Not right yet: the palm-up forearm turn slightly thins the elbow (the model has no forearm twist bone); fingers are low-detail; not yet looked at on a real phone or by the therapist.
+- Realistic look (2026-12-11, he found the 3D figures cheap-looking): avatar changed to Rocketbox Sports_Male_04 (same skeleton and bone positions; plain navy vest and white shorts, bare arms, reads as a clinic patient; no hair cards). Full-size textures as WebP: `skin.webp` 4096×2048 (848 KB), `normal.webp` 4096×2048 (671 KB), `surface.webp` (skin share + roughness, 33 KB), model 318 KB: 1.87 MB in all (was 1.26 MB). Physically based skin (`guide3d/skinMaterial.ts`: normal and roughness maps, sheen, light passing into skin past the shadow edge); studio light that rides with the viewer (`guide3d/lighting.ts`: warm key with soft shadows, cool fill, rim, dimmer room light); soft contact shadow under the person and furniture, drawn from below each frame (`guide3d/contactShadow.ts`); rounded satin furniture; amber highlight keeps 28% of the skin's own colour. The converter is split: `tools/guide3d/avatars.mjs` (part colour rules per avatar), `textures.mjs` (atlases, needs cwebp).
 ## Forearm rotation (2026-12-03)
 
 Idea: with the forearm pointing at the camera, the rotation happens in the picture, and the knuckle line (little-finger knuckle → index knuckle) turns like the pencil in the textbook's pencil method. Reading = its angle from straight up.
@@ -379,6 +380,70 @@ All joints pooled, clips: start 72% finished, 6.1° median, 71% under 9°; end 3
 - Getting end poses under 9° likely needs the hand model fine-tuned on side views of bent fingers (out of scope here).
 
 Tools: `tools/score_finger_views.mjs` (FreiHAND by view, side, hiding, bend, score), `score_finger_coco.mjs`, `select_finger_clips.mjs`, `replay_fingers.mjs`, shared `freihand_fingers.mjs`, `agreement.mjs` (ICC); harness mode `fingerclips` (`set=finger-clips`).
+## Product design and records (2026-12-03, branch `design`)
+
+Therapist accounts, patients, sessions and readings over time, built as a local prototype: everything stays in this browser, nothing is sent anywhere, and sign-in is a clearly marked demo.
+
+### What other products do (public pages only)
+
+- DIGITS (digitsrehab.com): now sold mainly to researchers, hand only. Capture shows "Step 1 of 6", left/right hand status, a rest screen, skip, then results per hand. Its API compares angles with age/sex norms and flags low ones, exports FHIR, and stores only measurements (servers in Canada); pose detection runs on the device. Therapist screens aren't public.
+- Physitrack: webcam capture (coming soon) reports "ROM achieved vs target" and "ROM trends across sessions"; says no video is stored; separate AWS hosting per country (UAE, EU, UK, US).
+- Kinetisense: the same capture repeated each visit "on the same scale"; side-to-side difference shown to the patient.
+- Jane and Cliniko (physio notes): patient, then chart, then entries; entries are signed and locked, later changes are timestamped amendments; print/PDF for one entry or a date range, with a signature.
+- Taken from them: one row per movement with left and right side by side, the unaffected side as the reference, change since last time, repeat last session, a one-session report and a history report, plain privacy wording ("only the angles are saved"). Not copied: any look, text or colours.
+
+### Directions (`design-shots/direction-*.png`, mockups in `design-shots/directions/`)
+
+| | A. Recording form (picked) | B. Goniometer | C. Clinic chart |
+|---|---|---|---|
+| Idea | The paper ROM form: Left, Movement, Right, with bars growing away from the movement name | Each reading drawn as a protractor arc | Patient list always on the left, small trend charts, a session timeline |
+| Type | Serif names and headings, sans for the rest | One condensed, instrument-like face | System sans, compact |
+| Good | Therapists know the layout; left vs right and "limited" read at a glance; prints well; mirrors for Arabic | Memorable, the angle itself is the picture | Familiar from health record systems |
+| Weak | Plainer | Small wrist angles (18° vs 31°) are hard to compare; card-on-grey look | Looks like any dashboard |
+
+Bars in A are scaled to each movement's normal range, so a wrist and an elbow are equally readable.
+
+### What's built
+
+Flow: sign in (demo) → patients (search, add) → patient (latest reading per movement and side, change since last time, progress chart, sessions) → new session (AROM/PROM/AAROM, joint, movements, sides) → measuring (unchanged flow, one movement after another; camera starts only here) → session summary (saved automatically; degrees, normal range, side, limitation, left vs right, note) → report (all readings, printable, signature line).
+Also: edit or delete a patient, delete a session, "Repeat last session", "Measure without a patient" (old `?joint=` links still work, nothing saved).
+
+Rules (all unit tested):
+- Limited = end reading more than 10° short of the normal end, or the start more than 10° short of the normal start (an elbow that can't straighten). 10° because the camera's target is under 9° from a goniometer. No normal value (adduction) = no flag. The therapist can change any flag; the record says who set it.
+- With both sides, the side that isn't affected is measured first, as the reference.
+- Each reading keeps the normal range shown at the time and how it was measured (model, wrist setup).
+- Every record carries the therapist's id; every read and change compares it with the signed-in therapist. Another therapist's records act as not found (tests cover both directions).
+
+Code: records logic in `src/features/records/` (types, `RecordsStore` interface, `LocalRecordsStore` with the rules, `IndexedDbBackend`, `MemoryBackend`, `limitation`, `history`, `sessionPlan`, made-up `demoData`); demo sign-in in `src/features/auth/`; screens in `src/screens/`; record pieces in `src/components/records/`; the measuring panel split into `src/components/panel/`; all new words in `src/text/en.ts`; dependencies wired in `src/app/deps.ts`. Accessibility: AA contrast (checked), labelled fields, word badges (not colour alone), chart with a table view, focus outlines, 42–48 px buttons. Arabic: logical CSS properties throughout (checked with `dir=rtl`, `design-shots/check-rtl-profile-laptop.png`); degrees stay left-to-right.
+
+### Real backend and sign-in (proposal, nothing set up)
+
+Never our own passwords: use a hosted sign-in (OpenID Connect with PKCE), require MFA for therapists, and let the server or database decide whose records a request may touch, from the verified token, never from what the page sends.
+
+| | AWS: Cognito + API Gateway/Lambda + DynamoDB | Supabase: Postgres + Auth + row-level security | Google: Identity Platform + Firestore |
+|---|---|---|---|
+| Where data can live | UAE and Bahrain regions (Saudi announced) | EU, UK, US, Asia; no Middle East region | Doha, Dammam, Tel Aviv (check per service) |
+| Whose records | IAM condition on the user's id as the key, or a check in Lambda | Policy `owner_id = auth.uid()` in the database | Security rules on `ownerId` |
+| Health-data terms | AWS business associate agreement, no extra cost; these services are eligible | BAA + HIPAA add-on, only on Team plan ($599/month and up) | Google BAA covers Firestore and Identity Platform (not for storing the health data itself) |
+| Cost for a few clinics | A few dollars a month (Cognito: 10,000 users free) | $599+/month once health data is stored | A few dollars a month |
+| Work | Most: API, infrastructure code | Least: SQL policies and one client library | Middle |
+
+Recommendation: AWS in the region where the patients are (UAE or Bahrain), because health-data laws in the region can require local storage and only AWS and Google offer Middle East regions; AWS also has the agreement at no cost and the team knows it. Supabase is the fastest way to a pilot if hosting in the EU is allowed.
+
+To plug it in: a `HostedAuth` implementing `AuthProvider` (token from the provider's sign-in page), a `RemoteRecordsStore` implementing `RecordsStore` (calls the API with the token), and a sign-in button instead of the demo form; the screens don't change. The server repeats the owner checks `LocalRecordsStore` does today.
+
+### Before real patients
+
+- Legal: which law applies where the patients are (health data is "sensitive" in most of the region's data laws, some require it stored in-country), patient consent wording (camera use, what's kept), an agreement with the host, retention period, breach steps; ethics approval for the goniometer study; check whether the claims make it a medical device.
+- Hosting: the backend above, MFA, audit log (who opened or changed what), backups, export and delete for a patient, automatic sign-out on shared clinic devices, security review.
+- Product: sign and lock a session with amendments after; clinic accounts (more than one therapist per patient); Arabic table and Arabic voice; manual entry of goniometer readings; PROM/AAROM tested with the therapist's hands in view; offline app shell.
+
+### Risks
+
+- Demo records sit unencrypted in this browser; anyone on it can sign in with any name. Made-up patients only.
+- The 10° rule and the AAOS norms are a starting point, not validated; norms vary with age and sex.
+- Measuring was checked end to end only with still fake-camera pictures (surfer-close: start step skipped, end held).
+- Movement names, checks and spoken prompts are still English inside the movement files, outside `src/text/`.
 
 ## Angle formula
 

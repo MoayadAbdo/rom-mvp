@@ -1,0 +1,53 @@
+/* Saved: words first, then what changed as measured numbers, then the readings with their flags. */
+
+.summary .title { max-width: none; }
+.saved-title { display: flex; align-items: center; gap: var(--space-sm); }
+.saved-title svg { flex: none; display: block; }
+.summary-head { padding-bottom: var(--space-lg); border-bottom: var(--rule-hair) solid var(--color-seam); }
+.summary-head p { margin: var(--space-xs) 0 0; }
+.same-visit { font-size: var(--text-sm); color: var(--color-ink-2); }
+
+.headline { max-width: 760px; margin: var(--space-lg) 0 var(--space-sm); padding: var(--space-sm) var(--space-lg); border-radius: var(--radius-inner); background: var(--color-ghost); border: 0; box-shadow: inset 0 0 0 var(--rule-hair) var(--color-seam); line-height: 1.5; }
+.headline b { font-weight: 500; }
+.headline.good { background: var(--color-ok-soft); box-shadow: inset 0 0 0 var(--rule-hair) var(--color-ok-edge); }
+.headline.good b { color: var(--color-ok); font-weight: 600; }
+
+.change-list { max-width: 760px; padding: var(--space-md) var(--space-lg) var(--space-2xs); }
+.page .change-list h2 { font-size: var(--text-md); margin: 0 0 var(--space-xs); }
+.change-list table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.change-list th, .change-list td { text-align: start; font-weight: 400; padding: var(--space-sm) 0; border-top: var(--rule-hair) solid var(--color-rule); }
+.change-list th { font-weight: 500; font-size: var(--text-md); }
+.change-list td { padding-inline-start: var(--space-md); white-space: nowrap; }
+.change-list td.num { font-size: var(--text-sm); }
+.change-delta { font-weight: 500; text-align: end; }
+.change-list td.change-delta { text-align: end; font-family: var(--font-display); font-size: var(--text-md); }
+.change-list td.change-flag { text-align: end; width: 1%; }
+
+.summary-actions { margin: var(--space-lg) 0 var(--space-xs); }
+
+/* Wide screens: what changed on the start side, what to do next beside it, then the readings across. */
+@media screen and (min-width: 1000px) {
+  main.page.summary { display: grid; grid-template-columns: minmax(0, 760px) minmax(0, 1fr); column-gap: var(--space-2xl); align-content: start; }
+  .summary > * { grid-column: 1 / -1; }
+  .summary > .headline, .summary > .change-list { grid-column: 1; }
+  .summary > .summary-actions {
+    grid-column: 2; grid-row: 3 / span 2; align-self: start; flex-direction: column; align-items: stretch; margin-top: var(--space-lg);
+    padding-inline-start: var(--space-lg); border-inline-start: var(--rule-hair) solid var(--color-seam);
+  }
+  .summary > .summary-actions .button { min-height: 44px; }
+}
+.summary section > h2 { margin-top: var(--space-2xl); }
+.summary .note-field { margin-top: 0; }
+
+@media print { main.page.summary { display: block; } }
+
+@media screen and (max-width: 680px) {
+  .change-list { padding-inline: var(--space-sm); }
+  .change-list table, .change-list tbody { display: block; }
+  /* Name on its own line, the numbers and the chip under it. */
+  .change-list tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--space-3xs) var(--space-sm); padding: var(--space-xs) 0; border-top: var(--rule-hair) solid var(--color-rule); }
+  .change-list th { grid-column: 1 / -1; }
+  .change-list th, .change-list td { padding: 0; border: 0; }
+  .change-list td.change-flag { width: auto; }
+  .summary-actions .button { flex: 1 1 100%; }
+}

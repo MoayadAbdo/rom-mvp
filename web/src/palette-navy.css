@@ -1,0 +1,29 @@
+/* Hallmark · switch: the owner's navy palette, on only with ?palette=navy (html.palette-navy, src/features/display/displaySwitches.ts)
+ * his colours: #EFEEEA off-white ground, #273F4F navy ink and signal, #FE7743 orange for Limited fills, dots and rings only, #000000 for the strongest heads
+ * text shades derived for AA, every pairing checked in .hallmark/checks/contrast_navy.py: navy 10:1 on glass, muted #53636E 5.7:1, dark orange #A33F12 5.4:1 on pale orange */
+:root.palette-navy {
+  --color-bone: #EFEEEA; --color-pale-sage: #DDE4EA; --color-sage: #4F6A7E; --color-gold: #FE7743;
+  --color-paper: #EFEEEA; --color-paper-2: #FFFFFF; --color-paper-3: #E6E5E0;
+  --color-ink: #273F4F; --color-ink-2: #3B5060; --color-muted: #53636E; --color-head: #000000;
+  --color-rule: #D9D8D2; --color-rule-2: #BCC3C8; --color-field: #7A8892; --color-track: #E2E3E1; --color-past: #7C8A94;
+  --color-shade: #273F4F;
+  --color-seam: #273F4F14; --color-inner: #273F4F0D; --color-ghost-edge: #273F4F29; --color-ghost-edge-hover: #273F4F40;
+  --color-wash-sage: #273F4F12; --color-wash-gold: #FE77431A; --color-wash-0: #EFEEEA00;
+  --color-accent: #273F4F; --color-accent-hover: #1C2F3B; --color-accent-edge: #1C2F3B; --color-accent-deep: #273F4F;
+  --color-accent-soft: #273F4F1A; --color-accent-row: #273F4F2E; --color-accent-ring: #273F4F33; --color-accent-ink: #FFFFFF; --color-focus: #273F4F;
+  --color-cool: #273F4F; --color-cool-soft: #273F4F1A;
+  --color-ok: #273F4F; --color-ok-soft: #DDE4EA; --color-ok-edge: #B7C4CE; --color-ok-mark: #4F6A7E;
+  --color-bad: #A33F12; --color-bad-soft: #FFE6DB; --color-bad-edge: #FDBB9F; --color-bad-mark: #FE7743;
+  --color-error: #A33F12; --color-success: #273F4F;
+  --color-day-ink: #273F4F; --color-day-muted: #3B5060; --color-fog: #EFEEEA;
+  --color-camera: #1C2F3B; --color-scrim: #1C2F3BBD;
+  --glass-bar: #EFEEEAC7;
+  --glass-hi: inset 0 1px 0 #FFFFFF, inset 0 0 0 1px #273F4F12;
+  --shadow-card: 0 1px 2px #273F4F0D, 0 28px 56px -30px #273F4F52;
+  --shadow-pill: inset 0 1px 0 #FFFFFF38, 0 1px 2px #273F4F2E;
+  --shadow-sheet: 0 0 0 1px #273F4F12, 0 24px 48px -24px #273F4F40;
+}
+/* The strongest heads in black. */
+html.palette-navy h1, html.palette-navy .title, html.palette-navy .pp-title { color: var(--color-head); }
+/* The camera banner sits on the orange: black words on it (7.9:1), never navy (4.2:1). */
+html.palette-navy .banner { color: var(--color-head); }

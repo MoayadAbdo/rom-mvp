@@ -1,0 +1,48 @@
+.bodymap { position: relative; width: 100%; }
+.bodymap-plate { position: relative; }
+.bodymap svg { display: block; width: 100%; height: auto; overflow: visible; }
+/* The upper body only: the legs are cut off at the bottom edge. */
+.bodymap.upper svg { overflow: hidden; }
+/* Right to left: the figure is seen from behind, so each side's labels stay next to its arm. */
+[dir='rtl'] .bodymap svg { transform: scaleX(-1); }
+.bodymap .figure * { fill: var(--color-paper-3); stroke: var(--color-rule-2); stroke-width: 1.5; }
+.bodymap .leader { fill: none; stroke: var(--color-past); stroke-width: 1.25; }
+.bodymap .leader.on { stroke: var(--color-accent); stroke-width: 2.5; }
+.bodymap .jt .dot { stroke: var(--color-paper-2); stroke-width: 3; }
+.bodymap .jt.limited .dot { fill: var(--color-bad-mark); }
+.bodymap .jt.normal .dot { fill: var(--color-ok-mark); }
+.bodymap .jt.picked .dot { fill: var(--color-ink); }
+.bodymap .jt.not-measured .dot, .bodymap .jt.add .dot { fill: var(--color-paper-2); stroke: var(--color-muted); stroke-width: 2; stroke-dasharray: 3 3; }
+/* What is picked: the deep sage halo. */
+.bodymap .jt .halo { fill: var(--color-accent-row); stroke: var(--color-accent); stroke-width: 2.5; }
+.bodymap .jt .ring { fill: none; stroke: var(--color-ink); stroke-width: 2.5; }
+.bodymap .jlabel {
+  position: absolute; transform: translateY(-50%); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3xs) var(--space-xs);
+  font-size: var(--text-sm); font-weight: 500; line-height: 1.25; color: var(--color-ink); background: var(--color-ghost); border: 0;
+  padding: var(--space-2xs) var(--space-xs); border-radius: var(--radius-inner); text-align: start;
+}
+.bodymap .jlabel.r { inset-inline-start: 0; justify-content: flex-end; text-align: end; }
+.bodymap .jlabel.l { inset-inline-end: 0; }
+.bodymap button.jlabel { cursor: pointer; transition: background-color var(--dur-short) var(--ease-out); }
+.bodymap button.jlabel:hover { background: var(--color-ghost-hover); box-shadow: inset 0 0 0 var(--rule-hair) var(--color-seam); }
+.bodymap button.jlabel:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.bodymap button.jlabel:active { background: var(--color-accent-row); }
+.bodymap .jlabel.on, .bodymap button.jlabel.on:hover { background: var(--color-accent-row); box-shadow: inset 0 0 0 1.5px var(--color-accent); }
+.bodymap .jlabel.hov .jname { text-decoration: underline; text-underline-offset: 3px; }
+.bodymap .jname { font-weight: 500; }
+.bodymap .jnote { flex-basis: 100%; color: var(--color-muted); font-size: var(--text-xs); font-weight: 400; text-wrap: balance; }
+.bodymap .badge { font-size: var(--text-xs); font-weight: 500; padding: var(--space-3xs) var(--space-sm); border: var(--rule-hair) solid transparent; border-radius: var(--radius-chip); white-space: nowrap; line-height: 1.2; }
+.bodymap .badge.limited { color: var(--color-bad); background: var(--color-bad-soft); border-color: var(--color-bad-edge); }
+.bodymap .badge.normal { color: var(--color-ok); background: var(--color-ok-soft); border-color: var(--color-ok-edge); }
+.bodymap .badge.picked { color: var(--color-ink); background: var(--color-accent-soft); border-color: var(--color-accent); }
+.bodymap .badge.not-measured, .bodymap .badge.add { color: var(--color-ink-2); border: var(--rule-hair) dashed var(--color-field); font-weight: 400; }
+.bodymap .sides { display: flex; justify-content: space-between; padding: 0 31%; color: var(--color-muted); font-size: var(--text-sm); }
+.bodymap.small { width: 44px; }
+.bodymap.small .figure * { stroke-width: 3; }
+.bodymap .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+/* A dot that is its own button (no labels): a 44px target centred on the drawn dot, a ring on hover and focus. */
+.bodymap .jdot { position: absolute; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; transform: translate(-50%, -50%); cursor: pointer; transition: box-shadow var(--dur-short) var(--ease-out); }
+[dir='rtl'] .bodymap .jdot { transform: translate(50%, -50%); }
+.bodymap .jdot:hover { box-shadow: inset 0 0 0 2px var(--color-accent-ring); }
+.bodymap .jdot:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -6px; }
+.bodymap .jdot.on { box-shadow: inset 0 0 0 2px var(--color-accent); }

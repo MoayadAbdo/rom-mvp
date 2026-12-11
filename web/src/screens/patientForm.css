@@ -1,0 +1,9 @@
+/* Add or edit a patient: one panel of fields. */
+
+.patient-form .lead { margin-bottom: var(--space-lg); }
+.patient-form .form { max-width: 600px; }
+.patient-form .confirm { margin-top: var(--space-md); }
+
+@media screen and (max-width: 680px) {
+  .patient-form .form { padding: var(--space-md); }
+}

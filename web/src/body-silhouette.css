@@ -1,0 +1,7 @@
+/* Hallmark · switch: smooth silhouettes of the body pictures, on only with ?body=silhouette (html.body-silhouette).
+ * BodyMap swaps the file (same outline, same joint points); these rules keep the dots and halos readable on the colour fade. */
+html.body-silhouette .bodymap .jt .dot { stroke: var(--color-light); stroke-width: 4; }
+html.body-silhouette .bodymap.small .jt .dot { stroke-width: 8; }
+html.body-silhouette .bodymap .jt .halo { fill: var(--color-light); stroke: var(--color-accent); stroke-width: 3; }
+html.body-silhouette .bodymap .jt .ring { stroke: var(--color-light); stroke-width: 3; }
+html.body-silhouette .bodymap .jt.not-measured .dot, html.body-silhouette .bodymap .jt.add .dot { fill: var(--color-light); stroke: var(--color-ink); stroke-width: 2.5; }

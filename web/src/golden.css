@@ -1,0 +1,77 @@
+/* Hallmark · layer: golden ratio, on only with ?golden=1 (html.golden, src/features/display/goldenLayer.ts) · over the light Dusk glass
+ * spacing: Fibonacci 3 5 8 13 21 34 55 89 (then 144 233) · type: φ scale from 16px (16 26 42 68) with √φ half steps (13 20 33); 10px is the scale's lower step but too small to read, so it is never used for text
+ * proportions: 61.8 / 38.2 splits, golden rectangles where content allows, containers 754 / 987 / 1220 (466 φ, 610 φ, 754 φ), radii 5 8 13 21 by size */
+
+/* ---------- Tokens ---------- */
+:root.golden {
+  --phi: 1.618;
+  --space-3xs: 3px; --space-2xs: 5px; --space-xs: 8px; --space-sm: 13px; --space-md: 21px; --space-lg: 34px; --space-xl: 55px; --space-2xl: 89px; --space-3xl: 144px; --space-4xl: 233px;
+  --text-xs: 0.8125rem; --text-sm: 0.8125rem; --text-md: 1rem; --text-lg: 1.25rem; --text-xl: 1.625rem; --text-2xl: 2.0625rem; --text-3xl: 2.625rem;
+  --text-display-s: 1.625rem; --text-display: 2.625rem; --text-section: 1.25rem; --text-title: 1rem; --text-lead: 1rem;
+  --text-reading: 4.25rem;
+  --container: 1220px; --container-mid: 987px; --container-form: 754px; --gutter: 34px; --gap-columns: 34px;
+  --radius-card: 21px; --radius-inner: 13px; --radius-input: 8px; --radius-chip: 13px; --radius-pill: 21px; --radius-mark: 5px;
+  --golden-major: 61.8fr; --golden-minor: 38.2fr;
+}
+@media (max-width: 60rem) { :root.golden { --gutter: 21px; } }
+@media (max-width: 40rem) { :root.golden { --gutter: 13px; --gap-columns: 13px; } }
+
+/* ---------- Rhythm: paragraphs at φ, heads tighter ---------- */
+html.golden body { line-height: 1.618; }
+html.golden p, html.golden .lead, html.golden .pp-facts, html.golden .pp-sum, html.golden .note-box p, html.golden .panel p, html.golden .field-help, html.golden .small-print, html.golden .pp-foot { line-height: 1.618; }
+html.golden h1, html.golden .title, html.golden .pp-title { line-height: 1.1; }
+html.golden h2, html.golden h3 { line-height: 1.236; }
+/* The camera panel is read from two metres beside a live picture: its head stays on one line and its steps at 1.5, so the camera controls stay in the first screen. */
+html.golden .panel { padding: var(--space-sm) var(--space-md); line-height: 1.4; }
+html.golden .panel h2 { font-size: var(--text-xl); line-height: 1.1; }
+html.golden .panel p { font-size: var(--text-lg); line-height: 1.4; max-width: 40ch; }
+html.golden main.measure { padding-top: var(--space-sm); }
+
+/* ---------- Proportions ---------- */
+/* The patient page: the sheet on 61.8%, the body and the chart on 38.2%. */
+html.golden .pp-main { grid-template-columns: minmax(0, var(--golden-major)) minmax(300px, var(--golden-minor)); gap: var(--space-xl); }
+html.golden .pp-main.body-first { grid-template-columns: minmax(300px, var(--golden-minor)) minmax(0, var(--golden-major)); }
+/* The new visit: the movement sheet on 61.8%, the body, type and side on 38.2%. */
+html.golden .visit-main { grid-template-columns: minmax(0, var(--golden-major)) minmax(0, var(--golden-minor)); }
+html.golden .visit-body { max-width: 89%; }
+/* The welcome area: search on 61.8%, Add patient at the end of the 38.2%. */
+html.golden .pl-tools { display: grid; grid-template-columns: minmax(0, var(--golden-major)) minmax(0, var(--golden-minor)); }
+html.golden .pl-tools .search { width: 100%; }
+html.golden .pl-tools .button.primary { justify-self: end; grid-column: 2; }
+/* The saved screen: what changed on 61.8%, what to do next on 38.2%. */
+@media screen and (min-width: 1000px) {
+  html.golden main.page.summary { grid-template-columns: minmax(0, var(--golden-major)) minmax(0, var(--golden-minor)); }
+}
+html.golden .headline, html.golden .change-list { max-width: none; }
+/* Sign-in: the form on 61.8%, the demo note on 38.2%. */
+html.golden .signin-form { grid-template-columns: minmax(0, var(--golden-major)) minmax(0, var(--golden-minor)); }
+/* The camera screen: the camera on 61.8%, the panel on 38.2%. */
+@media (min-width: 900px) { html.golden .stage { grid-template-columns: minmax(0, var(--golden-major)) minmax(320px, var(--golden-minor)); } }
+
+/* Golden rectangles where the content allows: the box is at least its width over φ, and grows with its content. */
+/* min-width: 0 keeps a box whose content is taller than width / φ from growing sideways instead. */
+html.golden .pp-chartbox, html.golden .pp-empty, html.golden .state-box, html.golden .joints > li { aspect-ratio: 1.618 / 1; min-width: 0; }
+html.golden .joint { min-height: 0; }
+/* A joint that runs across two or three cells keeps the row's height. */
+html.golden .joints > li:last-child { aspect-ratio: auto; }
+
+/* ---------- Radii by size: 5 for marks, 8 for fields, 13 for inner parts and chips, 21 for panels and pills ---------- */
+html.golden .range-bar, html.golden .range-fill, html.golden .pp-bar, html.golden .pp-bar b { border-radius: var(--radius-mark); }
+html.golden .a4 { border-radius: var(--radius-input); }
+html.golden .bodymap .jlabel { border-radius: var(--radius-input); }
+html.golden .slot { border-radius: var(--radius-input); }
+
+/* ---------- Phones: the splits stack, as the layout already does ---------- */
+@media screen and (max-width: 960px) {
+  html.golden .visit-main { grid-template-columns: minmax(0, 1fr); }
+  html.golden .visit-body { max-width: 340px; }
+}
+@media screen and (max-width: 860px) { html.golden .signin-form { grid-template-columns: minmax(0, 1fr); } }
+@media screen and (max-width: 680px) {
+  html.golden .pl-tools { grid-template-columns: minmax(0, 1fr); }
+  html.golden .pl-tools .button.primary { grid-column: 1; justify-self: start; }
+}
+@media (max-width: 1000px) {
+  html.golden .pp-main { grid-template-columns: minmax(0, var(--golden-major)) minmax(280px, var(--golden-minor)); gap: var(--space-lg); }
+  html.golden .pp-main.body-first { grid-template-columns: minmax(280px, var(--golden-minor)) minmax(0, var(--golden-major)); }
+}

@@ -80,7 +80,7 @@ export function HandResults({ results, onRestart }: Props) {
         85%+, good 70%+, fair 50%+. Extension values are degrees short of straight; below 0 is past straight. – = not measured; (check) = the
         camera's readings only just settled, confirm with a goniometer.
       </p>
-      <button className="primary" onClick={onRestart}>
+      <button className="button primary" onClick={onRestart}>
         Measure again
       </button>
     </section>

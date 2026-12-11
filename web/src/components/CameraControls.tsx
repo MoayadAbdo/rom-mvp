@@ -1,5 +1,6 @@
 import { isIpad, type ZoomRange } from '../features/camera/cameraSettings'
 import type { CameraChoice } from '../hooks/useCamera'
+import { Select } from './Select'
 
 interface Props {
   cameras: CameraChoice[]
@@ -16,12 +17,14 @@ export function CameraControls({ cameras, cameraId, onCamera, zoom, onZoom }: Pr
   return (
     <>
       {cameras.length > 1 && (
-        <select value={cameraId ?? ''} onChange={(e) => onCamera(e.target.value)} aria-label="Camera">
-          {!cameraId && <option value="">Camera</option>}
-          {cameras.map((c) => (
-            <option key={c.id} value={c.id}>{c.label}</option>
-          ))}
-        </select>
+        <Select
+          label="Camera"
+          hideLabel
+          placeholder="Camera"
+          options={cameras.map((c) => ({ value: c.id, label: c.label }))}
+          value={cameraId ?? ''}
+          onChange={onCamera}
+        />
       )}
       {zoom && (
         <label className="zoom">

@@ -1,205 +1,50 @@
 /* The hand test: step list, results tabs and the hand picture with its callouts. */
 
-.hand-live {
-  margin: 8px 0 0;
-  font-size: 1.3rem;
-  font-weight: 600;
-}
-
-
-.hand-steps {
-  margin: 0 0 14px;
-  padding-inline-start: 22px;
-  color: var(--muted);
-  font-size: 0.95rem;
-}
-
-.hand-steps li {
-  padding: 2px 0;
-}
-
-.hand-steps li.now {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.hand-steps li.done {
-  color: var(--ok);
-}
+.hand-live { margin: var(--space-xs) 0 0; font-family: var(--font-display); font-size: var(--text-xl); font-weight: 500; font-variant-numeric: tabular-nums; }
+.hand-steps { margin: 0 0 var(--space-sm); padding-inline-start: var(--space-lg); color: var(--color-muted); font-size: var(--text-md); }
+.hand-steps li { padding: var(--space-3xs) 0; }
+.hand-steps li.now { color: var(--color-ink); font-weight: 500; }
+.hand-steps li.done { color: var(--color-ok); }
 
 @media (min-width: 900px) {
   /* The results need the room more than the camera does. */
-  .results-stage {
-    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-  }
+  .results-stage { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); }
 }
 
-.hand-results {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+.hand-results { display: flex; flex-direction: column; gap: var(--space-sm); }
+.hand-switch, .hand-tabs { display: flex; gap: 0; border: 0; border-bottom: var(--rule-hair) solid var(--color-rule); overflow: hidden; }
+.hand-switch button, .hand-tabs button {
+  flex: 1; min-height: 44px; padding: var(--space-xs) var(--space-sm); border: 0; box-shadow: inset 0 -2px 0 transparent; background: none;
+  color: var(--color-muted); font-size: var(--text-md); font-weight: 500; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out);
 }
+.hand-switch button:hover, .hand-tabs button:hover { color: var(--color-ink-2); }
+.hand-switch button.on, .hand-tabs button.on { color: var(--color-ink); box-shadow: inset 0 -2px 0 var(--color-accent); }
+.hand-switch button:focus-visible, .hand-tabs button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -3px; }
+.hand-about { margin: 0; padding: var(--space-sm) var(--space-md); border: 0; box-shadow: inset 0 0 0 var(--rule-hair) var(--color-seam); border-radius: var(--radius-inner); background: var(--color-ghost); color: var(--color-ink-2); }
 
-.hand-switch,
-.hand-tabs {
-  display: flex;
-  gap: 0;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fff;
-  overflow: hidden;
-}
-
-.hand-switch button,
-.hand-tabs button {
-  flex: 1;
-  font: inherit;
-  font-size: 1.05rem;
-  padding: 10px 12px;
-  border: 0;
-  border-bottom: 3px solid transparent;
-  background: none;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.hand-switch button.on,
-.hand-tabs button.on {
-  color: var(--ink);
-  font-weight: 700;
-  border-bottom-color: var(--ok);
-}
-
-.hand-switch button:focus-visible,
-.hand-tabs button:focus-visible {
-  outline: 3px solid var(--arm);
-  outline-offset: -3px;
-}
-
-.hand-about {
-  margin: 0;
-  padding: 10px 14px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fff;
-  color: var(--muted);
-}
-
-.hand-diagram {
-  width: 100%;
-  max-width: 640px;
-  height: auto;
-  align-self: center;
-}
-
-.hand-skin {
-  fill: #ead9c8;
-  stroke: #d6bfa9;
-  stroke-width: 2;
-}
-
-.hand-finger {
-  stroke: #ead9c8;
-  stroke-linecap: round;
-}
-
-.callout-line {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 2;
-}
-
-.callout-dot {
-  fill: var(--ink);
-}
-
-.callout-title {
-  font-size: 28px;
-  font-weight: 800;
-  fill: var(--ink);
-}
-
-.callout-value {
-  font-size: 19px;
-  fill: var(--muted);
-}
-
-.callout-value.strong {
-  font-size: 22px;
-  font-weight: 700;
-  fill: var(--ink);
-}
-
-.callout-bar {
-  fill: var(--line);
-}
-
-.callout-bar-fill {
-  fill: var(--ok);
-}
-
-.callout-grade {
-  fill: var(--ok-soft);
-}
-
-.callout-grade.grade-good {
-  fill: #e4efd6;
-}
-
-.callout-grade.grade-fair {
-  fill: #f6e7c8;
-}
-
-.callout-grade.grade-poor {
-  fill: #f4d7cc;
-}
-
-.callout-grade.grade-none {
-  fill: #eceeed;
-}
-
-.callout-grade-text {
-  font-size: 19px;
-  font-weight: 600;
-  fill: var(--ink);
-}
+/* The hand diagram: a picture of the real readings, named as one. */
+.hand-diagram { width: 100%; max-width: 640px; height: auto; align-self: center; }
+.hand-skin { fill: var(--color-hand); stroke: var(--color-hand-edge); stroke-width: 2; }
+.hand-finger { stroke: var(--color-hand); stroke-linecap: round; }
+.callout-line { fill: none; stroke: var(--color-ink); stroke-width: 2; }
+.callout-dot { fill: var(--color-ink); }
+.callout-title { font-size: 28px; font-weight: 500; fill: var(--color-ink); }
+.callout-value { font-size: 19px; fill: var(--color-muted); font-variant-numeric: tabular-nums; }
+.callout-value.strong { font-size: 22px; font-weight: 500; fill: var(--color-ink); }
+.callout-bar { fill: var(--color-track); }
+.callout-bar-fill { fill: var(--color-cool); }
+.callout-grade { fill: var(--color-ok-soft); }
+.callout-grade.grade-good { fill: var(--color-ok-soft); }
+.callout-grade.grade-fair { fill: var(--color-track); }
+.callout-grade.grade-poor { fill: var(--color-bad-soft); }
+.callout-grade.grade-none { fill: var(--color-paper-3); }
+.callout-grade-text { font-size: 19px; font-weight: 500; fill: var(--color-ink); }
 
 /* Side by side: two hand models on the same camera. */
-.compare {
-  display: grid;
-  gap: 16px;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-@media (min-width: 900px) {
-  .compare {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-}
-
-.compare-col h2 {
-  margin: 0 0 8px;
-  font-size: 1.2rem;
-}
-
-.compare-col .step-card h3 {
-  margin: 0 0 4px;
-}
-
-.compare-start {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 16px;
-  margin: 0 0 14px;
-}
-
-.compare-start p {
-  flex: 1 1 360px;
-  margin: 0;
-  color: var(--muted);
-}
-
-.compare-guide {
-  flex: 0 0 260px;
-}
+.compare { display: grid; gap: var(--space-md); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .compare { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.compare-col h2 { margin: 0 0 var(--space-xs); font-size: var(--text-lg); }
+.compare-col .step-card h3 { margin: 0 0 var(--space-2xs); }
+.compare-start { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-md); margin: 0 0 var(--space-sm); }
+.compare-start p { flex: 1 1 360px; margin: 0; color: var(--color-muted); }
+.compare-guide { flex: 0 0 260px; }

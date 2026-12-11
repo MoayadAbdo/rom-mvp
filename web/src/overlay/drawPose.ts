@@ -38,7 +38,7 @@ export function drawPose(canvas: HTMLCanvasElement, image: Point3D[], arm: Point
 
   if (arm.every(seen)) {
     ctx.lineWidth = 7
-    ctx.strokeStyle = '#f59e0b'
+    ctx.strokeStyle = '#e9a825'
     line(ctx, arm, w, h)
   }
 }

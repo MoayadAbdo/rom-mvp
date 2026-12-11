@@ -2,38 +2,53 @@ import { BufferAttribute, Color, MeshStandardMaterial, type Object3D, type Skinn
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { COLORS, partOf } from './palette'
-import { hairMaterial, highlightedSkin } from './skinMaterial'
+import { hairMaterial, highlightedSkin, type SkinMaps } from './skinMaterial'
 
 const AT = `${import.meta.env.BASE_URL}guide3d/`
 export const MODEL_URL = `${AT}person.glb`
 
-/** The model, and its photo textures (null if they didn't load: the person is then drawn in flat colours). */
+/**
+ * The model, and its photo textures (skin null if it didn't load: the person is then drawn in flat
+ * colours). The surface detail maps are optional; the colour texture alone still looks right.
+ */
 export interface PersonTemplate {
   scene: Object3D
-  skin: Texture | null
+  skin: SkinMaps | null
+  /** Hair cards and lashes, for avatars that have them. */
   hair: Texture | null
 }
 
 let template: Promise<PersonTemplate> | null = null
 
-const texture = (url: string) =>
+/** Colour pictures are sRGB; normal and surface maps hold plain numbers. */
+const texture = (url: string, color: boolean) =>
   new TextureLoader()
     .loadAsync(url)
     .then((t) => {
-      t.colorSpace = SRGBColorSpace
-      t.anisotropy = 4
+      if (color) t.colorSpace = SRGBColorSpace
+      t.anisotropy = 8
       return t
     })
     .catch(() => null)
 
+async function loadTemplate(url: string): Promise<PersonTemplate> {
+  const [gltf, color, normal, surface] = await Promise.all([
+    new GLTFLoader().loadAsync(url),
+    texture(`${AT}skin.webp`, true),
+    texture(`${AT}normal.webp`, false),
+    texture(`${AT}surface.webp`, false),
+  ])
+  let hasHair = false
+  gltf.scene.traverse((o) => (hasHair ||= o.name === 'hair'))
+  const hair = hasHair ? await texture(`${AT}hair.webp`, true) : null
+  const textured = color !== null && (!hasHair || hair !== null)
+  return { scene: gltf.scene, skin: color && textured ? { color, normal, surface } : null, hair: textured ? hair : null }
+}
+
 /** The model is fetched once and shared; each guide gets its own copy. A failed load can be retried. */
 export function loadPersonTemplate(url = MODEL_URL): Promise<PersonTemplate> {
   if (!template) {
-    template = Promise.all([new GLTFLoader().loadAsync(url), texture(`${AT}skin.jpg`), texture(`${AT}hair.png`)]).then(([gltf, skin, hair]) => ({
-      scene: gltf.scene,
-      skin: skin && hair ? skin : null,
-      hair: skin && hair ? hair : null,
-    }))
+    template = loadTemplate(url)
     template.catch(() => (template = null))
   }
   return template
@@ -76,12 +91,14 @@ export function createPerson(source: PersonTemplate): Person {
   mesh.geometry = mesh.geometry.clone()
   // The skinned outline changes with the pose; its rest-pose bounds would cull a raised arm.
   mesh.frustumCulled = false
-  const textured = source.skin !== null && source.hair !== null && mesh.geometry.getAttribute('uv') !== undefined
+  mesh.castShadow = mesh.receiveShadow = true
+  const textured = source.skin !== null && mesh.geometry.getAttribute('uv') !== undefined
   const hair = meshes.get('hair')
   if (hair) {
-    hair.visible = textured
+    hair.visible = textured && source.hair !== null
     hair.frustumCulled = false
-    if (textured) hair.material = hairMaterial(source.hair!)
+    hair.castShadow = true
+    if (hair.visible) hair.material = hairMaterial(source.hair!)
   }
   return textured ? photoPerson(root, mesh, source.skin!, hair) : flatPerson(root, mesh)
 }
@@ -101,7 +118,7 @@ function boneShare(mesh: SkinnedMesh, boneNames: string[]): Float32Array {
 }
 
 /** The photo-textured person (skin, clothes, face and hair from the model's own pictures). */
-function photoPerson(root: Object3D, mesh: SkinnedMesh, skin: Texture, hair: SkinnedMesh | undefined): Person {
+function photoPerson(root: Object3D, mesh: SkinnedMesh, skin: SkinMaps, hair: SkinnedMesh | undefined): Person {
   const highlight = new BufferAttribute(new Float32Array(mesh.geometry.getAttribute('position').count), 1)
   mesh.geometry.setAttribute('highlight', highlight)
   const material = highlightedSkin(skin, COLORS.arm)
@@ -116,7 +133,7 @@ function photoPerson(root: Object3D, mesh: SkinnedMesh, skin: Texture, hair: Ski
     dispose() {
       mesh.geometry.dispose()
       material.dispose()
-      if (hair) (hair.material as MeshStandardMaterial).dispose()
+      if (hair?.visible) (hair.material as MeshStandardMaterial).dispose()
     },
   }
 }

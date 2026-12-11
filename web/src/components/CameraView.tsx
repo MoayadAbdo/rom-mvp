@@ -9,9 +9,11 @@ interface Props {
   onPick?: (x: number, y: number) => void
   /** Overlays drawn over the video (banner, demo, messages). */
   children?: ReactNode
+  /** The camera is still starting: say so instead of showing an empty box. */
+  starting?: boolean
 }
 
-export function CameraView({ videoRef, canvasRef, facing, onPick, children }: Props) {
+export function CameraView({ videoRef, canvasRef, facing, onPick, children, starting = false }: Props) {
   const mirrored = facing === 'user'
   const pick = (e: MouseEvent<HTMLDivElement>) => {
     const video = videoRef.current
@@ -21,9 +23,14 @@ export function CameraView({ videoRef, canvasRef, facing, onPick, children }: Pr
     onPick(mirrored ? 1 - x : x, (e.clientY - r.top) / r.height)
   }
   return (
-    <div className="camera" onClick={pick}>
+    <div className={starting ? 'camera is-starting' : 'camera'} onClick={pick}>
       <video ref={videoRef} className={mirrored ? 'mirrored' : ''} playsInline muted />
       <canvas ref={canvasRef} className={mirrored ? 'mirrored' : ''} />
+      {starting && (
+        <p className="camera-starting" role="status">
+          Starting the camera…
+        </p>
+      )}
       {children}
     </div>
   )

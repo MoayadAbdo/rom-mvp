@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { initialEngine } from '../../config'
-import type { Side } from '../../features/body/side'
+import { HAND_CHOICES, type HandsChoice } from '../../features/handtest/handChoices'
 import { edgeOfView, HAND_STEPS } from '../../features/handtest/handSteps'
 import { NO_HAND_FIX, readStep, stepPoints } from '../../features/handtest/readStep'
 import { useCamera } from '../../hooks/useCamera'
@@ -18,6 +18,7 @@ import { CameraView } from '../CameraView'
 import { DemoInset } from '../DemoInset'
 import { Guide3D } from '../Guide3D'
 import { MirroredView } from '../mirroredView'
+import { HandsPicker } from './HandsPicker'
 import { QualityBanner } from '../StageOverlays'
 import { HandResults } from './HandResults'
 import './handtest.css'
@@ -50,7 +51,7 @@ export function HandCompareApp({ onHome }: Props) {
   const rtm = useHandModel(body !== null, 'rtm')
   const mp = useHandModel(rtm.hand !== null, 'mp')
   const tests = [useHandTest(), useHandTest()]
-  const [hands, setHands] = useState('right')
+  const [hands, setHands] = useState<HandsChoice>('right')
   const [lines, setLines] = useState<[string | null, string | null]>([null, null])
   const [fixes, setFixes] = useState<[string | null, string | null]>([null, null])
   const lastShown = useRef(0)
@@ -118,8 +119,7 @@ export function HandCompareApp({ onHome }: Props) {
   const started = tests.some((t) => t.state.phase !== 'intro')
   const begin = () => {
     voice.unlock()
-    const chosen: Side[] = hands === 'both' ? ['right', 'left'] : [hands as Side]
-    tests.forEach((t) => t.begin(chosen))
+    tests.forEach((t) => t.begin(HAND_CHOICES[hands]))
   }
 
   return (
@@ -137,15 +137,8 @@ export function HandCompareApp({ onHome }: Props) {
             <Guide3D figure="finger-pip" finger="index" edge="thumb" side={hands === 'left' ? 'left' : 'right'} />
           </div>
           <p>Both hand models watch the same camera and run the same steps, each with its own holds. Follow the voice; each side ticks off its steps when its own reading holds still.</p>
-          <label className="field">
-            Hands to measure
-            <select value={hands} onChange={(e) => setHands(e.target.value)}>
-              <option value="right">Right hand</option>
-              <option value="left">Left hand</option>
-              <option value="both">Both hands</option>
-            </select>
-          </label>
-          <button className="primary" disabled={!trackers} onClick={begin}>
+          <HandsPicker value={hands} onChange={setHands} />
+          <button className="button primary large" disabled={!trackers} onClick={begin}>
             {loading ?? 'Start both'}
           </button>
         </div>
@@ -211,7 +204,7 @@ function Column({ name, test, videoRef, canvasRef, facing, line, fix }: ColumnPr
             <h3>{done ? 'Well done' : step.title}</h3>
             <p>{step.how}</p>
           </div>
-          <button className="quiet" onClick={test.skip}>
+          <button className="button quiet" onClick={test.skip}>
             Skip this step
           </button>
         </>

@@ -1,0 +1,53 @@
+:root {
+  color-scheme: light;
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.8125rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem; --text-xl: 1.44rem; --text-2xl: 1.728rem; --text-3xl: 2.074rem;
+  --text-display-s: 1.44rem; --text-display: 1.728rem; --text-section: 1.2rem; --text-title: 1rem; --text-lead: 1rem;
+  --text-reading: 4.3rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 240ms; --dur-long: 560ms;
+  --container: 1280px; --container-form: 720px; --container-mid: 960px; --gutter: 40px; --gap-columns: 32px;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+  --color-bone: #F7F4ED; --color-pale-sage: #C7D3C0; --color-sage: #8FA28A; --color-gold: #C8A96B;
+  --color-paper: #F7F4ED; --color-paper-2: #FFFFFF; --color-paper-3: #F1EFE7;
+  --color-ink: #1F2B2C; --color-ink-2: #384647; --color-muted: #56625F;
+  --color-rule: #DCDCD2; --color-rule-2: #BFC3B8; --color-field: #7D8A86; --color-track: #E4E4DA; --color-past: #7E8984;
+  --color-light: #FFFFFF; --color-shade: #1F2B2C;
+  --color-seam: #1F2B2C14; --color-inner: #5E73580D; --color-ghost: #FFFFFFA8; --color-ghost-edge: #1F2B2C29; --color-ghost-hover: #FFFFFF; --color-ghost-edge-hover: #1F2B2C40;
+  --color-wash-sage: #C7D3C094; --color-wash-gold: #C8A96B2B; --color-wash-0: #F7F4ED00;
+  --color-accent: #5E7358; --color-accent-hover: #4E6249; --color-accent-edge: #4E6249; --color-accent-deep: #4E6249;
+  --color-accent-soft: #5E73581A; --color-accent-row: #5E735333; --color-accent-ring: #5E735333; --color-accent-ink: #FFFFFF; --color-focus: #4E6249;
+  --color-cool: #5E7358; --color-cool-soft: #5E73581A;
+  --color-ok: #3F5439; --color-ok-soft: #E1E8DC; --color-ok-edge: #C7D3C0; --color-ok-mark: #6B8166;
+  --color-bad: #7A5B1E; --color-bad-soft: #F3EAD5; --color-bad-edge: #DCC79A; --color-bad-mark: #9C7C36;
+  --color-error: #7A5B1E; --color-success: #3F5439;
+  --color-day-ink: #1F2B2C; --color-day-muted: #3D4A4A; --color-fog: #F7F4ED; --color-fog-90: #F7F4EDE6; --color-fog-70: #F7F4EDB3; --color-fog-0: #F7F4ED00;
+  --color-card: #FFFFFF;
+  --color-hand: oklch(89% 0.03 65); --color-hand-edge: oklch(81% 0.045 65);
+  --color-camera: #1F2B2C; --color-scrim: #1F2B2CBD;
+  --color-print: oklch(18% 0 0); --color-print-rule: oklch(62% 0 0); --color-print-track: oklch(88% 0 0); --color-print-past: oklch(58% 0 0);
+  --glass: #FFFFFF99; --glass-bar: #F7F4EDC7; --glass-blur: 22px;
+  --glass-hi: inset 0 1px 0 #FFFFFF, inset 0 0 0 1px #1F2B2C12;
+  --shadow-card: 0 1px 2px #1F2B2C0D, 0 28px 56px -30px #2F4A5552;
+  --shadow-pill: inset 0 1px 0 #FFFFFF38, 0 1px 2px #1F2B2C2E;
+  --shadow-sheet: 0 0 0 1px #1F2B2C12, 0 24px 48px -24px #2F4A5540;
+  --font-display: "Wix Madefor Display", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Wix Madefor Text", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+  --font-outlier: var(--font-display);
+  --radius-card: 18px; --radius-inner: 10px; --radius-pill: 999px; --radius-input: 10px; --radius-chip: 999px; --rule-hair: 1px;
+  --tracking-display: -0.022em; --tracking-head: -0.015em; --display-weight: 500;
+}
+/* Wix Madefor has no Arabic: an Arabic page and a right-to-left page set IBM Plex Sans Arabic first. */
+:root:lang(ar), [dir='rtl'] {
+  --font-display: "IBM Plex Sans Arabic", "Wix Madefor Display", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "IBM Plex Sans Arabic", "Wix Madefor Text", ui-sans-serif, system-ui, sans-serif;
+}
+/* Printed pages are paper: plain ink on white, no glass, no wash. */
+@media print {
+  :root {
+    --color-paper: #FFFFFF; --color-ink: oklch(18% 0 0); --color-ink-2: oklch(30% 0 0); --color-muted: oklch(40% 0 0); --color-rule: oklch(62% 0 0); --color-rule-2: oklch(50% 0 0);
+    --color-ok: oklch(30% 0 0); --color-bad: oklch(18% 0 0); --color-ok-soft: #FFFFFF; --color-bad-soft: #FFFFFF; --color-ok-edge: oklch(50% 0 0); --color-bad-edge: oklch(18% 0 0); --color-ok-mark: oklch(55% 0 0); --color-bad-mark: oklch(18% 0 0);
+    --color-accent-deep: oklch(18% 0 0); --color-cool: oklch(18% 0 0); --color-track: oklch(88% 0 0); --color-past: oklch(58% 0 0);
+    --glass: #FFFFFF; --shadow-card: none; --glass-hi: none;
+  }
+}
