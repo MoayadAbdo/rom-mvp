@@ -6,12 +6,12 @@ Browser app that measures joint angles with a camera. Goal: find out how accurat
 
 - Users: a clinician with the patient
 - App: browser only, React + Vite + TypeScript
-- Models: MediaPipe Tasks Vision (Pose and Hands), run in the browser
+- Models, all in the browser: RTMPose-m with the RTMDet-nano person finder for the body (default; MediaPipe Pose in the menu), MediaPipe Hand Landmarker for fingers and thumb, RTMPose hand with an RTMDet hand finder for wrist and forearm
 - Devices: laptop, phone, tablet (front/back camera switch)
-- Scope: live scans; since 2026-12-03 patients and readings are kept in this browser only (prototype, see "Product design and records"), nothing sent to a server
+- Scope: therapists, patients, visits and readings, kept in this browser only (IndexedDB), nothing sent to a server; sign-in is a name with no password (see "Product design and records")
 - Joints: shoulder, elbow, wrist, fingers (each has its own setup screen)
 - Screen: live angle + skeleton overlay + camera-position check
-- No goniometer yet: check accuracy with a phone level app, known-angle wedges, or a cheap plastic goniometer later
+- Goniometer: the testers have one; the comparison plan is `TESTING-shoulder-flexion.md`, using check mode (`&check=1`)
 
 ## Phases
 
@@ -26,10 +26,14 @@ Browser app that measures joint angles with a camera. Goal: find out how accurat
 
 Total: about 4-6 weeks with Claude's help.
 
+Status (2026-12-11): phases 0–4 are built and live, with patient records on top; phase 5 (against a goniometer) has started with the testers.
+
 ## Accuracy features (from day one)
 
-- Use 3D world landmarks, not 2D image points
-- Average over about 1-2 seconds, drop low-confidence frames
+The first two were changed by tests, see below: 2D picture points beat 3D world points (4–5° vs 15–17°), and a reading is the best still 1.5 s of raw angles ("Holds and the stabilizer").
+
+- ~~Use 3D world landmarks, not 2D image points~~
+- ~~Average over about 1-2 seconds, drop low-confidence frames~~
 - Distance and framing check before measuring
 - On-screen guide for each pose
 
@@ -261,10 +265,14 @@ Thumb fix (FreiHAND, thumb joints bent 20°+, the app's MediaPipe flat reading):
 Seventh live try (left hand, ~70 s): TAM middle 236° Good, index 209° Good (knuckle 55°, was −9°), ring 198° Good, little 131° Poor (knuckle 35°: curled alone it holds back), thumb MP 70° (the flat-thumb check refused ~10 s first); straightness 95–100%. Still off: DIPs 21–32° (normal 70–90°; model or not bent, unknown), ring knuckle 110° and index PIP 121° above normal. Now the little finger is read in a fist from its own side (it is the nearest finger there; demo `finger-fist`), then "Little finger out, curl the rest" opens it for the ring. The index stays a single curl: from the thumb side a fist wraps the thumb over it.
 InterHand2.6M (CC BY-NC, ~75 cameras, 3D joints; 5.6 GB in testdata/interhand, never commit; 9,803 pictures, 24 people), the app's reading as of 21:38 (full report `tools/out-hand-accuracy.md`): straight joints PIP/DIP 2.5–6° (77–93% under 9°), middle MCP 4.5°, but the index MCP 11.5° in the turned open hand (5.7° edge-on). Bent joints 7–18°: pointing hand middle MCP 14.3° (34%, reads 13° too straight) PIP 10.6° DIP 9.7°; ring (little out) MCP 17.9° PIP 10.3° DIP 11.1°; thumb bent MP 15° IP 14°. Tried: curls only when nearly edge-on (spread ≤ 0.35, now 0.55) pointing 8.0/8.8/10.5°, ring 11.8/8.2/12.8°; plus MediaPipe and RTMPose points averaged 5.2/5.5/15.1° and 8.7/4.9/7.1°; RTMPose alone or MediaPipe 3D no better; the hold's median doesn't help (the error is steady per view); flat-thumb check helps a little. Limits: following imitated, seeds from labels (a little optimistic), little-side steps and full fists barely in the data, label accuracy unknown.
 
-## Backlog (paused 2026-12-03)
+## Backlog (updated 2026-12-11)
 
-- Product design and therapist records: saved as local branch `design` (commit 5d55f45, not pushed), worktree `~/development/rom-mvp-design`. Demo sign-in, patient list and profile (left/right, change since last time, progress chart), new session (AROM/PROM/AAROM), summary with "limited" flags (more than 10° short of normal, therapist can change), printable report; data in IndexedDB on the device only, behind a store interface. Three directions in `design-shots/` (A recording form, recommended; B goniometer arcs; C dashboard). Backend proposal in that branch's PLAN.md (AWS in UAE/Bahrain recommended; Supabase, Google compared; hosted sign-in only). Before real patients: data law where patients are, consent, ethics approval, medical-device question, real backend, audit log, backups.
-- Fingers and thumb: merged into the main build behind `?dev=1` (2026-12-04), with forearm and the 3D guide. Start poses mostly within 9°, bent middle/ring/little fingers miss (hidden fingers), thumb ICC 0.64–0.68. Probably needs a hand model trained on side views of bent fingers. Forearm and finger figures stay flat (no 3D yet).
+- Done since the first backlog: the product design and therapist records went live (`records-v1`, see "Patient records live"), and fingers, thumb, forearm and the hand test are on the home screen without `?dev=1` (`fingers-v2`).
+- Arabic and right-to-left: the words are in `src/text/en.ts` ready for an Arabic table; the movement names and spoken prompts are still in the movement files. 21 of 50 critics asked for it.
+- Real sign-in and a server (see "Real backend and sign-in"). Today it's a name with no password, and records stay in one browser.
+- The camera screen has no phone layout yet.
+- The full patient page (`?view=full`): tapping a joint on the other side rings it but keeps the first side's numbers (the simple page switches side).
+- Accuracy: goniometer results for shoulder flexion first (`TESTING-shoulder-flexion.md`), then abduction, then the forearm, wrist and fingers. Bent finger joints (7–18°) probably need a hand model trained on side views of bent fingers. Thumb ICC is 0.64–0.68.
 ## 3D guide (2026-12-03)
 
 The flat stick figures are replaced by a 3D person (`Guide3D`) in the demo over the camera, the intro and the results. The flat figure still shows while the 3D loads, and stays if WebGL is missing, the model fails to load or the graphics context is lost. `?guide=2d` keeps the flat figures (to compare). The home screen keeps the flat figures.
@@ -275,7 +283,7 @@ The flat stick figures are replaced by a 3D person (`Guide3D`) in the demo over 
 - Each movement: start position eased into, then the textbook end (shoulder flexion and abduction 180, extension 60, adduction 40, external rotation 90, internal 70, elbow 150, wrist flexion 80, extension 70, ulnar 30, radial 20). Rotation start shows getting into 90/90: arm out to shoulder height, then elbow bent. The intro shows the setup (phone, stand, distance: about 2 m, or 60–90 cm) and plays the whole movement once; results show the arm at the measured end with the measured range in amber and the typical range faint. Tap replays; drag turns the view; reduced motion shows the end pose straight away.
 - Setups: shoulder and elbow standing, phone 2 m beside the measured arm (front for abduction and adduction); wrist upright sitting at a table, both elbows on it, leaning 19°, phone propped 75 cm in front; wrist on a table beside the chair, palm down, hand over the edge, phone at table height beside it (bending) or on an arm above the hand (tilting, hand flat on the table).
 - Anatomy (unit tested in `tests/guide3d.test.mjs`): elbow flexion with the palm up; adduction/abduction keeps the palm forward from start to end (upper arm turned outward, as the textbook starts it; thumb toward the head at 180), the other palm forward too (anatomical position); adduction passes 60° in front of the body so the arm clears the chest, and its front-view angle equals the reading; 90/90 starts palm down; upright flexion has the little finger toward the camera, upright tilting the palm toward the camera (the thumb then points to the other side, so ulnar tilts outward); table palm down. Joint limits hold readings in range. Left and right mirror.
-- Tools: `web/harness/guide3d.html?figures=…&modes=start,end,whole` (review page), `tools/cdp_shot.py` now takes `CHROME_EXTRA` flags and `REDUCED_MOTION=1`; headless Chrome draws WebGL without extra flags. Screenshots: `design-shots/`.
+- Tools: `web/harness/guide3d.html?figures=…&modes=start,end,whole` (review page), `tools/cdp_shot.py` now takes `CHROME_EXTRA` flags and `REDUCED_MOTION=1`; headless Chrome draws WebGL without extra flags. Screenshots: `design-shots/` (kept outside the repo).
 - Forearm, fingers and thumb (2026-12-04): every finger and thumb joint is posed exactly (`features/guide3d/handPose.ts`; the bones' own axes run along them). Forearm turning: seated, elbow at the side, fist pointing at the phone 60–90 cm away, thumb up at 0; the arc follows the thumb about the forearm. Fingers, phone 30–60 cm in front on the table: index and middle with the forearm across the table, palm up, thumb edge toward the phone (the other forearm moves to the lap); ring and little with the elbow on the table, forearm up, little-finger edge toward the phone; only the measured finger is amber and bends (PIP takes the fingertip a little with it). Thumb: palm toward the phone, thumb out to the side, bending across and in front of the palm. Unit tested: each drawn bend equals the reading, the right edge faces the phone, both sides.
 - Photo textures (2026-12-04, he found the flat colours cheap-looking): the model's own skin, face, clothes and hair cards are back (`convert-model.mjs --textured`): model 324 KB, `skin.jpg` 472 KB (body | head, 2048×1024), `hair.png` 455 KB (512, see-through); 1.25 MB in all, loaded with three.js only when a guide shows. The amber highlight is mixed over the texture by a small shader change (`guide3d/skinMaterial.ts`), keeping its light and shade; soft room light (three's RoomEnvironment) shades skin and cloth. If the textures fail to load, the flat colours are used.
 - Mirror (2026-12-05): next to a mirrored camera preview (front camera) the guide is a mirror image too, done by posing the other arm seen from the mirrored side (mirroring the scene's coordinates broke the bone turning), so the person's right hand shows on the same side of the screen in both. Not right yet: the palm-up forearm turn slightly thins the elbow (the model has no forearm twist bone); fingers are low-detail; not yet looked at on a real phone or by the therapist.
@@ -382,7 +390,7 @@ All joints pooled, clips: start 72% finished, 6.1° median, 71% under 9°; end 3
 Tools: `tools/score_finger_views.mjs` (FreiHAND by view, side, hiding, bend, score), `score_finger_coco.mjs`, `select_finger_clips.mjs`, `replay_fingers.mjs`, shared `freihand_fingers.mjs`, `agreement.mjs` (ICC); harness mode `fingerclips` (`set=finger-clips`).
 ## Product design and records (2026-12-03, branch `design`)
 
-Therapist accounts, patients, sessions and readings over time, built as a local prototype: everything stays in this browser, nothing is sent anywhere, and sign-in is a clearly marked demo.
+Therapist accounts, patients, sessions and readings over time. Everything stays in this browser and nothing is sent anywhere. Sign-in is a name with no password. The first version marked it as a demo; since `records-v1` (2026-12-11) the owner chose to show no demo notice.
 
 ### What other products do (public pages only)
 
@@ -392,7 +400,7 @@ Therapist accounts, patients, sessions and readings over time, built as a local 
 - Jane and Cliniko (physio notes): patient, then chart, then entries; entries are signed and locked, later changes are timestamped amendments; print/PDF for one entry or a date range, with a signature.
 - Taken from them: one row per movement with left and right side by side, the unaffected side as the reference, change since last time, repeat last session, a one-session report and a history report, plain privacy wording ("only the angles are saved"). Not copied: any look, text or colours.
 
-### Directions (`design-shots/direction-*.png`, mockups in `design-shots/directions/`)
+### Directions (first round; the pictures are kept outside the repo, on the local `design` branch)
 
 | | A. Recording form (picked) | B. Goniometer | C. Clinic chart |
 |---|---|---|---|
@@ -414,7 +422,7 @@ Rules (all unit tested):
 - Each reading keeps the normal range shown at the time and how it was measured (model, wrist setup).
 - Every record carries the therapist's id; every read and change compares it with the signed-in therapist. Another therapist's records act as not found (tests cover both directions).
 
-Code: records logic in `src/features/records/` (types, `RecordsStore` interface, `LocalRecordsStore` with the rules, `IndexedDbBackend`, `MemoryBackend`, `limitation`, `history`, `sessionPlan`, made-up `demoData`); demo sign-in in `src/features/auth/`; screens in `src/screens/`; record pieces in `src/components/records/`; the measuring panel split into `src/components/panel/`; all new words in `src/text/en.ts`; dependencies wired in `src/app/deps.ts`. Accessibility: AA contrast (checked), labelled fields, word badges (not colour alone), chart with a table view, focus outlines, 42–48 px buttons. Arabic: logical CSS properties throughout (checked with `dir=rtl`, `design-shots/check-rtl-profile-laptop.png`); degrees stay left-to-right.
+Code: records logic in `src/features/records/` (types, `RecordsStore` interface, `LocalRecordsStore` with the rules, `IndexedDbBackend`, `MemoryBackend`, `limitation`, `history`, `sessionPlan`, made-up `demoData`); demo sign-in in `src/features/auth/`; screens in `src/screens/`; record pieces in `src/components/records/`; the measuring panel split into `src/components/panel/`; all new words in `src/text/en.ts`; dependencies wired in `src/app/deps.ts`. Accessibility: AA contrast (checked), labelled fields, word badges (not colour alone), chart with a table view, focus outlines, 42–48 px buttons. Arabic: logical CSS properties throughout (checked with `dir=rtl`; screenshot kept outside the repo); degrees stay left-to-right.
 
 ### Real backend and sign-in (proposal, nothing set up)
 
@@ -440,7 +448,7 @@ To plug it in: a `HostedAuth` implementing `AuthProvider` (token from the provid
 
 ### Risks
 
-- Demo records sit unencrypted in this browser; anyone on it can sign in with any name. Made-up patients only.
+- Records sit unencrypted in this browser; anyone on it can sign in with any name. There is no notice saying so (the owner's choice for `records-v1`), so a therapist could type in real patients. Real patients need the items in "Before real patients" first.
 - The 10° rule and the AAOS norms are a starting point, not validated; norms vary with age and sex.
 - Measuring was checked end to end only with still fake-camera pictures (surfer-close: start step skipped, end held).
 - Movement names, checks and spoken prompts are still English inside the movement files, outside `src/text/`.
@@ -458,9 +466,9 @@ Hand points: 21 per hand. Body points: 33.
 
 ## Open questions
 
-- Folder layout and component names
-- Which reference to use for the first accuracy check
+- The app's name (not decided)
 - Whether to add a depth camera later
+- When goniometer readings come in: whether a steady offset per movement can be corrected (check mode's leave-one-out correction)
 
 ## Tester feedback round 1 (2026-12-09)
 
@@ -490,3 +498,25 @@ From the team's iPad and tablet tests (items as they listed them):
   - To check with the goniometer at 0, 45, 90, 135 and 180°.
 - **Shoulder flexion against the goniometer (6).** Test plan in `TESTING-shoulder-flexion.md`, using check mode (`&check=1`, CSV). COCO side-view arms "hanging" read a median 12.8°, but these are mostly walking people with swinging arms, so it is not settled: the plan checks 0° first.
 - **Forearm, wrist and fingers (7):** after the shoulder results.
+
+## Patient records live (2026-12-11)
+
+Live as `records-v1` (1f91bec), then `records-v2` (deep palette by default). Built from a copy styled with the Hallmark design skill.
+
+**What the therapist sees**
+- **Sign in:** a plain centred card, the name only. The welcome says "Welcome, Lina"; elsewhere it's written as therapists sign, "Lina Haddad, OT" (`features/records/therapistName.ts`).
+- **Patients:** click anywhere on a row or phone card to open it. Remove sits under More, names the patient and asks first, then shows "Removed Rana Khalil. Undo" for 8 seconds before it really deletes.
+- **Patient page:** the simple page is the default (`?view=full` gives the record sheet). The body, one card per joint and the progress chart sit side by side, with the chart staying in view. It starts on the limited movement furthest from normal, and tapping a movement or joint switches it (`chartMovement` in `features/records/simpleView.ts`). Tapping a joint on the other side switches the side.
+- **Camera screen:** the developer details are under Advanced (`?dev=1` opens it). Under the camera there's one plain status line, and "Starting the camera…" while it loads. Start stays off with the reason shown. In a visit, a full-width bar shows the patient, file, side, "Step n of N" and Back to visit.
+- **Saved screen:** one status word per reading, "23° short of normal" only when limited, and a "Mark as limited" override with a line saying what it does. A side that wasn't measured is hidden.
+- **Dropdowns** are drawn by the app (`components/Select.tsx`, the select-only combobox pattern, keys in `features/select/`), so they look the same on Mac, iPhone, Windows and Android. Short choices are a row of buttons.
+- **Every summary number** ("4 of 7 movements limited, right side, as of 9 Dec") comes from one function (`features/records/latestSummary.ts`). A test checks that the list and the page agree.
+
+**Look:** light frosted glass. The defaults are the deep palette, golden-ratio spacing and silhouette bodies. `?palette=sage|navy|sky|teal`, `?golden=0` and `?body=photo` switch back (`features/display/displaySwitches.ts`). Every palette's text was checked for AA contrast, and its dots for 3:1.
+
+**Made-up patients:** four for each new account, three of them with 4–5 visits so the charts have a line. Accounts made before this keep their old data.
+
+**Review:** 50 critic personas rated the earlier version 7.0/10 for the screens and 5.8/10 for the experience. Measuring was the weakest screen at 4.5, the report the strongest at 7.4. The top 5 findings were fixed: developer details on the camera screen, numbers that disagreed between screens, Remove next to Open, the camera screen losing whose visit it was, and the saved screen repeating itself. Still open: Arabic, and real sign-in.
+
+Tests: 279, plus a build and lint on every push.
+

@@ -1,12 +1,48 @@
 # ROM MVP
 
-Measures elbow angle from a camera, in the browser. Built with React, TypeScript and MediaPipe Pose.
+Live: https://moayadabdo.github.io/rom-mvp/
 
-Video stays on your device. Nothing is uploaded or saved.
+A browser app for occupational therapists. It measures range of motion in the arm and hand with the camera and keeps each patient's readings over time. It isn't a medical device, and its readings haven't been checked against a goniometer yet.
 
-## How a measurement works
+## What it does
 
-Start assessment, then get into position (side-on, whole arm and hip in view). For each arm: straighten and hold 3 s, then bend as far as you can and hold 3 s. A voice and a demo figure guide each step.
+1. **Sign in** with your name. A new account starts with four made-up patients, each with a few weeks of visits.
+2. **Your patients**: search, add, open (click anywhere on the row), and remove (under More, asks first, can be undone).
+3. **Patient page**: the body, one card per joint with today's numbers and the change since last visit, and a progress chart beside them. Tap a movement to show it on the chart. `?view=full` shows the full record sheet instead.
+4. **New visit**: pick joints on the body, AROM, PROM or AAROM, and the side. The date and the therapist fill themselves in.
+5. **Measuring**: a voice and a 3D guide take the patient through each movement. Each position is held until the reading is still. A bar at the top shows whose visit it is and which step.
+6. **Saved**: what changed since last time, a "Mark as limited" override, a note, and a printable report.
+
+There's also "Measure without a patient" on the patient list, which saves nothing.
+
+Movements:
+- **Shoulder:** flexion, extension, adduction/abduction, internal and external rotation.
+- **Elbow:** flexion–extension.
+- **Forearm:** supination and pronation.
+- **Wrist:** flexion, extension, ulnar and radial deviation, upright or at a table.
+- **Thumb:** MP and IP.
+- **Fingers:** MCP, PIP and DIP.
+- **Hand test:** 10 holds that cover every finger and thumb joint.
+
+## Privacy and sign-in
+
+- The camera picture stays on the device and is never saved. Only the angles are saved.
+- Records are kept in this browser (IndexedDB) and aren't sent anywhere. Clearing the browser's data deletes them.
+- Sign-in is a name with no password. Anyone using the same browser can open an account by typing its name. A plan for real sign-in is in `PLAN.md` ("Real backend and sign-in").
+
+## Address options
+
+| Add to the address | What it does |
+|---|---|
+| `?view=full` | The full record sheet as the patient page, instead of the simple one |
+| `?palette=navy` (or `sage`, `sky`, `teal`) | Another colour palette; `deep` is the default |
+| `?golden=0` | Turns off the golden-ratio spacing |
+| `?body=photo` | Realistic body pictures instead of silhouettes |
+| `?joint=shoulder&movement=shoulder-flexion` | Opens one movement straight away, nothing saved |
+| `&check=1` | After each reading, type the goniometer's number; shows accuracy and exports CSV |
+| `&dev=1` | Opens the developer details on the camera screen |
+| `&engine=mediapipe-heavy` | Another body model (`rtmpose` is the default) |
+| `&hand=rtm` or `&hand=mp` | One hand model for everything (default: MediaPipe for fingers, RTMPose for the wrist) |
 
 ## Run
 
@@ -16,19 +52,28 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173 and allow the camera. Stand side-on, 1.5–2 m away, whole arm and hip in view.
+Open http://localhost:5173 and allow the camera. The models are downloaded on first run (`web/scripts/fetch-models.sh` checks each file's checksum).
 
 ## Test
 
-- `npm test` — angle math and smoothing
-- `tools/run-harness.sh` — accuracy on labeled photos (see `PLAN.md`)
+- `npm test`: the angle maths, holds, movements, records rules and screen logic (Node's test runner).
+- `npm run lint` and `npx tsc -b`.
+- `tools/run-harness.sh`: accuracy on labeled photos and videos (see `PLAN.md`). Test data goes in `testdata/`, which is never committed.
+
+Every push to `main` runs the tests, builds and deploys to GitHub Pages. Tags (`elbow-v1` … `records-v2`) mark each live version.
 
 ## Models
 
-- RTMPose-m and RTMDet-nano (OpenMMLab, Apache-2.0), the default. Downloaded at build time by `web/scripts/fetch-models.sh`, which checks each file's checksum.
-- MediaPipe Pose Landmarker (Google, Apache-2.0), in the model menu (`?engine=mediapipe-heavy`)
-- 3D guide person: Microsoft Rocketbox avatar Sports_Male_04 (MIT), converted to `web/public/guide3d/person.glb` and its textures by `tools/guide3d/convert-model.mjs`; credits in `web/public/guide3d/CREDITS.md`
+- **Body:** RTMPose-m 384×288 with the RTMDet-nano person finder (OpenMMLab, Apache-2.0), the default. MediaPipe Pose Landmarker (Google, Apache-2.0) is in the model menu.
+- **Hand:** MediaPipe Hand Landmarker for fingers and thumb; RTMPose hand with an RTMDet hand finder for wrist and forearm.
+- **3D guide:** Microsoft Rocketbox avatar Sports_Male_04 (MIT), converted by `tools/guide3d/convert-model.mjs`. Credits in `web/public/guide3d/CREDITS.md`.
+- **Body pictures and silhouettes:** Rocketbox avatars (MIT). Credits in `web/public/bodies/CREDITS.md`.
 
 ## Accuracy so far
 
-Median error 5.1° (MediaPipe heavy) and 4.0° (RTMPose-m) on 200 hand-labeled arms from COCO photos. See `PLAN.md`. Not yet checked against a goniometer. Not a medical device.
+On public labeled data, not on patients:
+- **Elbow:** a median error of 4.0° on 200 hand-labeled COCO arms.
+- **Shoulder:** 2–4°.
+- **Straight finger joints:** 2.5–6° (InterHand2.6M). Bent ones are 7–18°, the weak spot.
+
+The details and every test are in `PLAN.md`. The goniometer comparison plan is in `TESTING-shoulder-flexion.md`.

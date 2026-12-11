@@ -1,50 +1,36 @@
-# React + TypeScript + Vite
+# The app (web/)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React 18, TypeScript and Vite. What the app does, and how to run it, is in the [main README](../README.md).
 
-Currently, two official plugins are available:
+## Commands
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+| Command | What it does |
+|---|---|
+| `npm run dev` | Local server at http://localhost:5173 (copies the wasm files and fetches the models first) |
+| `npm test` | Builds `src/features` and friends into `build-tests/` and runs `tests/*.test.mjs` |
+| `npm run lint` | ESLint |
+| `npm run build -- --base=/rom-mvp/` | The build GitHub Pages serves |
 
-## Expanding the ESLint configuration
+## Where things are
 
-If you are developing a production application, we recommend updating the configuration to enable type aware lint rules:
+| Folder | What's in it |
+|---|---|
+| `src/features/` | The logic, with no React: angles, holds, movements, records (`records/`), sign-in (`auth/`), the address switches (`display/`), and the dropdown's keys (`select/`). Everything here has tests. |
+| `src/screens/` | One file per screen: sign-in, patients, add or edit a patient, patient page, new visit, saved visit, report |
+| `src/components/` | Pieces of screens. `records/` is the patient pages, `panel/` the measuring panel, `handtest/` the hand test |
+| `src/app/` | Wiring: which store and sign-in the app uses (`deps.ts`), routes, records state |
+| `src/text/en.ts` | The words the records screens show, in one place, ready for an Arabic table beside it |
+| `src/vision/` | The models: RTMPose and MediaPipe trackers, the person lock, and `ModelSlot` (one model per page, reused) |
+| `src/guide3d/`, `src/features/guide3d/` | The 3D guide figure |
+| `tests/` | Node tests, one file per area |
+| `harness/` | Test pages at `/harness/*.html`: made-up records (`records.html`), ten measurements in a row (`repeat.html`), and live and recorded runs |
+| `public/bodies/`, `public/guide3d/` | Body pictures, silhouettes and the 3D guide, each with its CREDITS.md |
 
-- Configure the top-level `parserOptions` property like this:
+## Styles
 
-```js
-export default tseslint.config({
-  languageOptions: {
-    // other options...
-    parserOptions: {
-      project: ['./tsconfig.node.json', './tsconfig.app.json'],
-      tsconfigRootDir: import.meta.dirname,
-    },
-  },
-})
-```
+- `src/tokens.css`: the base palette (sage) and sizes.
+- `src/palette-*.css`: the other palettes. Deep is the default.
+- `src/golden.css`: golden-ratio spacing.
+- `src/body-silhouette.css`: the silhouette bodies.
 
-- Replace `tseslint.configs.recommended` to `tseslint.configs.recommendedTypeChecked` or `tseslint.configs.strictTypeChecked`
-- Optionally add `...tseslint.configs.stylisticTypeChecked`
-- Install [eslint-plugin-react](https://github.com/jsx-eslint/eslint-plugin-react) and update the config:
-
-```js
-// eslint.config.js
-import react from 'eslint-plugin-react'
-
-export default tseslint.config({
-  // Set the react version
-  settings: { react: { version: '18.3' } },
-  plugins: {
-    // Add the react plugin
-    react,
-  },
-  rules: {
-    // other rules...
-    // Enable its recommended rules
-    ...react.configs.recommended.rules,
-    ...react.configs['jsx-runtime'].rules,
-  },
-})
-```
+Which ones are on is decided in `src/features/display/displaySwitches.ts`, from the address, and shown as classes on `<html>`.

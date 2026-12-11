@@ -5,8 +5,6 @@
 | Files | Person | Rocketbox avatar |
 |---|---|---|
 | `woman-cardigan-*` | Woman, long-sleeved cardigan and trousers | Female_Adult_14 |
-| `woman-tshirt-*` | Woman, t-shirt and jeans | Female_Adult_17 |
-| `man-tshirt-*` | Man, plain t-shirt and jeans | Male_Adult_16 |
 | `man-shirt-*` | Man, shirt with rolled sleeves and trousers | Male_Adult_08 |
 
 For each person and view (`front`, `back`):
@@ -17,10 +15,12 @@ For each person and view (`front`, `back`):
   picture's width and height. Left and right are the person's own sides. They come from the avatar's skeleton
   after posing.
 
-`contact-sheet.png` shows every picture with its dots, placed from the JSON files.
+`silhouettes/<name>-<colour>.png` (and `-160.png`): the front picture's outline filled with a top-to-bottom fade
+in one palette's colour (`sage`, `navy`, `slate`, `deep`, `sky`, `teal`). The same JSON joint positions apply.
+Made with `tools/bodies/silhouette.swift <in.png> <out.png> <top hex> <bottom hex>` (macOS).
 
-For a clinic in Jordan or the Gulf, `woman-cardigan` is the most modest. `woman-tshirt` has short sleeves and a
-low round neck.
+Two more people were rendered (`woman-tshirt`, Female_Adult_17, and `man-tshirt`, Male_Adult_16) but aren't
+shipped. For a clinic in Jordan or the Gulf, `woman-cardigan` is the most modest.
 
 ## Source
 
@@ -31,8 +31,7 @@ Paper: Gonzalez-Franco M, Ofek E, Pan Y, et al. "The Rocketbox library and the u
 rigged avatars." Frontiers in Virtual Reality, 2020. DOI 10.3389/frvir.2020.561558
 
 What was changed: the avatars were posed from their A-pose into the anatomical position (arms down a little away
-from the body, palms forward) and rendered in three.js with studio light. On Male_Adult_16 the print on the front
-of the t-shirt was covered with plain cloth taken from the back of the same shirt.
+from the body, palms forward) and rendered in three.js with studio light.
 
 ## What may be shipped
 
@@ -59,7 +58,8 @@ Harness page `web/harness/bodies.html` (code in `web/harness/bodies/`) and scrip
 sandbox copy `~/development/rom-mvp-guide3d`. Run the dev server with
 `npx vite --config vite.bodies.config.ts` (127.0.0.1:5181), then for each person:
 `python3 -I tools/bodies/render_bodies.py "http://127.0.0.1:5181/harness/bodies.html?person=<name>" <out dir> <check dir> <name> "<source>"`
-and `python3 -I tools/bodies/contact_sheet.py <out dir> <out dir>/contact-sheet.png`.
+and `python3 -I tools/bodies/contact_sheet.py <out dir> <out dir>/contact-sheet.png` (the contact sheet
+showing every picture with its dots is kept with the renders, not shipped).
 
 ## MIT License
 
