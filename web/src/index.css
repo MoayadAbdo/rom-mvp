@@ -12,14 +12,24 @@
 
 /* ---------- The camera screen ---------- */
 
-main.measure { max-width: var(--container); margin: 0 auto; padding: var(--space-md) var(--gutter) var(--space-xl); }
+/* The camera screen uses more of a wide window than the record pages, so the picture can be large. */
+main.measure { max-width: var(--container-wide); margin: 0 auto; padding: var(--space-md) var(--gutter) var(--space-xl); }
 main.measure h1 { font-size: var(--text-lg); line-height: 1.25; }
 h1 .side { font-weight: 400; color: var(--color-muted); margin-inline-start: var(--space-xs); }
 .nowrap { white-space: nowrap; }
 
 /* Camera beside the panel; stacked on narrow screens. */
 .stage { display: grid; gap: var(--space-lg); grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 900px) { .stage { grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr); align-items: start; } }
+@media (min-width: 900px) {
+  .stage { grid-template-columns: minmax(0, 1fr) clamp(320px, 27vw, 420px); align-items: start; }
+  /* As wide as the column allows, but never taller than the window leaves room for: the picture's own
+     shape (--video-aspect, set from the camera) decides the width that fits. */
+  main.measure { --camera-room: 300px; }
+  main.measure:has(.visit-bar) { --camera-room: 360px; }
+  /* A tall picture that can't fill the column sits in its middle, with its words under it. */
+  main.measure .camera-col { justify-items: center; }
+  main.measure .camera { width: min(100%, calc((100vh - var(--camera-room)) * var(--video-aspect, 16 / 9))); width: min(100%, calc((100dvh - var(--camera-room)) * var(--video-aspect, 16 / 9))); }
+}
 .camera-col { display: grid; gap: var(--space-sm); justify-items: start; min-width: 0; }
 
 .camera { position: relative; width: 100%; min-height: 200px; overflow: hidden; background: var(--color-camera); border-radius: var(--radius-card); }

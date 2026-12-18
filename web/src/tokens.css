@@ -6,7 +6,7 @@
   --text-reading: 4.3rem;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --dur-micro: 120ms; --dur-short: 240ms; --dur-long: 560ms;
-  --container: 1280px; --container-form: 720px; --container-mid: 960px; --gutter: 40px; --gap-columns: 32px;
+  --container: 1280px; --container-wide: 1680px; --container-form: 720px; --container-mid: 960px; --gutter: 40px; --gap-columns: 32px;
   --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
   --color-bone: #F7F4ED; --color-pale-sage: #C7D3C0; --color-sage: #8FA28A; --color-gold: #C8A96B;
   --color-paper: #F7F4ED; --color-paper-2: #FFFFFF; --color-paper-3: #F1EFE7;

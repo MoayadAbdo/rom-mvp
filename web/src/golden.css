@@ -9,7 +9,7 @@
   --text-xs: 0.8125rem; --text-sm: 0.8125rem; --text-md: 1rem; --text-lg: 1.25rem; --text-xl: 1.625rem; --text-2xl: 2.0625rem; --text-3xl: 2.625rem;
   --text-display-s: 1.625rem; --text-display: 2.625rem; --text-section: 1.25rem; --text-title: 1rem; --text-lead: 1rem;
   --text-reading: 4.25rem;
-  --container: 1220px; --container-mid: 987px; --container-form: 754px; --gutter: 34px; --gap-columns: 34px;
+  --container: 1220px; --container-wide: 1597px; --container-mid: 987px; --container-form: 754px; --gutter: 34px; --gap-columns: 34px;
   --radius-card: 21px; --radius-inner: 13px; --radius-input: 8px; --radius-chip: 13px; --radius-pill: 21px; --radius-mark: 5px;
   --golden-major: 61.8fr; --golden-minor: 38.2fr;
 }
