@@ -40,7 +40,7 @@ export async function runFingerClips(set: string, hand: HandModel) {
     const frames = []
     for (let i = 1; i <= clip.frames; i++) {
       shakyFrame(canvas, img, i + clip.repeat * REPEAT_OFFSET)
-      const found = await hand.find(canvas, box, (i * 1000) / clip.fps)
+      const found = (await hand.find(canvas, box, (i * 1000) / clip.fps))?.points ?? null
       box = confident(found) ? boxAround(found) : firstLook
       frames.push(found?.map((p) => [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10, Math.round(p.score * 1000) / 1000]) ?? null)
     }

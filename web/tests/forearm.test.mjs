@@ -125,7 +125,7 @@ test('end-on, the app looks for the hand from the shoulder and follows it on its
   const hand = {
     find: async (_v, box) => {
       boxes.push(box)
-      return Array.from({ length: 21 }, (_, k) => ({ x: 430 + 4 * (k % 5), y: 480 + 6 * Math.floor(k / 5), score: k === 0 ? 0.05 : k === 5 ? 0.15 : 0.8 }))
+      return { points: Array.from({ length: 21 }, (_, k) => ({ x: 430 + 4 * (k % 5), y: 480 + 6 * Math.floor(k / 5), score: k === 0 ? 0.05 : k === 5 ? 0.15 : 0.8 })), pointScores: true }
     },
     dispose() {},
   }

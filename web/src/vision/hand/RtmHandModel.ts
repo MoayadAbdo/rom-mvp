@@ -4,7 +4,7 @@ import { BoxFinder } from '../rtm/BoxFinder'
 import { openSession, ortTensor, type Device } from '../rtm/onnx'
 import { cropFor, decodeSimcc, poseInput, type Box, type InputSize } from '../rtm/rtmImage'
 import type { TensorFactory } from '../rtm/tensor'
-import type { HandFinder, HandModel, HandPoints } from './HandModel'
+import type { FoundHand, HandFinder, HandModel } from './HandModel'
 
 const SIZE: InputSize = { width: 256, height: 256 }
 const POINTS = 21
@@ -18,12 +18,13 @@ export class RtmHandModel implements HandModel {
     private readonly tensor: TensorFactory,
   ) {}
 
-  async find(source: CanvasImageSource, box: Box): Promise<HandPoints> {
+  /** RTMPose scores every point itself; it doesn't say which hand it is, nor guess depth. */
+  async find(source: CanvasImageSource, box: Box): Promise<FoundHand> {
     const crop = cropFor(box, SIZE)
     const input = this.tensor('float32', poseInput(source, crop, SIZE, this.canvas), [1, 3, SIZE.height, SIZE.width])
     const out = await this.session.run({ [this.session.inputNames[0]]: input })
     const [xName, yName] = this.session.outputNames
-    return decodeSimcc(out[xName].data as Float32Array, out[yName].data as Float32Array, POINTS, crop, SIZE)
+    return { points: decodeSimcc(out[xName].data as Float32Array, out[yName].data as Float32Array, POINTS, crop, SIZE), pointScores: true }
   }
 
   dispose(): void {

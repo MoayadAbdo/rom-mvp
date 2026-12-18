@@ -1,4 +1,8 @@
 import type { Point3D } from '../geometry/types'
+import type { HandFacts } from './hand/HandModel'
+
+/** The measured hand's facts beyond its picture points (which are in `image`, after the body's 33). */
+export type HandFrame = HandFacts
 
 export interface PoseFrame {
   /** Picture points in MediaPipe's 33-point layout, normalized 0–1. Used for angles and drawing. */
@@ -7,6 +11,8 @@ export interface PoseFrame {
   world?: Point3D[]
   /** How many people are in view (only the followed one is measured). */
   people: number
+  /** Set when a hand model found the measured hand this frame. */
+  hand?: HandFrame
 }
 
 /** Any pose model the app can use. */

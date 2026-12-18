@@ -39,7 +39,7 @@ export async function runWristClips(set: string, makeBody: () => Promise<Source>
       if (found) {
         const a = ARM[clip.side]
         const box = handBox({ x: found[a.elbow][0], y: found[a.elbow][1] }, { x: found[a.wrist][0], y: found[a.wrist][1] })
-        foundHand = (await hand.find(canvas, box, t))?.map((p) => [p.x, p.y, p.score]) ?? null
+        foundHand = (await hand.find(canvas, box, t))?.points.map((p) => [p.x, p.y, p.score]) ?? null
       }
       frames.push({ found, foundHand })
     }

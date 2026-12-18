@@ -78,12 +78,12 @@ export async function runHands(set: string, body: Source, hand: HandModel, roi: 
           chosen = near ?? box
         }
         const t0 = performance.now()
-        let points = await hand.find(canvas, chosen)
+        let points = (await hand.find(canvas, chosen))?.points ?? null
         // as the app: if the found hand isn't on this arm (its wrist far from the arm's), use the arm box
         if (roi === 'finder' && chosen !== box && points) {
           const wrist = fromModel(a.wrist)
           const forearm = Math.hypot(wrist.x - fromModel(a.elbow).x, wrist.y - fromModel(a.elbow).y)
-          if (Math.hypot(points[0].x - wrist.x, points[0].y - wrist.y) > 0.5 * forearm) points = await hand.find(canvas, box)
+          if (Math.hypot(points[0].x - wrist.x, points[0].y - wrist.y) > 0.5 * forearm) points = (await hand.find(canvas, box))?.points ?? null
         }
         row.handMs = performance.now() - t0
         row.foundHand = points?.map((p) => [p.x, p.y, p.score]) ?? null

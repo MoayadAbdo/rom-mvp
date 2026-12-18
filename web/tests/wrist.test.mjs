@@ -125,7 +125,7 @@ test('the app follows the hand: after one good find it looks where the hand was'
   const hand = {
     find: async (_v, box) => {
       boxes.push(box)
-      return Array.from({ length: 21 }, (_, k) => ({ x: 300 + 10 * (k % 5), y: 470 - 5 * Math.floor(k / 5), score: 0.8 }))
+      return { points: Array.from({ length: 21 }, (_, k) => ({ x: 300 + 10 * (k % 5), y: 470 - 5 * Math.floor(k / 5), score: 0.8 })), pointScores: true }
     },
     dispose() {},
   }
@@ -146,7 +146,7 @@ test('a "hand" whose wrist is far from the arm (a face, say) is not taken', asyn
   image[15] = point(0.3, 0.5)
   const body = { track: async () => ({ image, people: 1 }), lockAt() {}, dispose() {} }
   // Arm's wrist at (300, 500); this "hand" starts 200 px away, on a 300 px forearm.
-  const hand = { find: async () => Array.from({ length: 21 }, () => ({ x: 500, y: 500, score: 0.9 })), dispose() {} }
+  const hand = { find: async () => ({ points: Array.from({ length: 21 }, () => ({ x: 500, y: 500, score: 0.9 })), pointScores: true }), dispose() {} }
   const tracker = new WithHand(body, hand)
   tracker.side = 'left'
   const frame = await tracker.track({ videoWidth: 1000, videoHeight: 1000 }, 0)
@@ -211,7 +211,7 @@ test('with a hand finder, a close-up hand is found with no arm in view (fingers)
   const hand = {
     find: async (_v, box) => {
       boxes.push(box)
-      return Array.from({ length: 21 }, (_, k) => ({ x: 450 + 5 * k, y: k === 9 ? 600 : 800 - 10 * k, score: 0.9 }))
+      return { points: Array.from({ length: 21 }, (_, k) => ({ x: 450 + 5 * k, y: k === 9 ? 600 : 800 - 10 * k, score: 0.9 })), pointScores: true }
     },
     dispose() {},
   }
@@ -246,7 +246,7 @@ test('close-up (fingers, hand test): the hand found by the finder is taken even 
   image[13] = point(0.3, 0.62)
   image[15] = point(0.3, 0.6) // forearm pointing at the camera: 20 px long
   const body = { track: async () => ({ image, people: 1 }), lockAt() {}, dispose() {} }
-  const hand = { find: async () => Array.from({ length: 21 }, (_, k) => ({ x: 600 + 4 * k, y: k === 9 ? 450 : 650 - 8 * k, score: 0.9 })), dispose() {} }
+  const hand = { find: async () => ({ points: Array.from({ length: 21 }, (_, k) => ({ x: 600 + 4 * k, y: k === 9 ? 450 : 650 - 8 * k, score: 0.9 })), pointScores: true }), dispose() {} }
   const finder = { findAll: async () => [{ x1: 540, y1: 300, x2: 720, y2: 700, score: 0.9 }], dispose() {} }
   const tracker = new WithHand(body, hand, finder)
   tracker.side = 'left'

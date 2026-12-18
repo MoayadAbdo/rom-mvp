@@ -61,9 +61,9 @@ export async function runHandClips(set: string, hand: HandModel, files: number[]
     const found = []
     for (let i = 1; i <= frames; i++) {
       shakyFrame(canvas, img, i, shake)
-      let points = await hand.find(canvas, box, (i * 1000) / 30)
+      let points = (await hand.find(canvas, box, (i * 1000) / 30))?.points ?? null
       const good = (p: typeof points) => !!p && KNUCKLES.every((k) => p[k].score >= MIN_SCORE)
-      if (box !== whole && !good(points)) points = await hand.find(canvas, whole, (i * 1000) / 30)
+      if (box !== whole && !good(points)) points = (await hand.find(canvas, whole, (i * 1000) / 30))?.points ?? null
       box = good(points) ? boxAround(points!) : whole
       found.push({ turn: shake.move ? shakyTurn(i) : 0, hand: points?.map((p) => [p.x, p.y, p.score]) ?? null })
     }

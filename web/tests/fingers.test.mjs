@@ -160,7 +160,7 @@ test('once found, the hand is followed even when the arm leaves the picture', as
   const hand = {
     find: async (_v, box) => {
       boxes.push(box)
-      return Array.from({ length: 21 }, (_, k) => ({ x: 300 + 10 * (k % 5), y: 470 - 5 * Math.floor(k / 5), score: 0.8 }))
+      return { points: Array.from({ length: 21 }, (_, k) => ({ x: 300 + 10 * (k % 5), y: 470 - 5 * Math.floor(k / 5), score: 0.8 })), pointScores: true }
     },
     dispose() {},
   }
@@ -189,7 +189,7 @@ test('close-ups: with no arm in view, a big clear hand in the middle is taken (f
   const { WithHand } = await import('../build-tests/vision/hand/WithHand.js')
   const body = { track: async () => null, lockAt() {}, dispose() {} }
   // Wrist at the bottom, middle knuckle `size` px above it, every point seen.
-  const handOf = (size, score = 0.8) => Array.from({ length: 21 }, (_, k) => ({ x: 640, y: k === 0 ? 600 : 600 - size, score }))
+  const handOf = (size, score = 0.8) => ({ points: Array.from({ length: 21 }, (_, k) => ({ x: 640, y: k === 0 ? 600 : 600 - size, score })), pointScores: true })
   const run = async (found, lookWithoutArm) => {
     const boxes = []
     const tracker = new WithHand(body, { find: async (_v, box) => (boxes.push(box), found), dispose() {} })

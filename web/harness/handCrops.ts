@@ -29,7 +29,7 @@ export async function runHandCrops(set: string, hand: HandModel, finder?: HandFi
     const m = 0.1 * img.width
     const fixed = { x1: m, y1: m, x2: img.width - m, y2: img.height - m, score: 1 }
     const box = finder ? biggest(await finder.findAll(canvas, img.width, img.height)) : fixed
-    const points = box ? await hand.find(canvas, box) : null
+    const points = box ? ((await hand.find(canvas, box))?.points ?? null) : null
     rows.push({ ...item, finderBox: finder ? box : undefined, foundHand: points?.map((p) => [p.x, p.y, p.score]) ?? null })
   }
   hand.dispose()

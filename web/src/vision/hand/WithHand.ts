@@ -3,10 +3,10 @@ import { boxAround, endOnHandBox, handBox } from '../../features/wrist/handBox'
 import { END_ON_MIN_SCORE, HAND_MIN_SCORE, HAND_POINTS } from '../../features/wrist/handIndex'
 import type { Point3D } from '../../geometry/types'
 import { MIN_VISIBILITY } from '../../thresholds'
-import type { PoseFrame, PoseTracker } from '../PoseTracker'
+import type { HandFrame, PoseFrame, PoseTracker } from '../PoseTracker'
 import type { Box } from '../rtm/rtmImage'
 import { HAND } from '../../features/wrist/handIndex'
-import type { HandFinder, HandModel, HandPoints } from './HandModel'
+import type { FoundHand, HandFinder, HandModel } from './HandModel'
 
 const SHOULDER = { left: 11, right: 12 } as const
 const ELBOW = { left: 13, right: 14 } as const
@@ -21,8 +21,10 @@ const KNUCKLES = [HAND.indexKnuckle, HAND.middleKnuckle, HAND.littleKnuckle].map
 const KEY = [HAND.wrist - BODY_POINTS, ...KNUCKLES]
 /** Hand score that counts as seen (see HAND_MIN_SCORE and END_ON_MIN_SCORE). */
 const minScore = (endOn: boolean) => (endOn ? END_ON_MIN_SCORE : HAND_MIN_SCORE)
-const confident = (hand: HandPoints | null, endOn: boolean): hand is HandPoints =>
-  !!hand && (endOn ? KNUCKLES : KEY).every((k) => hand[k].score >= minScore(endOn))
+const confident = (hand: FoundHand | null, endOn: boolean): hand is FoundHand =>
+  !!hand && (endOn ? KNUCKLES : KEY).every((k) => hand.points[k].score >= minScore(endOn))
+/** Wrist → middle knuckle, in pixels. */
+const handLength = ({ points: p }: FoundHand) => Math.hypot(p[9].x - p[0].x, p[9].y - p[0].y)
 /**
  * The hand's wrist must sit on the arm's wrist (within this share of the arm part sizing the box:
  * the forearm, or shoulder → wrist end-on), or it's something else: a face next to the hand looked
@@ -38,10 +40,10 @@ const WRIST_MATCH = 0.5
  */
 const CLOSE_UP_MIN_SIZE = 0.1
 const CLOSE_UP_MIN_SEEN = 0.75
-const clearCloseUp = (hand: HandPoints | null, h: number): hand is HandPoints =>
+const clearCloseUp = (hand: FoundHand | null, h: number): hand is FoundHand =>
   confident(hand, false) &&
-  hand.filter((p) => p.score >= HAND_MIN_SCORE).length >= CLOSE_UP_MIN_SEEN * hand.length &&
-  Math.hypot(hand[9].x - hand[0].x, hand[9].y - hand[0].y) >= CLOSE_UP_MIN_SIZE * h
+  hand.points.filter((p) => p.score >= HAND_MIN_SCORE).length >= CLOSE_UP_MIN_SEEN * hand.points.length &&
+  handLength(hand) >= CLOSE_UP_MIN_SIZE * h
 
 /** The found hand whose centre is nearest a point, if it's within reach. */
 export function nearest(boxes: Box[], at: { x: number; y: number }, reach: number): Box | null {
@@ -56,8 +58,7 @@ export const biggest = (boxes: Box[]): Box | null =>
 
 /** With the hand finder, a found hand only has to be sure of its wrist and knuckles, and not tiny (a far hand). */
 const CLOSE_UP_LEAST = 0.05
-const closeUpHand = (hand: HandPoints | null, h: number): hand is HandPoints =>
-  confident(hand, false) && Math.hypot(hand[9].x - hand[0].x, hand[9].y - hand[0].y) >= CLOSE_UP_LEAST * h
+const closeUpHand = (hand: FoundHand | null, h: number): hand is FoundHand => confident(hand, false) && handLength(hand) >= CLOSE_UP_LEAST * h
 
 /** A square in the middle of the picture, as tall as the picture: where a close-up hand is. */
 const middleOf = (w: number, h: number): Box => {
@@ -100,13 +101,16 @@ export class WithHand implements PoseTracker {
     const from = body[(endOn ? SHOULDER : ELBOW)[this.side]]
     const wrist = body[WRIST[this.side]]
     const followed = this.last?.side === this.side && this.last.endOn === endOn ? this.last.box : null
-    const remember = (hand: HandPoints | null, ok: boolean) => {
-      this.last = ok && hand ? { side: this.side, endOn, box: boxAround(hand) } : null
+    const remember = (hand: FoundHand | null, ok: boolean) => {
+      this.last = ok && hand ? { side: this.side, endOn, box: boxAround(hand.points) } : null
     }
     let points = Array.from({ length: HAND_POINTS }, unseen)
-    const keep = (hand: HandPoints) => {
+    let facts: HandFrame | undefined
+    const keep = ({ points: found, ...rest }: FoundHand) => {
       const least = minScore(endOn)
-      points = hand.map((p) => ({ x: p.x / w, y: p.y / h, z: 0, visibility: Math.min(1, (p.score / least) * MIN_VISIBILITY) }))
+      // z = 0: picture points are flat. It isn't depth; the model's 3D guess stays in its own space (facts.world).
+      points = found.map((p) => ({ x: p.x / w, y: p.y / h, z: 0, visibility: Math.min(1, (p.score / least) * MIN_VISIBILITY) }))
+      facts = rest
     }
     if (this.lookWithoutArm && this.finder) {
       // A close-up of the hand (fingers, the hand test): the arm doesn't matter, and this close the
@@ -123,9 +127,9 @@ export class WithHand implements PoseTracker {
       const b = { x: wrist.x * w, y: wrist.y * h }
       const fromArm = endOn ? endOnHandBox(a, b) : handBox(a, b)
       const armPart = Math.hypot(b.x - a.x, b.y - a.y)
-      const onArm = (hand: HandPoints | null): hand is HandPoints =>
-        !!hand && Math.hypot(hand[0].x - b.x, hand[0].y - b.y) <= WRIST_MATCH * armPart
-      const good = (hand: HandPoints | null): hand is HandPoints => confident(hand, endOn) && onArm(hand)
+      const onArm = (hand: FoundHand | null): hand is FoundHand =>
+        !!hand && Math.hypot(hand.points[0].x - b.x, hand.points[0].y - b.y) <= WRIST_MATCH * armPart
+      const good = (hand: FoundHand | null): hand is FoundHand => confident(hand, endOn) && onArm(hand)
       let found = followed ? await this.hand.find(video, followed, timestampMs) : null
       // Not following it (or lost it): the found hand nearest this wrist, else (or if that hand
       // turns out not to be on this arm) the box from the arm.
@@ -151,7 +155,7 @@ export class WithHand implements PoseTracker {
       this.last = null
     }
     if (!frame && !this.last) return null
-    return { ...(frame ?? { people: 0 }), image: [...body, ...points] }
+    return { ...(frame ?? { people: 0 }), image: [...body, ...points], ...(facts ? { hand: facts } : {}) }
   }
 
   /**

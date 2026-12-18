@@ -191,7 +191,7 @@ export async function runInterHand(q: URLSearchParams) {
       }
       hands = fromResult(r, (x) => crop.cx - crop.w / 2 + x * crop.w, (y) => crop.cy - crop.h / 2 + y * crop.h)
     } else if (rtm && box) {
-      const pts = await rtm.find(canvas, box)
+      const pts = (await rtm.find(canvas, box))?.points
       hands = pts ? [{ pts }] : []
     }
     const { hand, appPick } = labeled(hands, item.uv, scale)
