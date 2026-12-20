@@ -98,7 +98,7 @@ export const HAND_STEPS: HandStep[] = [
     kind: 'extension',
     view: 'thumb-edge',
     turned: true,
-    title: 'Turn your palm a little',
+    title: 'Lower your hand a little',
     how: still('Same position. Keep your palm up and lower your hand a little, so the camera looks down into your palm and you see all four fingers. Fingers straight and a little apart.'),
     spoken: 'Now keep your palm up and lower your hand a little, so the camera looks down into your palm and you see all four fingers. Fingers straight and a little apart. Hold still.',
     turnFix: 'Lower your hand a little, palm up, so all four fingers show.',

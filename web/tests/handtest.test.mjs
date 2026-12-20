@@ -453,3 +453,11 @@ test('wrong hand: the frame is refused at once, the banner shows once it has las
   assert.equal(out.readings, null)
   assert.equal(out.progress, 0)
 })
+
+test('step 2 is titled "Lower your hand a little"; step 8 keeps "Turn your palm a little"', () => {
+  assert.equal(HAND_STEPS[1].id, 'open-thumb-turned')
+  assert.equal(HAND_STEPS[1].title, 'Lower your hand a little')
+  assert.equal(HAND_STEPS[7].id, 'open-little-turned')
+  assert.equal(HAND_STEPS[7].title, 'Turn your palm a little')
+  assert.ok(!HAND_STEPS[1].spoken.includes('Turn your palm'), 'nothing spoken still says to turn the palm')
+})
