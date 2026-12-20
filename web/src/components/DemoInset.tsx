@@ -20,6 +20,12 @@ interface Props {
 export function DemoInset({ figure, pose, normalEnd, stepKey, side, finger, edge }: Props) {
   const [replays, setReplays] = useState(0)
   const [hidden, setHidden] = useState(false)
+  // Each step plays the demo again in the same 3D scene (a new scene per step cost a WebGL context each).
+  const [step, setStep] = useState(stepKey)
+  if (step !== stepKey) {
+    setStep(stepKey)
+    setReplays((n) => n + 1)
+  }
 
   if (hidden) {
     return (
@@ -31,7 +37,7 @@ export function DemoInset({ figure, pose, normalEnd, stepKey, side, finger, edge
   return (
     <div className="demo">
       <button className="demo-play" onClick={() => setReplays((n) => n + 1)} aria-label="Replay the demo">
-        <Guide3D key={stepKey} figure={figure} finger={finger} edge={edge} pose={pose} normalEnd={normalEnd} side={side} replay={replays} />
+        <Guide3D figure={figure} finger={finger} edge={edge} pose={pose} normalEnd={normalEnd} side={side} replay={replays} />
       </button>
       <button className="demo-hide" onClick={() => setHidden(true)}>
         Hide
