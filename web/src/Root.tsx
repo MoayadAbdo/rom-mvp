@@ -39,13 +39,20 @@ export default function Root({ deps }: { deps: RecordsDeps }) {
     window.dispatchEvent(new HashChangeEvent('hashchange'))
   }
 
+  // ?compare=1: RTMPose and MediaPipe run the same hand test side by side on one camera.
+  const compare = new URLSearchParams(location.search).get('compare') === '1'
+  const handTest =
+    joint?.screen !== 'hand-test' ? null : compare ? <HandCompareApp onHome={() => go(null)} /> : <HandTestApp onHome={() => go(null)} />
   // Keyed by joint, so switching joints starts a fresh assessment (and the camera starts only here).
-  if (joint?.screen === 'hand-test') {
-    // ?compare=1: RTMPose and MediaPipe run the same hand test side by side on one camera.
-    const compare = new URLSearchParams(location.search).get('compare') === '1'
-    return compare ? <HandCompareApp onHome={() => go(null)} /> : <HandTestApp onHome={() => go(null)} />
-  }
-  if (joint) return <App key={joint.id} joint={joint} onHome={() => go(null)} />
-  if (route.screen === 'quick-measure') return <Home onPick={go} />
-  return <RecordsApp deps={deps} route={route} />
+  if (joint && !handTest) return <App key={joint.id} joint={joint} onHome={() => go(null)} />
+  if (route.screen === 'quick-measure') return handTest ?? <Home onPick={go} />
+  // The visit the hand test opened from stays (hidden), so Back or "All joints" finds it as it was.
+  return (
+    <>
+      {handTest}
+      <div hidden={handTest !== null} style={handTest ? undefined : { display: 'contents' }}>
+        <RecordsApp deps={deps} route={route} />
+      </div>
+    </>
+  )
 }

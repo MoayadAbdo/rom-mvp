@@ -36,7 +36,7 @@ const GROUPS: PickGroup[] = JOINTS.filter((j) => !j.screen)
 const groupsAt = (point: BodyJoint) => GROUPS.filter((g) => JOINTS_AT[point].includes(g.joint.id))
 const sidesOf = (sides: SidesChoice): Side[] => (sides === 'both' ? ['right', 'left'] : [sides])
 
-/** "Started without a joint" links (?joint=hand) open the hand test on its own screen, then come back here. */
+/** "Started without a joint" links (?joint=hand) open the hand test on its own screen (on the same page), then come back here. */
 function handTestHref() {
   const q = new URLSearchParams(location.search)
   q.set('joint', 'hand')
