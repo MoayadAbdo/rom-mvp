@@ -42,6 +42,13 @@ export interface Patient {
 
 export type PatientInput = Pick<Patient, 'name' | 'fileNumber' | 'affectedSide' | 'notes' | 'figure'>
 
+/** The visit a joint's session was saved in, as soon as that joint was done. */
+export interface VisitPlan {
+  id: string
+  /** Every joint planned for the visit: one still missing means the visit was left before it finished. */
+  joints: JointId[]
+}
+
 /** One sitting: one ROM type and one joint, with a reading per movement and side. */
 export interface Session {
   id: string
@@ -51,9 +58,11 @@ export interface Session {
   joint: JointId
   takenAt: string
   notes: string
+  /** Older records have none: they were saved when the whole visit was done. */
+  visit?: VisitPlan
 }
 
-export type SessionInput = Pick<Session, 'romType' | 'joint' | 'notes'>
+export type SessionInput = Pick<Session, 'romType' | 'joint' | 'notes' | 'visit'>
 
 export interface Measurement {
   id: string

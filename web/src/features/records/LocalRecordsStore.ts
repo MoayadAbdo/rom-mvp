@@ -15,6 +15,7 @@ import {
   type Session,
   type SessionInput,
   type Therapist,
+  type VisitPlan,
 } from './types'
 
 export interface StoreDeps {
@@ -49,6 +50,19 @@ function figureChoice(figure: unknown): BodyFigure {
 }
 
 const finite = (v: number | null) => (v === null || Number.isFinite(v) ? v : null)
+
+const VISIT_ID_MAX = 64
+
+/** The visit a session belongs to: a short id and known joints, this session's among them. */
+function cleanVisit(visit: VisitPlan, joint: Session['joint']): VisitPlan {
+  const known = (j: unknown) => JOINTS.some((k) => k.id === j)
+  const ok =
+    !!visit && typeof visit === 'object' &&
+    typeof visit.id === 'string' && visit.id.length > 0 && visit.id.length <= VISIT_ID_MAX &&
+    Array.isArray(visit.joints) && visit.joints.every(known) && visit.joints.includes(joint)
+  if (!ok) throw new InvalidInputError('visit', 'notAllowed')
+  return { id: visit.id, joints: [...new Set(visit.joints)] }
+}
 
 /**
  * The records rules, on top of any backend: every row carries the therapist's id, every read and
@@ -132,6 +146,10 @@ export class LocalRecordsStore implements RecordsStore {
     const joint = JOINTS.find((j) => j.id === input.joint)
     if (!joint) throw new InvalidInputError('joint', 'notAllowed')
     if (readings.some((r) => !joint.movements.includes(r.movement))) throw new InvalidInputError('movement', 'notAllowed')
+    const visit = input.visit === undefined ? undefined : cleanVisit(input.visit, input.joint)
+    // A visit keeps one session per joint: this joint measured again in it replaces the earlier one.
+    const replaced = visit ? (await this.listSessions(patientId)).filter((s) => s.visit?.id === visit.id && s.joint === input.joint) : []
+    const replacedReadings = (await Promise.all(replaced.map((s) => this.backend.find('measurements', 'sessionId', s.id)))).flat()
     const takenAt = this.deps.now().toISOString()
     const session: Session = {
       id: this.deps.newId(),
@@ -141,6 +159,7 @@ export class LocalRecordsStore implements RecordsStore {
       joint: input.joint,
       takenAt,
       notes: text(input.notes, 'notes'),
+      ...(visit ? { visit } : {}),
     }
     const measurements = readings
       .map((r) => ({ ...r, start: finite(r.start), end: finite(r.end) }))
@@ -158,6 +177,8 @@ export class LocalRecordsStore implements RecordsStore {
         note: '',
       }))
     await this.backend.write([
+      ...replacedReadings.map((m) => ({ delete: 'measurements' as const, id: m.id })),
+      ...replaced.map((s) => ({ delete: 'sessions' as const, id: s.id })),
       { put: 'sessions', row: session },
       ...measurements.map((row) => ({ put: 'measurements' as const, row })),
       { put: 'patients', row: { ...patient, lastSessionAt: takenAt } },

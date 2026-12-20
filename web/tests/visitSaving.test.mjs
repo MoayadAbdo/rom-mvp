@@ -1,0 +1,145 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { LocalRecordsStore } from '../build-tests/features/records/LocalRecordsStore.js'
+import { MemoryBackend } from '../build-tests/features/records/MemoryBackend.js'
+import { InvalidInputError } from '../build-tests/features/records/RecordsStore.js'
+import { VisitSaver } from '../build-tests/features/records/VisitSaver.js'
+import { dayOf, inUnfinishedVisit, unfinishedVisits, visitToContinue } from '../build-tests/features/records/visits.js'
+
+const ME = { id: 'therapist-a', name: 'A' }
+const method = { model: 'test' }
+const elbow = [{ movement: 'elbow-flexion', side: 'right', start: 0, end: 140, normal: null, method }]
+const shoulder = [{ movement: 'shoulder-flexion', side: 'right', start: 5, end: 150, normal: null, method }]
+
+function setup() {
+  let n = 0
+  let t = Date.parse('2026-12-01T09:00:00Z')
+  const deps = { now: () => new Date((t += 60_000)), newId: () => `id-${++n}` }
+  const backend = new MemoryBackend()
+  return { backend, store: new LocalRecordsStore(backend, ME, deps) }
+}
+const visit = (id, joints) => ({ id, joints })
+const session = (id, takenAt, joint, v, romType = 'AROM') => ({ id, ownerId: 't', patientId: 'p', romType, joint, takenAt, notes: '', ...(v ? { visit: v } : {}) })
+
+test('a session keeps the visit it was saved in; a visit needs an id and known joints, its own among them', async () => {
+  const { store } = setup()
+  const p = await store.addPatient({ name: 'P', fileNumber: '', affectedSide: 'right', notes: '' })
+  const { session: s } = await store.saveSession(p.id, { romType: 'AROM', joint: 'shoulder', notes: '', visit: visit('v1', ['shoulder', 'elbow']) }, shoulder)
+  assert.deepEqual((await store.listSessions(p.id))[0].visit, { id: 'v1', joints: ['shoulder', 'elbow'] })
+  assert.deepEqual(s.visit, { id: 'v1', joints: ['shoulder', 'elbow'] })
+  const bad = [visit('', ['shoulder']), visit('v', ['knee', 'shoulder']), visit('v', ['elbow']), visit('x'.repeat(65), ['shoulder']), null]
+  for (const v of bad) await assert.rejects(store.saveSession(p.id, { romType: 'AROM', joint: 'shoulder', notes: '', visit: v }, shoulder), InvalidInputError)
+  const { session: plain } = await store.saveSession(p.id, { romType: 'AROM', joint: 'elbow', notes: '' }, elbow)
+  assert.equal('visit' in plain, false, 'without a visit: saved as before')
+})
+
+test('a joint measured again in the same visit replaces its earlier session; other visits keep theirs', async () => {
+  const { store } = setup()
+  const p = await store.addPatient({ name: 'P', fileNumber: '', affectedSide: 'right', notes: '' })
+  const save = (v, readings = shoulder) => store.saveSession(p.id, { romType: 'AROM', joint: 'shoulder', notes: '', visit: v }, readings)
+  await save(visit('v1', ['shoulder', 'elbow']))
+  await save(visit('v0', ['shoulder']))
+  const again = await save(visit('v1', ['shoulder', 'elbow']), [{ ...shoulder[0], end: 160 }])
+  const sessions = await store.listSessions(p.id)
+  assert.deepEqual(sessions.map((s) => s.visit.id).sort(), ['v0', 'v1'])
+  const readings = await store.listMeasurements(p.id)
+  assert.deepEqual(readings.map((m) => m.end).sort(), [150, 160], 'the earlier v1 readings are gone with their session')
+  assert.equal(readings.find((m) => m.end === 160).sessionId, again.session.id)
+})
+
+test('old records without a visit stay readable and count as finished visits', async () => {
+  const { backend, store } = setup()
+  const p = await store.addPatient({ name: 'P', fileNumber: '', affectedSide: 'right', notes: '' })
+  // As an older version saved it: no visit field.
+  await backend.write([{ put: 'sessions', row: { id: 'old', ownerId: ME.id, patientId: p.id, romType: 'AROM', joint: 'elbow', takenAt: '2026-11-01T10:00:00Z', notes: '' } }])
+  const sessions = await store.listSessions(p.id)
+  assert.equal(sessions[0].id, 'old')
+  assert.equal(unfinishedVisits(sessions).size, 0)
+  assert.equal(inUnfinishedVisit(sessions[0], unfinishedVisits(sessions)), false)
+  assert.equal(visitToContinue(sessions, 'AROM', dayOf('2026-11-01T10:00:00Z')), null)
+  // A new visit's elbow doesn't replace it.
+  await store.saveSession(p.id, { romType: 'AROM', joint: 'elbow', notes: '', visit: visit('v1', ['elbow']) }, elbow)
+  assert.ok((await store.listSessions(p.id)).some((s) => s.id === 'old'))
+})
+
+test('a visit is "Not finished" while a planned joint has no session; its newest session holds the plan', () => {
+  const plan = ['shoulder', 'elbow']
+  const half = [session('a', '2026-12-01T09:00:00Z', 'shoulder', visit('v1', plan))]
+  assert.deepEqual([...unfinishedVisits(half)], ['v1'])
+  assert.equal(inUnfinishedVisit(half[0], unfinishedVisits(half)), true)
+  const whole = [...half, session('b', '2026-12-01T09:05:00Z', 'elbow', visit('v1', plan))]
+  assert.equal(unfinishedVisits(whole).size, 0)
+  // Started again with only the elbow left to do: the visit is done once the elbow is.
+  const replanned = [...half, session('c', '2026-12-01T09:20:00Z', 'elbow', visit('v1', ['elbow']))]
+  assert.equal(unfinishedVisits(replanned).size, 0)
+  const mixed = [session('old', '2026-11-01T09:00:00Z', 'wrist'), ...half]
+  assert.deepEqual([...unfinishedVisits(mixed)], ['v1'])
+  assert.equal(inUnfinishedVisit(mixed[0], unfinishedVisits(mixed)), false)
+})
+
+test('starting again the same day with the same ROM type carries on the unfinished visit, never another day\'s', () => {
+  const today = dayOf('2026-12-01T09:00:00Z')
+  const half = [session('a', '2026-12-01T09:00:00Z', 'shoulder', visit('v1', ['shoulder', 'elbow']))]
+  assert.equal(visitToContinue(half, 'AROM', today), 'v1')
+  assert.equal(visitToContinue(half, 'PROM', today), null, 'another ROM type: a new visit')
+  assert.equal(visitToContinue(half, 'AROM', dayOf('2026-12-03T09:00:00Z')), null, 'another day: a new visit')
+  const done = [...half, session('b', '2026-12-01T09:05:00Z', 'elbow', visit('v1', ['shoulder', 'elbow']))]
+  assert.equal(visitToContinue(done, 'AROM', today), null, 'finished: a new visit')
+  assert.equal(visitToContinue([], 'AROM', today), null)
+})
+
+test('the visit saver saves each joint at once, tries a failed one again at the end, and ends on the last joint', async () => {
+  const { store } = setup()
+  const p = await store.addPatient({ name: 'P', fileNumber: '', affectedSide: 'right', notes: '' })
+  let failNext = false
+  const flaky = {
+    saveSession: (...args) => {
+      if (failNext) {
+        failNext = false
+        return Promise.reject(new Error('disk full'))
+      }
+      return store.saveSession(...args)
+    },
+  }
+  const saver = new VisitSaver(flaky, p.id, 'AROM', visit('v1', ['shoulder', 'elbow']))
+  await saver.save('shoulder', shoulder)
+  const kept = await store.listSessions(p.id)
+  assert.deepEqual(kept.map((s) => s.joint), ['shoulder'], 'saved before the visit ends')
+  assert.deepEqual([...unfinishedVisits(kept)], ['v1'], 'left now, the visit shows "Not finished"')
+  failNext = true
+  await saver.save('elbow', elbow)
+  assert.equal((await store.listSessions(p.id)).length, 1, 'the elbow save failed')
+  const last = await saver.finish()
+  assert.equal(last.joint, 'elbow')
+  const all = await store.listSessions(p.id)
+  assert.deepEqual(all.map((s) => s.joint).sort(), ['elbow', 'shoulder'])
+  assert.equal(unfinishedVisits(all).size, 0)
+  assert.deepEqual(saver.sessions.map((s) => s.joint), ['shoulder', 'elbow'])
+})
+
+test('the visit saver keeps failing joints for the retry button', async () => {
+  const broken = { saveSession: () => Promise.reject(new Error('no')) }
+  const saver = new VisitSaver(broken, 'p', 'AROM', visit('v1', ['elbow']))
+  await saver.save('elbow', elbow)
+  await assert.rejects(saver.finish())
+  await assert.rejects(saver.finish(), 'still not saved')
+})
+
+test('coming back after leaving: the carried-on visit has one session per joint, then it is finished', async () => {
+  const { store } = setup()
+  const p = await store.addPatient({ name: 'P', fileNumber: '', affectedSide: 'right', notes: '' })
+  const plan = visit('v1', ['shoulder', 'elbow'])
+  await new VisitSaver(store, p.id, 'AROM', plan).save('shoulder', shoulder)
+  // Reload: the screen starts over with the same plan; the app carries on the visit it finds.
+  const sessions = await store.listSessions(p.id)
+  const id = visitToContinue(sessions, 'AROM', dayOf(sessions[0].takenAt))
+  assert.equal(id, 'v1')
+  const again = new VisitSaver(store, p.id, 'AROM', visit(id, ['shoulder', 'elbow']))
+  await again.save('shoulder', shoulder)
+  await again.save('elbow', elbow)
+  await again.finish()
+  const after = await store.listSessions(p.id)
+  assert.deepEqual(after.map((s) => s.joint).sort(), ['elbow', 'shoulder'], 'no second shoulder, no second visit')
+  assert.equal(new Set(after.map((s) => s.visit.id)).size, 1)
+  assert.equal(unfinishedVisits(after).size, 0)
+})

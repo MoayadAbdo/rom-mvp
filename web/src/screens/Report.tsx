@@ -4,12 +4,13 @@ import { useRecords } from '../app/RecordsContext'
 import { usePatientRecord, type PatientRecord } from '../app/usePatientRecord'
 import { BodyMap } from '../components/records/BodyMap'
 import { Brand } from '../components/records/Brand'
+import { WordBadge } from '../components/records/Flag'
 import { LoadState } from '../components/records/LoadState'
 import { ReportSheet } from '../components/records/ReportSheet'
 import { href } from '../features/navigation/route'
 import { romTypesUsed } from '../features/records/history'
 import { bodyStatus, buildSheet, sheetSide, sheetSummary, unmeasuredJoints, visitDays, type Sheet } from '../features/records/patientSheet'
-import { lastVisit } from '../features/records/visits'
+import { inUnfinishedVisit, lastVisit, unfinishedVisits } from '../features/records/visits'
 import type { Measurement, Patient, RomType } from '../features/records/types'
 import { formatDate, formatShortDate, text } from '../text'
 import { sheetLatest } from '../features/records/latestSummary'
@@ -35,6 +36,7 @@ function ReportPage({ record }: { record: PatientRecord }) {
   const { patient, sessions, measurements } = record
   const sheets = sheetsFor(patient, measurements)
   const visit = lastVisit(sessions)
+  const unfinished = unfinishedVisits(sessions)
   const visitIds = new Set(visit.map((s) => s.id))
   const visitSides = [...new Set(measurements.filter((m) => visitIds.has(m.sessionId)).map((m) => m.side))]
   const main = sheets[0]?.sheet
@@ -90,7 +92,8 @@ function ReportPage({ record }: { record: PatientRecord }) {
                       formatDate(visit[visit.length - 1].takenAt),
                       text.romTypes[visit[visit.length - 1].romType].long,
                       text.sessionStart.sideWords[visitSides.length === 1 ? visitSides[0] : 'both'],
-                    )}
+                    )}{' '}
+                    {visit.some((s) => inUnfinishedVisit(s, unfinished)) && <WordBadge tone="none">{text.profile.notFinished}</WordBadge>}
                   </dd>
                 </>
               )}

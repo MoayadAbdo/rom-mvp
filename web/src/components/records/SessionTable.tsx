@@ -1,5 +1,6 @@
 import { JOINTS } from '../../features/movements/joints'
 import type { Measurement, Session } from '../../features/records/types'
+import { inUnfinishedVisit, unfinishedVisits } from '../../features/records/visits'
 import { formatDate, text } from '../../text'
 import { WordBadge } from './Flag'
 
@@ -8,6 +9,7 @@ const jointName = (id: Session['joint']) => JOINTS.find((j) => j.id === id)?.nam
 
 /** The patient's sessions, newest first, each opening its summary. */
 export function SessionTable({ sessions, measurements }: { sessions: Session[]; measurements: Measurement[] }) {
+  const unfinished = unfinishedVisits(sessions)
   return (
     <table className="ledger sessions">
       <thead>
@@ -29,7 +31,9 @@ export function SessionTable({ sessions, measurements }: { sessions: Session[]; 
                   {formatDate(s.takenAt)}
                 </a>
               </td>
-              <td data-label={T.type}>{text.romTypes[s.romType].name}</td>
+              <td data-label={T.type}>
+                {text.romTypes[s.romType].name} {inUnfinishedVisit(s, unfinished) && <WordBadge tone="none">{T.notFinished}</WordBadge>}
+              </td>
               <td data-label={T.joint}>{jointName(s.joint)}</td>
               <td data-label={T.readings}>
                 {T.readingsCount(own.length)} {limited > 0 && <WordBadge tone="limit">{text.patients.limited(limited)}</WordBadge>}

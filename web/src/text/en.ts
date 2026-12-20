@@ -122,6 +122,8 @@ export const en = {
     onlyOne: 'One reading so far. The line appears after the next session.',
     showTable: 'Show as a table',
     sessionsTitle: 'Sessions',
+    /** A visit left before every planned joint was measured. */
+    notFinished: 'Not finished',
     date: 'Date',
     type: 'Type',
     joint: 'Joint',

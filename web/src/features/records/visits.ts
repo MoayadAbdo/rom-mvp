@@ -25,6 +25,34 @@ export function lastVisit(sessions: Session[]): Session[] {
   return newest ? visitOf(sessions, newest) : []
 }
 
+/**
+ * Visits left before every planned joint was done, by visit id. The newest session of a visit holds
+ * its latest plan. Sessions without a visit (older records) were saved with the whole visit done.
+ */
+export function unfinishedVisits(sessions: Session[]): Set<string> {
+  const byVisit = new Map<string, Session[]>()
+  for (const s of sessions) if (s.visit) byVisit.set(s.visit.id, [...(byVisit.get(s.visit.id) ?? []), s])
+  const unfinished = new Set<string>()
+  for (const [id, own] of byVisit) {
+    const plan = [...own].sort(oldestFirst).pop()!.visit!.joints
+    if (plan.some((j) => !own.some((s) => s.joint === j))) unfinished.add(id)
+  }
+  return unfinished
+}
+
+/** Was this session saved in a visit that was left unfinished? */
+export const inUnfinishedVisit = (session: Session, unfinished: Set<string>) => !!session.visit && unfinished.has(session.visit.id)
+
+/**
+ * The visit to carry on when measuring starts again: today's newest visit, if it was left unfinished
+ * with the same ROM type. Coming back after a reload or Back then adds to it instead of starting another.
+ */
+export function visitToContinue(sessions: Session[], romType: RomType, today: string): string | null {
+  const newest = [...sessions].sort(oldestFirst).pop()
+  if (!newest?.visit || newest.romType !== romType || dayOf(newest.takenAt) !== today) return null
+  return unfinishedVisits(sessions).has(newest.visit.id) ? newest.visit.id : null
+}
+
 /** What a new visit is set to: type, movements (recording form order) and sides. */
 export interface VisitChoice {
   romType: RomType

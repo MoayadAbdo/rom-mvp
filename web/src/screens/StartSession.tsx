@@ -4,23 +4,23 @@ import { go } from '../app/navigation'
 import { useRecords } from '../app/RecordsContext'
 import { usePatientRecord, type PatientRecord } from '../app/usePatientRecord'
 import { LoadState } from '../components/records/LoadState'
-import { jointById, type JointId } from '../features/movements/joints'
+import { jointById } from '../features/movements/joints'
+import { dayOf } from '../features/records/patientSheet'
 import { armOrder } from '../features/records/sessionPlan'
-import type { ReadingInput } from '../features/records/types'
-import { jointsOf, repeatVisit, type VisitChoice } from '../features/records/visits'
+import { VisitSaver } from '../features/records/VisitSaver'
+import { jointsOf, repeatVisit, visitToContinue, type VisitChoice } from '../features/records/visits'
 import { text } from '../text'
 import { ChooseSession } from './ChooseSession'
 
 const EMPTY: VisitChoice = { romType: 'AROM', movements: [], sides: 'both' }
-
-type Unsaved = { joint: JointId; readings: ReadingInput[] }
 
 /** Movements measured before this joint in the visit, so the bar over the camera can count across joints. */
 const visitOffset = (plan: { movements: unknown[] }[], index: number) => plan.slice(0, index).reduce((n, g) => n + g.movements.length, 0)
 
 /**
  * A visit: choose what to measure, then measure it one joint after another (the camera screen
- * takes one joint at a time). All joints are saved together at the end, one session per joint.
+ * takes one joint at a time). Each joint is saved as its own session as soon as it is done; a visit
+ * left early stays "Not finished", and starting again the same day carries it on.
  */
 function Flow({ record, repeat }: { record: PatientRecord; repeat: boolean }) {
   const { store, signOut } = useRecords()
@@ -29,46 +29,41 @@ function Flow({ record, repeat }: { record: PatientRecord; repeat: boolean }) {
   const [chosen, setChosen] = useState(initial)
   const [started, setStarted] = useState<VisitChoice | null>(null)
   const [index, setIndex] = useState(0)
-  const done = useRef<ReadingInput[][]>([])
-  const [unsaved, setUnsaved] = useState<Unsaved[] | null>(null)
-  const [saving, setSaving] = useState(false)
+  const saver = useRef<VisitSaver | null>(null)
+  const [ending, setEnding] = useState<'saving' | 'failed' | null>(null)
 
-  const save = async (items: Unsaved[], romType: VisitChoice['romType']) => {
-    setUnsaved(items)
-    setSaving(true)
-    let rest = items
-    let lastId: string | null = null
+  const finish = async () => {
+    setEnding('saving')
     try {
-      while (rest.length > 0) {
-        const { session } = await store.saveSession(patient.id, { romType, joint: rest[0].joint, notes: '' }, rest[0].readings)
-        lastId = session.id
-        rest = rest.slice(1)
-        setUnsaved(rest)
-      }
-      if (lastId) go({ screen: 'session', patientId: patient.id, sessionId: lastId, justSaved: true })
+      const last = await saver.current!.finish()
+      go({ screen: 'session', patientId: patient.id, sessionId: last.id, justSaved: true })
     } catch {
-      setUnsaved(rest)
-      setSaving(false)
+      setEnding('failed')
     }
   }
 
   const stop = () => {
     setStarted(null)
     setIndex(0)
-    done.current = []
   }
 
-  if (started && unsaved) {
+  const begin = (choice: VisitChoice) => {
+    const known = [...sessions, ...(saver.current?.sessions ?? [])]
+    const id = visitToContinue(known, choice.romType, dayOf(new Date().toISOString())) ?? crypto.randomUUID()
+    saver.current = new VisitSaver(store, patient.id, choice.romType, { id, joints: jointsOf(choice.movements).map((g) => g.joint) })
+  }
+
+  if (started && ending) {
     return (
       <main className="page narrow">
-        {saving ? (
+        {ending === 'saving' ? (
           <p className="muted" role="status">
             {text.measure.saving}
           </p>
         ) : (
           <div role="alert">
             <p className="error">{text.measure.saveFailed}</p>
-            <button className="button primary" onClick={() => save(unsaved, started.romType)}>
+            <button className="button primary" onClick={() => void finish()}>
               {text.measure.retry}
             </button>
           </div>
@@ -92,9 +87,9 @@ function Flow({ record, repeat }: { record: PatientRecord; repeat: boolean }) {
           title: text.sessionStart.measuringTitle(patient.name, text.romTypes[started.romType].name, joint.name, index + 1, plan.length),
           visit: { patientName: patient.name, fileNumber: patient.fileNumber, offset: visitOffset(plan, index), total: started.movements.length },
           onFinish: (readings) => {
-            done.current[index] = readings
+            void saver.current!.save(current.joint, readings)
             if (index + 1 < plan.length) setIndex(index + 1)
-            else void save(plan.map((g, i) => ({ joint: g.joint, readings: done.current[i] ?? [] })), started.romType)
+            else void finish()
           },
           onStop: stop,
         }}
@@ -110,7 +105,7 @@ function Flow({ record, repeat }: { record: PatientRecord; repeat: boolean }) {
       initial={chosen}
       onStart={(choice) => {
         setChosen(choice)
-        done.current = []
+        begin(choice)
         setIndex(0)
         setStarted(choice)
       }}
