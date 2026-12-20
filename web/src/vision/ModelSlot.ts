@@ -1,8 +1,11 @@
+import { modelRuns } from './RunQueue'
+
 /**
  * One loaded model per slot for the whole page, reused by every assessment. Loading the models
  * again for each assessment (10 assessments in a row: 28 model sessions) ran tablets out of memory,
  * so the third one failed to load until the page was opened again. Asking the slot for another
- * model (another choice in the model menu) closes the old one.
+ * model (another choice in the model menu) closes the old one, after the runs already waiting: the
+ * last screen's loop may still be using it.
  */
 export class ModelSlot<T extends { dispose(): void }> {
   private held: { key: string; model: Promise<T> } | null = null
@@ -10,7 +13,7 @@ export class ModelSlot<T extends { dispose(): void }> {
   get(key: string, load: () => Promise<T>): Promise<T> {
     if (this.held?.key === key) return this.held.model
     this.held?.model.then(
-      (old) => old.dispose(),
+      (old) => void modelRuns.run(() => old.dispose()),
       () => {},
     )
     const model = load()
