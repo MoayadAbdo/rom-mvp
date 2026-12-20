@@ -20,6 +20,8 @@ export interface Check {
 export interface Camera {
   tilt?: number | null
   brightness?: number | null
+  /** The video's real height in pixels: a trunk too small in it can't be judged side-on or facing. */
+  pixelsTall?: number | null
 }
 
 /** The measured arm for the elbow's bend check: its straight lengths (learned at the start) and this frame's angle. */
@@ -130,7 +132,7 @@ export function movementChecks(
       fix: has(FRAMING_MESSAGES.back) ? FRAMING_MESSAGES.back : FRAMING_MESSAGES.closer,
     },
   ]
-  const view = viewCheck(image, spec, side, aspect)
+  const view = viewCheck(image, spec, side, aspect, camera.pixelsTall ?? null)
   if (view) checks.push({ id: 'view', label: view.label, ok: inView && view.ok, fix: view.fix })
   if (spec.view === 'side') {
     const near = image ? nearSide(image, aspect) : null

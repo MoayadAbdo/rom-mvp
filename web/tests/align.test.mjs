@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { turnWay } from '../build-tests/features/align/turnEstimate.js'
+import { MIN_TORSO_PX, turnWay, unknownTurn } from '../build-tests/features/align/turnEstimate.js'
 import { ALIGN_FIXES, viewCheck } from '../build-tests/features/align/viewCheck.js'
 import { FACE_CAMERA, MAX_SIDE_RATIO, shoulderRatio, TURN_SIDEWAYS } from '../build-tests/features/body/view.js'
 import { MOVEMENTS } from '../build-tests/features/movements/catalog.js'
@@ -70,7 +70,6 @@ test('turn message: "turn sideways" when the way is unknown or the person faces 
   assert.equal(viewOf(image, flexion, side).fix, TURN_SIDEWAYS)
   const facing = trunk({ ratio: 0.6 })
   assert.equal(viewOf(facing.image, flexion, facing.side).fix, TURN_SIDEWAYS, 'turned past 45°')
-  assert.equal(viewOf(null, flexion, 'left').fix, TURN_SIDEWAYS)
 })
 
 test('turn way: chest or back toward the camera, facing either way; unknown without the face', () => {
@@ -82,4 +81,34 @@ test('turn way: chest or back toward the camera, facing either way; unknown with
   }
   const { image, side } = trunk({ ratio: 0.3, nose: false })
   assert.equal(turnWay(image, side, ASPECT), null)
+})
+
+test('unknown: the trunk not seen is never ok, and asks to be seen', () => {
+  assert.equal(unknownTurn(null, 'side', 'left', ASPECT), 'not-seen')
+  const dim = trunk({ ratio: 0.1, vis: 0.2 })
+  assert.equal(unknownTurn(dim.image, 'side', dim.side, ASPECT), 'not-seen')
+  assert.deepEqual(viewCheck(dim.image, flexion, dim.side, ASPECT), { ok: false, label: 'Standing side-on', fix: ALIGN_FIXES.notSeen })
+  assert.equal(viewOf(null, flexion, 'left').fix, ALIGN_FIXES.notSeen)
+  // Side views only need the near shoulder and hip: the far ones are hidden by nature.
+  const hidden = trunk({ ratio: 0.1 })
+  hidden.image[11].visibility = 0.1
+  hidden.image[23].visibility = 0.1
+  assert.equal(unknownTurn(hidden.image, 'side', hidden.side, ASPECT), null)
+  assert.equal(viewCheck(hidden.image, flexion, hidden.side, ASPECT).ok, true)
+  assert.equal(unknownTurn(hidden.image, 'front', hidden.side, ASPECT), 'not-seen')
+  assert.deepEqual(viewCheck(hidden.image, MOVEMENTS['shoulder-abduction'], hidden.side, ASPECT), { ok: false, label: 'Facing the camera', fix: ALIGN_FIXES.notSeen })
+  assert.equal(ALIGN_FIXES.notSeen, 'Stand so the camera sees your shoulder and hip clearly')
+})
+
+test('unknown: a trunk under 100 px tall in the real video is never ok, and asks to come closer', () => {
+  const { image, side } = trunk({ ratio: 0.1, torso: 0.3 })
+  const small = (MIN_TORSO_PX - 1) / 0.3
+  assert.equal(unknownTurn(image, 'side', side, ASPECT, small), 'too-small')
+  assert.deepEqual(viewCheck(image, flexion, side, ASPECT, small), { ok: false, label: 'Standing side-on', fix: ALIGN_FIXES.tooSmall })
+  assert.equal(viewCheck(image, flexion, side, ASPECT, 720).ok, true)
+  assert.equal(viewCheck(image, flexion, side, ASPECT).ok, true, 'size not known: judged as before')
+  const checks = movementChecks(image, flexion, side, ASPECT, { pixelsTall: small })
+  assert.equal(checks.find((c) => c.id === 'view').fix, 'Move closer to the camera')
+  assert.equal(checks.find((c) => c.id === 'view').ok, false)
+  assert.equal(movementChecks(image, flexion, side, ASPECT, { pixelsTall: 720 }).find((c) => c.id === 'view').fix, viewOf(image, flexion, side).fix)
 })

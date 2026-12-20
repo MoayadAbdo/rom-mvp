@@ -94,7 +94,7 @@ export default function App({ joint, onHome, plan }: Props) {
     if (!video || !canvas) return
     clearOverlay(canvas, video)
     if (frame && test.overlay) drawPose(canvas, frame.image, highlight.current.map((i) => frame.image[i]))
-    const now = handleFrame(frame, video.videoWidth / video.videoHeight, time, camera.current)
+    const now = handleFrame(frame, video.videoWidth / video.videoHeight, time, { ...camera.current, pixelsTall: video.videoHeight })
     // Readings use the raw angle; ?readings=smoothed uses the steadied one (the earlier way).
     rom.update(test.smoothReadings ? now.angle : now.raw, now.positionOk, time)
   })
