@@ -60,3 +60,12 @@ test('leaving the page, or removing a second patient, deletes the waiting one at
   assert.deepEqual(removed, ['rana', 'huda'])
   assert.equal(p.undo(), null)
 })
+
+test('"Back to visit" says finished joints are saved and only this one will be lost; it shows when it did before', async () => {
+  const { readFileSync } = await import('node:fs')
+  const en = readFileSync(new URL('../src/text/en.ts', import.meta.url), 'utf8')
+  assert.ok(en.includes("stopConfirm: 'Joints you’ve finished are saved. This one isn’t yet, and will be lost.'"))
+  const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8')
+  assert.ok(app.includes('const losing = steps && (steps.hasReadings() || s.phase !== \'intro\')'), 'same condition as before')
+  assert.ok(app.includes('if (losing && !confirm(text.measure.stopConfirm)) return'))
+})

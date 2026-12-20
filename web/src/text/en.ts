@@ -199,7 +199,7 @@ export const en = {
   },
   measure: {
     stop: 'Stop',
-    stopConfirm: 'Stop measuring? Readings from this session won’t be saved.',
+    stopConfirm: 'Joints you’ve finished are saved. This one isn’t yet, and will be lost.',
     of: (i: number, n: number) => `Movement ${i} of ${n}`,
     next: (name: string) => `Next: ${name}`,
     finish: 'Finish and save',
