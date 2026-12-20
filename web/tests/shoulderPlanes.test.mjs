@@ -98,6 +98,13 @@ test('arm out toward the camera: level and short upper arm only', () => {
   assert.equal(armOutTowardCamera(sideOn({ arm: 90, forearm: 90 }), 'right', ASPECT), false, 'arm forward, not out')
 })
 
+test('arm out: the elbow may sit up to 0.25 of the torso off shoulder height', () => {
+  // The torso here is 0.3 of the picture tall.
+  assert.equal(armOutTowardCamera(armOut({ drop: 0.07 }), 'right', ASPECT), true, '0.23: refused at the old 0.20 limit')
+  assert.equal(armOutTowardCamera(armOut({ drop: -0.07 }), 'right', ASPECT), true, 'above the shoulder too')
+  assert.equal(armOutTowardCamera(armOut({ drop: 0.08 }), 'right', ASPECT), false, '0.27')
+})
+
 test('rotation and extension add the face and arm position checks', () => {
   const ids = (checks) => checks.map((c) => c.id)
   const er = movementChecks(armOut(), MOVEMENTS['shoulder-external-rotation'], 'right', ASPECT)

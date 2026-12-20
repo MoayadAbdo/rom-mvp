@@ -69,9 +69,11 @@ export const shoulderInternalRotation2D = (image: Point3D[], side: Side, aspect:
 /**
  * Is the arm out to the side at shoulder height, pointing at the camera? Seen from the side the
  * upper arm then looks short and the elbow sits level with the shoulder. Sizes are shares of
- * the torso on screen.
+ * the torso on screen. Level 0.25: on held Panoptic 90/90 frames the model reads the elbow a median
+ * 0.20 off shoulder height (true 0.13), so 0.2 refused half of them; held rotations locked 10/15 at
+ * 0.2, 12/15 at 0.25.
  */
-export function armOutTowardCamera(image: Point3D[], side: Side, aspect: number, level = 0.2, short = 0.4): boolean {
+export function armOutTowardCamera(image: Point3D[], side: Side, aspect: number, level = 0.25, short = 0.4): boolean {
   const shoulder = image[SHOULDER[side]]
   const torso = length(vec(shoulder, image[HIP[side]], aspect))
   const upperArm = vec(shoulder, image[ELBOW[side]], aspect)
