@@ -14,6 +14,7 @@ import { PairTracker } from '../../vision/PairTracker'
 import type { PoseFrame } from '../../vision/PoseTracker'
 import { SharedPose } from '../../vision/SharedPose'
 import { WithHand } from '../../vision/hand/WithHand'
+import { secondHandModel } from '../../vision/hand/handModelSlots'
 import { CameraView } from '../CameraView'
 import { DemoInset } from '../DemoInset'
 import { Guide3D } from '../Guide3D'
@@ -49,7 +50,7 @@ export function HandCompareApp({ onHome }: Props) {
   const { tracker: body, error: bodyError } = usePoseTracker(engine)
   // One model after another: starting the ONNX engine for two models at once once failed to load it.
   const rtm = useHandModel(body !== null, 'rtm')
-  const mp = useHandModel(rtm.hand !== null, 'mp')
+  const mp = useHandModel(rtm.hand !== null, 'mp', secondHandModel)
   const tests = [useHandTest(), useHandTest()]
   const [hands, setHands] = useState<HandsChoice>('right')
   const [lines, setLines] = useState<[string | null, string | null]>([null, null])
