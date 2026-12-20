@@ -6,6 +6,7 @@ import type { FingerName } from '../movements/types'
 import { HAND } from '../wrist/handIndex'
 import { handEdgeOn, handSquareOn } from '../wrist/wristPlanes'
 import type { HandStep, HandView, JointKey } from './handSteps'
+import { leansTowardCamera } from './fistLean'
 import { thumbBones, thumbTowardCamera } from './thumbFlat'
 
 /** Knuckles nearly in line: the hand seen from an edge. The palm-turned steps may go up to this. */
@@ -73,7 +74,7 @@ export function jointAngle(key: JointKey, view: HandView) {
 /** What to change about how the hand faces the camera, or null when it is right. */
 function viewFix(step: HandStep, image: Point3D[], aspect: number): string | null {
   if (step.view === 'palm') return handSquareOn(image, aspect, PALM_ON_SPREAD) ? null : VIEW_FIX.palm
-  if (!handEdgeOn(image, aspect, step.turned ? SIDE_ON_SPREAD : EDGE_ON_SPREAD)) return VIEW_FIX[step.view]
+  if (!handEdgeOn(image, aspect, step.turned ? SIDE_ON_SPREAD : EDGE_ON_SPREAD)) return step.leanFix && leansTowardCamera(image, aspect) ? step.leanFix : VIEW_FIX[step.view]
   return step.turned && handEdgeOn(image, aspect, TURNED_SPREAD) ? (step.turnFix ?? TURN_FIX) : null
 }
 

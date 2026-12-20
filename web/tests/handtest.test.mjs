@@ -393,3 +393,22 @@ test('a curl bent only at the knuckle waits 4.5 s and says to bend the middle to
   assert.equal(session.current.phase, 'done-step')
   assert.equal(took - quick, 3000, 'a full curl: the usual 1.5 s, three seconds sooner')
 })
+
+test('fist step: leaning toward the camera says so; turning keeps the turn banner; the 0.35 limit stays', async () => {
+  const { readStep } = await import('../build-tests/features/handtest/readStep.js')
+  const { knuckleAcross } = await import('../build-tests/features/wrist/wristPlanes.js')
+  const fist = HAND_STEPS.find((s) => s.id === 'curl-little')
+  const ring = HAND_STEPS.find((s) => s.id === 'curl-ring')
+  const TURN = 'Turn your hand so its little-finger side faces the camera'
+  const LEAN = 'Hold your fist upright, not leaning toward the camera'
+  const fix = (step, across, along) => readStep(step, edgeHand(across, along), 'right', 16 / 9).fix
+  assert.ok(Math.abs(knuckleAcross(edgeHand(0.3, 0), 16 / 9) - 0.3) < 0.01)
+  assert.ok(knuckleAcross(edgeHand(0.1, 0.45), 16 / 9) < 0.12)
+  assert.equal(fix(fist, 0.1, 0.45), LEAN, 'knuckle line along the hand: leaning')
+  assert.equal(fix(fist, 0.45, 0), TURN, 'knuckle line across the hand: turned')
+  assert.equal(fix(fist, 0.32, 0.3), TURN, 'turned and leaning: turn first')
+  assert.equal(fix(fist, 0.05, 0.3), null, 'leaning a little, under the limit: fine')
+  assert.equal(fix(fist, 0.05, 0.4), LEAN, 'past the limit: refused, as before')
+  assert.equal(fix(fist, 0.3, 0), null, 'turned under the limit: fine')
+  assert.equal(fix(ring, 0.1, 0.45), TURN, 'only the fist step')
+})

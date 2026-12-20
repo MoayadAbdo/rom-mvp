@@ -25,6 +25,8 @@ export interface HandStep {
   turned?: boolean
   /** What to say when a turned step's hand is still edge-on (else readStep's TURN_FIX). */
   turnFix?: string
+  /** What to say when the hand leans toward the camera rather than turning (else the step's view fix). */
+  leanFix?: string
   /** The thumb must stay flat on the palm: a thumb bone that looks much shorter than when straight points at the camera. */
   flatThumb?: boolean
   /** The demo: figure, finger and pose. */
@@ -182,6 +184,7 @@ export const HAND_STEPS: HandStep[] = [
     title: 'Make a fist',
     how: still('Turn your little-finger side straight to the camera again. Make a fist: curl all four fingers all the way, bending at the knuckles too, so the fingertips come to your palm.'),
     spoken: 'Turn your little-finger side straight to the camera again. Make a fist: curl all four fingers all the way, bending at the knuckles too, so the fingertips come to your palm. Hold.',
+    leanFix: 'Hold your fist upright, not leaning toward the camera',
     figure: 'finger-fist',
   },
   // The same idea from the little side: the ring curls with the middle and index (they move together),

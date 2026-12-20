@@ -97,6 +97,13 @@ export function forearmLevel(image: Point3D[], side: Side, aspect: number, toler
 export const handEdgeOn = (image: Point3D[], aspect: number, most = 0.45) =>
   knuckleSpread(image, aspect) <= most * length(metacarpal(image, aspect))
 
+/** The knuckle line's part square to the hand's line (wrist → middle knuckle), as a share of the hand's length. */
+export function knuckleAcross(image: Point3D[], aspect: number): number {
+  const m = metacarpal(image, aspect)
+  const k = littleFingerWay(image, aspect)
+  return Math.abs(m.x * k.y - m.y * k.x) / (length(m) ** 2)
+}
+
 /**
  * Forearm lying in the picture, not pointing at the camera: it looks well over the hand bone's
  * length. In view it's about 2.5× (COCO-WholeBody labels, median); pointed at the camera it looks
