@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { CameraView } from './components/CameraView'
 import { Controls } from './components/Controls'
 import { DebugReadout } from './components/DebugReadout'
+import { VideoReadout } from './components/VideoReadout'
 import { fingerOf } from './features/movements/fingerMovements'
 import { DemoInset } from './components/DemoInset'
 import { MeasureHeader } from './components/MeasureHeader'
@@ -203,6 +204,7 @@ export default function App({ joint, onHome, plan }: Props) {
         dev={dev}
       >
         <DebugReadout {...debug} />
+        <VideoReadout videoRef={videoRef} />
         {(test.smoothReadings || test.holds === 'old') && (
           <p className="debug">
             Test settings: readings from the {test.smoothReadings ? 'stabilized' : 'raw'} angle, {test.holds} hold rule

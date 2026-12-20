@@ -7,6 +7,9 @@ export interface ZoomRange {
   step: number
 }
 
+/** The picture size asked for; the camera may give another (see videoActual). */
+export const ASKED_SIZE = { width: 1280, height: 720 } as const
+
 /**
  * What to ask the camera for: the chosen camera or the front/back one, at 1280×720, without the
  * browser cropping or scaling the picture (tablets gave very different views: one wide, one close).
@@ -14,8 +17,8 @@ export interface ZoomRange {
 export function cameraConstraints(facing: Facing, deviceId: string | null): MediaStreamConstraints {
   const video: MediaTrackConstraints & { resizeMode?: ConstrainDOMString } = {
     ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: facing }),
-    width: { ideal: 1280 },
-    height: { ideal: 720 },
+    width: { ideal: ASKED_SIZE.width },
+    height: { ideal: ASKED_SIZE.height },
     aspectRatio: { ideal: 16 / 9 },
     resizeMode: { ideal: 'none' },
   }

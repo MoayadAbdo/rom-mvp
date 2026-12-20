@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { cameraConstraints, isIpad, startZoom, zoomRange } from '../build-tests/features/camera/cameraSettings.js'
+import { ASKED_SIZE, cameraConstraints, isIpad, startZoom, zoomRange } from '../build-tests/features/camera/cameraSettings.js'
+import { videoIssues, videoLine, videoNote } from '../build-tests/features/camera/videoActual.js'
 
 test('asks for the whole camera picture, no cropping, the chosen camera or the front/back one', () => {
   const front = cameraConstraints('user', null).video
@@ -28,4 +29,19 @@ test('the Center Stage tip shows on iPads only (new iPads say they are Macs, wit
   assert.equal(isIpad('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'MacIntel', 5), true)
   assert.equal(isIpad('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'MacIntel', 0), false)
   assert.equal(isIpad('Mozilla/5.0 (Linux; Android 14; SM-X710)', 'Linux armv8l', 10), false)
+})
+
+test('real camera size and rate: what the camera gives against what was asked; small or slow pictures are named', () => {
+  const v = (width, height, reportedRate = 30, measuredRate = null) => ({ width, height, reportedRate, measuredRate })
+  assert.deepEqual(ASKED_SIZE, { width: 1280, height: 720 })
+  assert.deepEqual(cameraConstraints('user', null).video.height, { ideal: ASKED_SIZE.height })
+  assert.equal(videoNote(v(640, 480, 30, 24.2)), 'Camera gives 640×480, 24 fps (camera says 30); asked for 1280×720')
+  assert.equal(videoNote(v(1280, 720, null, null)), 'Camera gives 1280×720, frame rate unknown; asked for 1280×720')
+  assert.equal(videoNote(v(720, 1280, 30, null)), 'Camera gives 720×1280, 30 fps; asked for 1280×720')
+  assert.deepEqual(videoIssues(v(1280, 720)), [])
+  assert.deepEqual(videoIssues(v(640, 360)), ['Camera picture is only 640×360'])
+  assert.deepEqual(videoIssues(v(1280, 720, 30, 9.6)), ['Camera runs at only 10 frames a second'])
+  assert.deepEqual(videoIssues(v(0, 0)), ['No picture from the camera yet'])
+  assert.equal(videoLine(v(612, 612, 30, 30)), 'Camera gives 612×612, 30 fps (camera says 30); asked for 1280×720')
+  assert.equal(videoLine(v(640, 360, 30, 12)), 'Camera gives 640×360, 12 fps (camera says 30); asked for 1280×720 · Camera picture is only 640×360 · Camera runs at only 12 frames a second')
 })
