@@ -293,3 +293,34 @@ test('models are loaded once and shared by every assessment; another choice clos
   const ok = await failing.get('x', load('x'))
   assert.equal(ok.name, 'x', 'after a failure the next try loads again')
 })
+
+/** A hand from its edge, fingers up, wrist on the right arm's wrist; the knuckle line `across` and `along` the hand, as shares of its length. */
+function edgeHand(across, along = 0) {
+  const p = (x, y) => ({ x, y, z: 0, visibility: 0.9 })
+  const img = Array.from({ length: 54 }, () => p(0.5, 0.5))
+  img[15] = p(0.7, 0.72)
+  img[16] = p(0.3, 0.72)
+  const H = 33
+  const L = 0.275
+  img[H] = p(0.3, 0.7)
+  for (const [k, f] of [[5, 1], [9, 1 / 3], [13, -1 / 3], [17, -1]]) {
+    const x = 0.3 + (f * across * L) / (16 / 9) / 2
+    const y = 0.7 - L + (f * along * L) / 2
+    for (let j = 0; j < 4; j++) img[H + k + j] = p(x, y - 0.06 * j)
+  }
+  return img
+}
+
+test('step 2 (thumb side, palm turned): lower the hand, palm up; step 8 keeps its words', async () => {
+  const { readStep, TURN_FIX } = await import('../build-tests/features/handtest/readStep.js')
+  const [step2, step8] = [HAND_STEPS[1], HAND_STEPS[7]]
+  assert.deepEqual([step2.id, step8.id], ['open-thumb-turned', 'open-little-turned'])
+  assert.equal(step2.how, 'Same position. Keep your palm up and lower your hand a little, so the camera looks down into your palm and you see all four fingers. Fingers straight and a little apart. Hold still.')
+  assert.equal(step2.spoken, 'Now keep your palm up and lower your hand a little, so the camera looks down into your palm and you see all four fingers. Fingers straight and a little apart. Hold still.')
+  assert.equal(readStep(step2, edgeHand(0.1), 'right', 16 / 9).fix, 'Lower your hand a little, palm up, so all four fingers show.', 'still edge-on')
+  assert.equal(readStep(step2, edgeHand(0.45), 'right', 16 / 9).fix, null, 'all four fingers show')
+  assert.equal(readStep(step8, edgeHand(0.1), 'right', 16 / 9).fix, TURN_FIX)
+  assert.equal(TURN_FIX, 'Turn your palm a little toward the camera, so all four fingers show')
+  assert.equal(step8.how, 'Same position. Turn your palm a little toward the camera so you see all four fingers. Fingers straight and a little apart. Hold still.')
+  assert.equal(step8.spoken, 'Now turn your palm a little toward the camera, so all four fingers show. Fingers straight and a little apart. Hold still.')
+})

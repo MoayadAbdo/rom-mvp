@@ -23,6 +23,8 @@ export interface HandStep {
    * that stays bent reads nearly right (20° short reads 17–19°).
    */
   turned?: boolean
+  /** What to say when a turned step's hand is still edge-on (else readStep's TURN_FIX). */
+  turnFix?: string
   /** The thumb must stay flat on the palm: a thumb bone that looks much shorter than when straight points at the camera. */
   flatThumb?: boolean
   /** The demo: figure, finger and pose. */
@@ -95,8 +97,9 @@ export const HAND_STEPS: HandStep[] = [
     view: 'thumb-edge',
     turned: true,
     title: 'Turn your palm a little',
-    how: still('Same position. Turn your palm a little toward the camera so you see all four fingers. Fingers straight and a little apart.'),
-    spoken: 'Now turn your palm a little toward the camera, so all four fingers show. Fingers straight and a little apart. Hold still.',
+    how: still('Same position. Keep your palm up and lower your hand a little, so the camera looks down into your palm and you see all four fingers. Fingers straight and a little apart.'),
+    spoken: 'Now keep your palm up and lower your hand a little, so the camera looks down into your palm and you see all four fingers. Fingers straight and a little apart. Hold still.',
+    turnFix: 'Lower your hand a little, palm up, so all four fingers show.',
     needs: fingerJoints('middle'),
     alsoReads: [],
     figure: 'finger-open',

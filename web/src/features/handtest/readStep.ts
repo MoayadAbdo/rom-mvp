@@ -74,7 +74,7 @@ export function jointAngle(key: JointKey, view: HandView) {
 function viewFix(step: HandStep, image: Point3D[], aspect: number): string | null {
   if (step.view === 'palm') return handSquareOn(image, aspect, PALM_ON_SPREAD) ? null : VIEW_FIX.palm
   if (!handEdgeOn(image, aspect, step.turned ? SIDE_ON_SPREAD : EDGE_ON_SPREAD)) return VIEW_FIX[step.view]
-  return step.turned && handEdgeOn(image, aspect, TURNED_SPREAD) ? TURN_FIX : null
+  return step.turned && handEdgeOn(image, aspect, TURNED_SPREAD) ? (step.turnFix ?? TURN_FIX) : null
 }
 
 /**
