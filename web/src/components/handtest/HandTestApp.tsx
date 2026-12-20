@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { handEngine, initialEngine, testSettings } from '../../config'
 import { edgeOfView } from '../../features/handtest/handSteps'
 import { NO_HAND_FIX, readStep, stepPoints, type StepFrame } from '../../features/handtest/readStep'
+import { WrongHandBanner } from '../../features/handtest/wrongHandBanner'
 import { useCamera } from '../../hooks/useCamera'
 import { useHandModel } from '../../hooks/useHandModel'
 import { useHandTest } from '../../hooks/useHandTest'
@@ -36,6 +37,7 @@ export function HandTestApp({ onHome }: Props) {
   const test = useHandTest()
   const [fix, setFix] = useState<string | null>(null)
   const lastFix = useRef<string | null>(null)
+  const [wrongHand] = useState(() => new WrongHandBanner())
   const [live, setLive] = useState<string | null>(null)
   const lastLive = useRef(0)
 
@@ -54,7 +56,7 @@ export function HandTestApp({ onHome }: Props) {
     const step = test.step
     if (frame && settings.overlay) drawPose(canvas, frame.image, step ? stepPoints(step).map((i) => frame.image[i]) : [])
     if (!step || !test.hand) return
-    const reading: StepFrame = readStep(step, frame?.image ?? null, test.hand, video.videoWidth / video.videoHeight, test.thumbStraight)
+    const reading: StepFrame = readStep(step, frame?.image ?? null, test.hand, video.videoWidth / video.videoHeight, test.thumbStraight, frame?.hand?.identity)
     test.update(reading, time)
     // What the camera sees, a few times a second: is the hand found, and the step's joints now.
     if (time - lastLive.current > 150) {
@@ -62,9 +64,10 @@ export function HandTestApp({ onHome }: Props) {
       const seen = step.needs.map((k) => (reading.angles[k] === undefined ? null : `${k.split('-')[1].toUpperCase()} ${Math.round(reading.angles[k]!)}°`))
       setLive(reading.fix === NO_HAND_FIX ? 'Looking for your hand…' : `Hand found${seen.some(Boolean) ? ': ' + seen.map((s) => s ?? '–').join('  ') : ''}`)
     }
-    if (reading.fix !== lastFix.current) {
-      lastFix.current = reading.fix
-      setFix(reading.fix)
+    const shown = wrongHand.show(reading, time)
+    if (shown !== lastFix.current) {
+      lastFix.current = shown
+      setFix(shown)
     }
   })
 

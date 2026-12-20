@@ -1,5 +1,6 @@
 import type { Point3D } from '../../geometry/types'
 import { MIN_VISIBILITY } from '../../thresholds'
+import type { HandIdentity } from '../../vision/hand/HandModel'
 import type { Side } from '../body/side'
 import { fingerBend2D, fingerJoint, thumbBend2D, thumbJoint } from '../fingers/fingerAngle'
 import type { FingerName } from '../movements/types'
@@ -35,6 +36,8 @@ export interface StepFrame {
   angles: Partial<Record<JointKey, number>>
   /** Palm steps: the thumb bones' lengths in the picture (to tell a thumb pointing at the camera). */
   thumbBones?: number[]
+  /** Refused as the other hand (its banner waits: see WrongHandBanner). */
+  wrongHand?: boolean
 }
 
 const VIEW_FIX: Record<HandView, string> = {
@@ -50,6 +53,12 @@ export const FLAT_THUMB_FIX = 'Keep your thumb flat against your palm'
 const BODY_WRIST = { left: 15, right: 16 } as const
 /** The hand counts as the other hand's when its wrist is this much nearer the body's other wrist. */
 const OTHER_HAND_NEARER = 0.6
+/**
+ * MediaPipe's own left/right label counts from this score. On the owner's recording it named his own
+ * hand the other one at 0.8+ in 0.9% of frames (right hand) and 0% (left), and caught 85–100% of
+ * the frames of a real wrong hand.
+ */
+const LABEL_LEAST = 0.8
 /** A curl reading this far backwards (all its joints together) can't be real. */
 const BACKWARD_CURL = -60
 const VIEW_SIDE: Record<HandView, string> = { 'thumb-edge': 'thumb side to the camera', 'little-edge': 'little-finger side to the camera', palm: 'palm to the camera' }
@@ -82,11 +91,15 @@ function viewFix(step: HandStep, image: Point3D[], aspect: number): string | nul
  * The other hand? The body model knows which wrist is which; the hand model doesn't. A left hand
  * read as a right one bends the wrong way on screen, so a curl would read negative and never finish.
  */
-function otherHand(image: Point3D[], side: Side, aspect: number): boolean {
+function otherHand(image: Point3D[], side: Side, aspect: number, identity?: HandIdentity): boolean {
   const hand = image[HAND.wrist]
   const at = (p: Point3D) => Math.hypot((p.x - hand.x) * aspect, p.y - hand.y)
   const same = image[BODY_WRIST[side]]
   const other = image[BODY_WRIST[side === 'left' ? 'right' : 'left']]
+  // Both body wrists on one hand (closer together than the hand is long, seen or not): the body model
+  // can't tell which hand it is, so only MediaPipe's own label, when sure, says it's the other one.
+  const collapsed = !!same && !!other && Math.hypot((same.x - other.x) * aspect, same.y - other.y) < at(image[HAND.middleKnuckle])
+  if (collapsed) return !!identity && identity.side !== side && identity.score >= LABEL_LEAST
   if (!other || other.visibility < MIN_VISIBILITY) return false
   if (!same || same.visibility < MIN_VISIBILITY) return at(other) < 0.15
   return at(other) < OTHER_HAND_NEARER * at(same)
@@ -99,10 +112,11 @@ const handSeen = (image: Point3D[]) => [HAND.wrist, HAND.indexKnuckle, HAND.midd
 /**
  * One frame for one step: is the hand turned right, and the angle of every joint the step reads.
  * `thumbStraight`: the thumb bones' lengths when it was held straight, for steps that keep it flat.
+ * `identity`: which hand the hand model takes it for, and how sure it is.
  */
-export function readStep(step: HandStep, image: Point3D[] | null, side: Side, aspect: number, thumbStraight?: number[] | null): StepFrame {
+export function readStep(step: HandStep, image: Point3D[] | null, side: Side, aspect: number, thumbStraight?: number[] | null, identity?: HandIdentity): StepFrame {
   if (!image || !handSeen(image)) return { ok: false, fix: NO_HAND_FIX, angles: {} }
-  if (otherHand(image, side, aspect)) return { ok: false, fix: otherHandFix(side), angles: {} }
+  if (otherHand(image, side, aspect, identity)) return { ok: false, fix: otherHandFix(side), angles: {}, wrongHand: true }
   if (!inPicture(image, stepPoints(step))) return { ok: false, fix: IN_PICTURE_FIX, angles: {} }
   const fix = viewFix(step, image, aspect)
   const angles: Partial<Record<JointKey, number>> = {}

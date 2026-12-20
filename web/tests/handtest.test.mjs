@@ -412,3 +412,44 @@ test('fist step: leaning toward the camera says so; turning keeps the turn banne
   assert.equal(fix(fist, 0.3, 0), null, 'turned under the limit: fine')
   assert.equal(fix(ring, 0.1, 0.45), TURN, 'only the fist step')
 })
+
+test('wrong hand: with both body wrists on the hand, only MediaPipe\'s label (0.8+) says it is the other one', async () => {
+  const { readStep, otherHandFix } = await import('../build-tests/features/handtest/readStep.js')
+  const step = HAND_STEPS.find((s) => s.id === 'open-little')
+  const p = (x, y, visibility) => ({ x, y, z: 0, visibility })
+  // The body model put both wrists on the shown hand (its wrist at 0.3, 0.7), the right one just unseen.
+  const collapsed = edgeHand(0.1)
+  collapsed[15] = p(0.31, 0.71, 0.9)
+  collapsed[16] = p(0.3, 0.72, 0.3)
+  const read = (image, identity) => readStep(step, image, 'right', 16 / 9, null, identity)
+  assert.equal(read(collapsed).fix, null, 'no label: the body wrists alone no longer say "other hand"')
+  assert.equal(read(collapsed, { side: 'right', score: 0.95 }).ok, true)
+  assert.equal(read(collapsed, { side: 'left', score: 0.7 }).ok, true, 'label not sure enough')
+  const wrong = read(collapsed, { side: 'left', score: 0.85 })
+  assert.deepEqual([wrong.ok, wrong.fix, wrong.wrongHand], [false, otherHandFix('right'), true])
+  // Wrists apart: the body model's match as before, whatever the label.
+  const apart = edgeHand(0.1)
+  apart[15] = p(0.31, 0.7, 0.9)
+  apart[16] = p(0.8, 0.72, 0.9)
+  assert.equal(read(apart, { side: 'right', score: 0.99 }).fix, otherHandFix('right'))
+  assert.equal(read(edgeHand(0.1), { side: 'left', score: 0.99 }).fix, null, 'the right wrist on this hand, the left far away')
+})
+
+test('wrong hand: the frame is refused at once, the banner shows once it has lasted 0.5 s', async () => {
+  const { WrongHandBanner } = await import('../build-tests/features/handtest/wrongHandBanner.js')
+  const banner = new WrongHandBanner()
+  const wrong = { ok: false, fix: 'Use your right hand', angles: {}, wrongHand: true }
+  const turn = { ok: false, fix: 'Turn your palm toward the camera', angles: {} }
+  assert.equal(banner.show(turn, 0), turn.fix, 'other banners at once')
+  assert.equal(banner.show(wrong, 100), null)
+  assert.equal(banner.show(wrong, 500), null)
+  assert.equal(banner.show(wrong, 600), 'Use your right hand')
+  assert.equal(banner.show({ ok: true, fix: null, angles: {} }, 700), null)
+  assert.equal(banner.show(wrong, 800), null, 'a break starts the wait again')
+  // The hold can't use those frames meanwhile.
+  const hold = new StillHold()
+  let out
+  for (let t = 0; t <= 3000; t += 50) out = hold.update({ ...wrong, angles: { 'little-mp': 5 } }, t, { needs: ['little-mp'], alsoReads: [] })
+  assert.equal(out.readings, null)
+  assert.equal(out.progress, 0)
+})

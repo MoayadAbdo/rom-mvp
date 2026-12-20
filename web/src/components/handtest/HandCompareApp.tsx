@@ -3,6 +3,7 @@ import { initialEngine } from '../../config'
 import { HAND_CHOICES, type HandsChoice } from '../../features/handtest/handChoices'
 import { edgeOfView, HAND_STEPS } from '../../features/handtest/handSteps'
 import { NO_HAND_FIX, readStep, stepPoints } from '../../features/handtest/readStep'
+import { WrongHandBanner } from '../../features/handtest/wrongHandBanner'
 import { useCamera } from '../../hooks/useCamera'
 import { useHandModel } from '../../hooks/useHandModel'
 import { useHandTest } from '../../hooks/useHandTest'
@@ -55,6 +56,7 @@ export function HandCompareApp({ onHome }: Props) {
   const [lines, setLines] = useState<[string | null, string | null]>([null, null])
   const [fixes, setFixes] = useState<[string | null, string | null]>([null, null])
   const lastShown = useRef(0)
+  const [wrongHand] = useState(() => [new WrongHandBanner(), new WrongHandBanner()])
 
   // The same camera picture in both columns.
   useEffect(() => {
@@ -101,10 +103,10 @@ export function HandCompareApp({ onHome }: Props) {
       const step = test.step
       if (frame) drawPose(canvas, frame.image, step ? stepPoints(step).map((k) => frame.image[k]) : [])
       if (!step || !test.hand) return
-      const reading = readStep(step, frame?.image ?? null, test.hand, aspect, test.thumbStraight)
+      const reading = readStep(step, frame?.image ?? null, test.hand, aspect, test.thumbStraight, frame?.hand?.identity)
       test.update(reading, time)
       now[i] = liveLine(reading.fix, reading.angles, step.needs)
-      fixNow[i] = reading.fix
+      fixNow[i] = wrongHand[i].show(reading, time)
     })
     if (time - lastShown.current > 150) {
       lastShown.current = time
