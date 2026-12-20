@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { cameraTilt } from '../features/setup/setupChecks'
+import { sameTiltShown } from '../features/setup/tiltShown'
 
 type MotionPermission = { requestPermission?: () => Promise<'granted' | 'denied'> }
 
@@ -8,10 +9,15 @@ export function useCameraTilt() {
   const [tilt, setTilt] = useState<number | null>(null)
 
   useEffect(() => {
+    let shown: number | null = null
     const onMotion = (e: DeviceMotionEvent) => {
       const g = e.accelerationIncludingGravity
       if (g?.x == null || g.y == null || g.z == null) return
-      setTilt(cameraTilt({ x: g.x, y: g.y, z: g.z }))
+      // About 60 readings a second: only one that changes what the camera check shows re-renders.
+      const next = cameraTilt({ x: g.x, y: g.y, z: g.z })
+      if (sameTiltShown(shown, next)) return
+      shown = next
+      setTilt(next)
     }
     window.addEventListener('devicemotion', onMotion)
     return () => window.removeEventListener('devicemotion', onMotion)

@@ -34,6 +34,14 @@ export class Speaker {
   }
 }
 
+let pageSpeech: SpeechOutput | null | undefined
+
+/** The browser's voice for the whole page, made once: each one adds a listener for the voice list. */
+export function pageVoice(): SpeechOutput | null {
+  if (pageSpeech === undefined) pageSpeech = browserSpeech()
+  return pageSpeech
+}
+
 /**
  * The browser's built-in voice, or null where there is none. Always English, with the same voice
  * picked on every device that has it (see pickEnglishVoice); the list can arrive late, so it is read
