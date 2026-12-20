@@ -8,6 +8,8 @@ export interface HoldRule {
   alsoReads: JointKey[]
   /** The pose counts only when this holds for the readings (e.g. the finger really curled). */
   accept?: (readings: Partial<Record<JointKey, number>>) => boolean
+  /** Readings that must stay steady for the long hold instead (a curl bent only at the knuckle). */
+  longHold?: (readings: Partial<Record<JointKey, number>>) => boolean
 }
 
 export interface HoldUpdate {
@@ -17,10 +19,14 @@ export interface HoldUpdate {
   readings: Partial<Record<JointKey, number>> | null
   /** Joints whose readings only just settled (under 85% of frames near the median): worth a goniometer check. */
   unsure: JointKey[]
+  /** The hand is steady, under the long hold. */
+  long: boolean
 }
 
 /** How long the hand must stay still, and how still. */
 const HOLD_MS = 1500
+/** Time to bend further before the reading is taken anyway (so a stiff finger is still measured). */
+export const LONG_HOLD_MS = 4500
 const OK_SHARE = 0.8
 const SEEN_SHARE = 0.7
 const ALSO_SHARE = 0.6
@@ -57,11 +63,12 @@ export class StillHold {
     const steady = frame.ok ? this.steadyReadings(rule) : null
     if (!steady) {
       this.steadySince = null
-      return { progress: 0, readings: null, unsure: [] }
+      return { progress: 0, readings: null, unsure: [], long: false }
     }
     this.steadySince ??= t
-    const progress = Math.min(1, (t - this.steadySince) / HOLD_MS)
-    return progress >= 1 ? { progress, ...steady } : { progress, readings: null, unsure: [] }
+    const long = rule.longHold?.(steady.readings) ?? false
+    const progress = Math.min(1, (t - this.steadySince) / (long ? LONG_HOLD_MS : HOLD_MS))
+    return progress >= 1 ? { progress, ...steady, long } : { progress, readings: null, unsure: [], long }
   }
 
   /** The window's readings (and the unsure ones) if it is steady enough, else null. */

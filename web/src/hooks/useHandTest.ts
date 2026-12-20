@@ -4,7 +4,7 @@ import { HandTestSession, type HandTestState } from '../features/handtest/HandTe
 import type { StepFrame } from '../features/handtest/readStep'
 
 const same = (a: HandTestState, b: HandTestState) =>
-  a.phase === b.phase && a.stepIndex === b.stepIndex && a.handIndex === b.handIndex && Math.abs(a.progress - b.progress) < 0.03
+  a.phase === b.phase && a.stepIndex === b.stepIndex && a.handIndex === b.handIndex && a.hint === b.hint && Math.abs(a.progress - b.progress) < 0.03
 
 /** The hand test, fed one reading per frame. Re-renders only on visible change. */
 export function useHandTest() {

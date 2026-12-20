@@ -1,5 +1,6 @@
 import type { Side } from '../body/side'
 import { HAND_STEPS, type HandStep, type JointKey } from './handSteps'
+import { BEND_MIDDLE_TOO, knuckleOnly } from './knuckleOnly'
 import type { StepFrame } from './readStep'
 import { StillHold } from './StillHold'
 import { medianBones } from './thumbFlat'
@@ -22,6 +23,8 @@ export interface HandTestState {
   stepIndex: number
   progress: number
   results: Partial<Record<Side, HandReadings>>
+  /** What to say while the hold waits longer (a curl bent only at the knuckle). */
+  hint: string | null
 }
 
 /**
@@ -50,7 +53,7 @@ const empty = (): HandReadings => ({ extension: {}, flexion: {}, skipped: [] })
 
 /** Runs the hand test's steps on each hand in turn and collects the readings. */
 export class HandTestSession {
-  private state: HandTestState = { phase: 'intro', hands: [], handIndex: 0, stepIndex: 0, progress: 0, results: {} }
+  private state: HandTestState = { phase: 'intro', hands: [], handIndex: 0, stepIndex: 0, progress: 0, results: {}, hint: null }
   private readonly hold = new StillHold()
   private doneAt = 0
   /** The thumb's bone lengths while the open palm step held it straight (this hand). */
@@ -79,7 +82,7 @@ export class HandTestSession {
   begin(hands: Side[]) {
     this.hold.reset()
     this.forgetThumb()
-    this.state = { phase: 'step', hands, handIndex: 0, stepIndex: 0, progress: 0, results: Object.fromEntries(hands.map((h) => [h, empty()])) }
+    this.state = { phase: 'step', hands, handIndex: 0, stepIndex: 0, progress: 0, results: Object.fromEntries(hands.map((h) => [h, empty()])), hint: null }
   }
 
   update(frame: StepFrame, t: number): HandTestState {
@@ -92,11 +95,13 @@ export class HandTestSession {
     const step = this.steps[s.stepIndex]
     const straight = s.results[this.hand!]?.extension ?? {}
     const accept = step.kind === 'flexion' ? (r: Readings) => curled(step.needs, r, straight) : undefined
-    const held = this.hold.update(frame, t, { needs: step.needs, alsoReads: step.alsoReads, accept })
+    // Bent only at the knuckle: wait longer for the middle of the finger, then read it anyway.
+    const longHold = step.kind === 'flexion' ? (r: Readings) => knuckleOnly(step.needs, r, straight) : undefined
+    const held = this.hold.update(frame, t, { needs: step.needs, alsoReads: step.alsoReads, accept, longHold })
     const keepsThumb = step.view === 'palm' && step.kind === 'extension'
     if (keepsThumb && frame.ok && frame.thumbBones) this.thumbFrames = [...this.thumbFrames.slice(-29), frame.thumbBones]
     if (!held.readings) {
-      this.state = { ...s, progress: held.progress }
+      this.state = { ...s, progress: held.progress, hint: held.long ? BEND_MIDDLE_TOO : null }
       return this.state
     }
     const hand = this.hand!
@@ -109,7 +114,7 @@ export class HandTestSession {
     const results = { ...s.results, [hand]: merged }
     if (keepsThumb) this.straightThumb = medianBones(this.thumbFrames)
     this.doneAt = t
-    this.state = { ...s, phase: 'done-step', progress: 1, results }
+    this.state = { ...s, phase: 'done-step', progress: 1, results, hint: null }
     return this.state
   }
 
@@ -125,7 +130,7 @@ export class HandTestSession {
 
   restart() {
     this.hold.reset()
-    this.state = { phase: 'intro', hands: [], handIndex: 0, stepIndex: 0, progress: 0, results: {} }
+    this.state = { phase: 'intro', hands: [], handIndex: 0, stepIndex: 0, progress: 0, results: {}, hint: null }
   }
 
   private forgetThumb() {
@@ -136,7 +141,7 @@ export class HandTestSession {
   private next() {
     this.hold.reset()
     this.thumbFrames = []
-    const s = this.state
+    const s = { ...this.state, hint: null }
     if (s.stepIndex + 1 < this.steps.length) this.state = { ...s, phase: 'step', stepIndex: s.stepIndex + 1, progress: 0 }
     else if (s.handIndex + 1 < s.hands.length) {
       this.forgetThumb()

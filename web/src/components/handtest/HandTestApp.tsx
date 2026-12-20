@@ -70,7 +70,9 @@ export function HandTestApp({ onHome }: Props) {
 
   const firstStep = test.state.stepIndex === 0
   const prompt = test.step ? `${firstStep && test.hand ? `Use your ${test.hand} hand. ` : ''}${test.step.spoken}` : null
-  const voice = useStepVoice(test.step && test.state.phase === 'step' ? `${test.state.handIndex}:${test.step.id}` : test.state.phase, prompt, test.state.phase === 'step' ? fix : null)
+  // The hint (a curl bent only at the knuckle) shows when the hand is right.
+  const banner = test.state.phase === 'step' ? (fix ?? test.state.hint) : null
+  const voice = useStepVoice(test.step && test.state.phase === 'step' ? `${test.state.handIndex}:${test.step.id}` : test.state.phase, prompt, banner)
   const status = error ?? loadError ?? handError ?? (withHand ? null : 'Loading models…')
   const measuring = test.state.phase === 'step' || test.state.phase === 'done-step'
 
@@ -88,7 +90,7 @@ export function HandTestApp({ onHome }: Props) {
       <div className={test.state.phase === 'results' ? 'stage results-stage' : 'stage'}>
         <div className="camera-col">
           <CameraView videoRef={videoRef} canvasRef={canvasRef} facing={facing}>
-            {measuring && <QualityBanner message={test.state.phase === 'step' ? fix : null} />}
+            {measuring && <QualityBanner message={banner} />}
             {test.step && test.state.phase === 'step' && settings.overlay && (
               <DemoInset figure={test.step.figure} finger={test.step.finger} edge={edgeOfView(test.step.view)} pose={test.step.pose} stepKey={`${test.state.handIndex}:${test.step.id}`} side={test.hand ?? 'right'} />
             )}

@@ -324,3 +324,72 @@ test('step 2 (thumb side, palm turned): lower the hand, palm up; step 8 keeps it
   assert.equal(step8.how, 'Same position. Turn your palm a little toward the camera so you see all four fingers. Fingers straight and a little apart. Hold still.')
   assert.equal(step8.spoken, 'Now turn your palm a little toward the camera, so all four fingers show. Fingers straight and a little apart. Hold still.')
 })
+
+test('knuckle only: the middle and end joints under 12° past their straight readings', async () => {
+  const { knuckleOnly, BEND_MIDDLE_TOO } = await import('../build-tests/features/handtest/knuckleOnly.js')
+  const needs = ['index-mp', 'index-pip', 'index-dip']
+  const straight = { 'index-mp': -3, 'index-pip': 3, 'index-dip': -2 }
+  const r = (mp, pip, dip) => ({ 'index-mp': mp, 'index-pip': pip, 'index-dip': dip })
+  assert.equal(knuckleOnly(needs, r(50, 9, -4), straight), true, "the owner's right index, step 3")
+  assert.equal(knuckleOnly(needs, r(48, 11, -2), straight), true, 'as the screen showed it')
+  assert.equal(knuckleOnly(needs, r(57, 104, 53), straight), false, 'a full curl')
+  assert.equal(knuckleOnly(needs, r(80, 10, 4), straight), true, '11° past straight')
+  assert.equal(knuckleOnly(needs, r(80, 12, 5), straight), false, '14° past straight')
+  assert.equal(knuckleOnly(needs, r(80, 6, 4), {}), true, 'no straight reading: counted from 0')
+  assert.equal(knuckleOnly(['thumb-mp', 'thumb-ip'], { 'thumb-mp': 40, 'thumb-ip': 0 }, {}), false, 'not for the thumb')
+  assert.equal(BEND_MIDDLE_TOO, 'Bend the middle of your finger too, if you can.')
+})
+
+test('the long hold: 4.5 s instead of 1.5 s, then the reading is taken anyway', () => {
+  const hold = new StillHold()
+  const rule = { needs: ['index-mp'], alsoReads: [], longHold: (r) => r['index-mp'] < 60 }
+  const doneAt = (angle) => {
+    hold.reset()
+    for (let t = 0; t <= 8000; t += 50) {
+      const out = hold.update(frame({ 'index-mp': angle }), t, rule)
+      if (out.readings) return { t, out }
+      if (t === 2000) assert.equal(out.long, angle < 60, `steady at ${angle}°`)
+    }
+    return null
+  }
+  const short = doneAt(80)
+  const long = doneAt(50)
+  assert.equal(short.out.long, false)
+  assert.equal(long.out.long, true)
+  assert.equal(long.out.readings['index-mp'], 50, 'still read: a stiff finger is measured')
+  assert.equal(long.t - short.t, 3000, 'three seconds longer')
+})
+
+test('a curl bent only at the knuckle waits 4.5 s and says to bend the middle too; a full curl does not', () => {
+  const session = new HandTestSession()
+  session.begin(['right'])
+  let t = 0
+  /** Holds these readings until the step is done (or 10 s); returns how long it took. */
+  const finish = (angles, most = 10000) => {
+    const start = t
+    while (session.current.phase === 'step' && t - start < most) session.update(frame(angles), (t += 50))
+    return t - start
+  }
+  const next = () => {
+    while (session.current.phase === 'done-step') session.update(frame({}), (t += 50))
+  }
+  finish({ 'index-mp': -3, 'index-pip': 3, 'index-dip': -2 })
+  next()
+  finish({ 'middle-mp': 3, 'middle-pip': 3, 'middle-dip': 3 })
+  next()
+  assert.equal(session.step.id, 'curl-index')
+  const knuckle = { 'index-mp': 50, 'index-pip': 9, 'index-dip': -4 }
+  finish(knuckle, 3000)
+  assert.equal(session.current.phase, 'step', 'not taken after 1.5 s steady')
+  assert.equal(session.current.hint, 'Bend the middle of your finger too, if you can.')
+  assert.ok(session.current.progress > 0.5 && session.current.progress < 0.7, `${session.current.progress}`)
+  const took = 3000 + finish(knuckle)
+  assert.equal(session.current.phase, 'done-step')
+  assert.equal(session.current.hint, null)
+  assert.deepEqual(session.current.results.right.flexion, knuckle, 'the stiff finger is still measured')
+  next()
+  assert.equal(session.step.id, 'curl-middle')
+  const quick = finish({ 'middle-mp': 80, 'middle-pip': 85, 'middle-dip': 50 })
+  assert.equal(session.current.phase, 'done-step')
+  assert.equal(took - quick, 3000, 'a full curl: the usual 1.5 s, three seconds sooner')
+})
