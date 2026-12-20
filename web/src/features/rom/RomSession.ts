@@ -55,8 +55,8 @@ export interface SessionOptions {
   switchMs: number
   /** The reading is the best position held at least this long within the hold. */
   sustainMs: number
-  /** Frames the arm may go unseen in a row (~0.5 s) before the hold restarts; shorter gaps are skipped. */
-  unseenFrames: number
+  /** How long the arm may go unseen before the hold restarts; shorter gaps are skipped. Timed, so it is the same at any frame rate. */
+  unseenGapMs: number
   /** 'new' = DIGITS-style zone hold with a quality vote; 'old' = ±3°, any bad frame restarts. */
   holds: 'new' | 'old'
 }
@@ -72,7 +72,7 @@ export const SESSION_DEFAULTS: SessionOptions = {
   // Half the hold: long enough to average out sway, short enough to catch a limit reached late
   // (tools/compare_holds.mjs).
   sustainMs: 1500,
-  unseenFrames: 15,
+  unseenGapMs: 500,
   holds: 'new',
 }
 
@@ -93,7 +93,8 @@ export class RomSession {
   private readonly strict: StrictHold
   private readonly vote = new QualityVote()
   private readonly zoneVote = new QualityVote()
-  private unseen = 0
+  /** When the arm was last seen in this phase (null: not yet). */
+  private seenAt: number | null = null
   private phase: Phase = 'intro'
   private steps: StepDef[] = []
   private stepIndex = 0
@@ -148,9 +149,9 @@ export class RomSession {
     const o = this.options
     // One jittery frame can't stop a hold: most recent frames must agree the position is bad.
     // A frame where the arm (or hand) isn't seen tells nothing about the position, so it gets no
-    // vote; gaps longer than unseenFrames count as a bad position.
-    this.unseen = angle === null ? this.unseen + 1 : 0
-    const lost = this.unseen > o.unseenFrames
+    // vote; gaps longer than unseenGapMs count as a bad position.
+    if (angle !== null || this.seenAt === null) this.seenAt = timeMs
+    const lost = this.lost()
     const voted = angle === null ? !lost && this.vote.current() : this.vote.update(positionOk)
     const ok = o.holds === 'old' ? positionOk : voted
 
@@ -180,10 +181,14 @@ export class RomSession {
     // recent frames agree it left the zone or the position is wrong. Frames where the arm
     // isn't seen are skipped, unless that lasts more than ~0.5 s.
     const zoneOk = angle === null ? true : this.zoneVote.update(inZone)
-    const lost = this.unseen > this.options.unseenFrames
-    if (!settled || !ok || !zoneOk || lost) return this.hold.update(null, timeMs, best)
+    if (!settled || !ok || !zoneOk || this.lost()) return this.hold.update(null, timeMs, best)
     if (inZone) return this.hold.update(angle, timeMs, best)
     return { progress: this.progress, held: null }
+  }
+
+  /** The arm unseen for longer than the allowed gap (timed from the last frame it was seen, or the phase's first frame). */
+  private lost(): boolean {
+    return this.seenAt !== null && this.now - this.seenAt > this.options.unseenGapMs
   }
 
   private eligible(angle: number): boolean {
@@ -221,7 +226,7 @@ export class RomSession {
     this.setupHold.reset()
     this.strict.reset()
     this.zoneVote.reset()
-    this.unseen = 0
+    this.seenAt = null
   }
 
   state(): SessionState {

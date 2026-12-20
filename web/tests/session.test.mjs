@@ -183,6 +183,28 @@ test('the arm unseen for over half a second restarts the hold', () => {
   assert.equal(run(s, 0.7, null).holdProgress, 0)
 })
 
+test('the unseen gap is timed: 0.4 s is bridged and 0.6 s restarts the hold, at 15, 30 and 60 fps', () => {
+  assert.equal(SESSION_DEFAULTS.unseenGapMs, 500)
+  for (const fps of [15, 30, 60]) {
+    for (const [gap, bridged] of [[0.4, true], [0.6, false]]) {
+      let t = 0
+      const play = (session, seconds, angle) => {
+        let state = session.state()
+        for (let i = 0; i < Math.round(seconds * fps); i++) {
+          t += 1000 / fps
+          state = session.update(angle, true, t)
+        }
+        return state
+      }
+      const s = new RomSession()
+      s.begin(['left'], ELBOW)
+      play(s, 1.2, 0)
+      assert.ok(play(s, SETTLE + 1.5, 0).holdProgress > 0.3)
+      assert.equal(play(s, gap, null).holdProgress > 0, bridged, `${fps} fps, ${gap} s unseen`)
+    }
+  }
+})
+
 test('a frame or two just outside the zone does not restart; really leaving it does', () => {
   const s = new RomSession()
   s.begin(['left'], ELBOW)
