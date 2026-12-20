@@ -4,7 +4,7 @@ import type { Point3D } from '../../geometry/types'
 import { MIN_VISIBILITY } from '../../thresholds'
 import { facingSign, nearSide } from '../body/nearSide'
 import type { Side } from '../body/side'
-import { FACE_CAMERA, MAX_SIDE_RATIO, MIN_FRONT_RATIO, shoulderRatio, TURN_SIDEWAYS } from '../body/view'
+import { viewCheck } from '../align/viewCheck'
 import { MAX_TILT_DEG, MIN_BRIGHTNESS } from '../setup/setupChecks'
 import { HAND } from '../wrist/handIndex'
 import type { MovementSpec } from './types'
@@ -108,7 +108,6 @@ export function movementChecks(
   const has = (message: string) => framing.includes(message)
   const seen = image !== null
   const inView = seen && !has(FRAMING_MESSAGES.hidden) && !has(FRAMING_MESSAGES.edge)
-  const ratio = shoulderRatio(image, aspect)
   const armName = side === 'left' ? 'Left' : 'Right'
 
   const checks: Check[] = [
@@ -131,8 +130,8 @@ export function movementChecks(
       fix: has(FRAMING_MESSAGES.back) ? FRAMING_MESSAGES.back : FRAMING_MESSAGES.closer,
     },
   ]
-  if (spec.view === 'side') checks.push({ id: 'view', label: 'Standing side-on', ok: inView && ratio <= MAX_SIDE_RATIO, fix: TURN_SIDEWAYS })
-  if (spec.view === 'front') checks.push({ id: 'view', label: 'Facing the camera', ok: inView && ratio >= MIN_FRONT_RATIO, fix: FACE_CAMERA })
+  const view = viewCheck(image, spec, side, aspect)
+  if (view) checks.push({ id: 'view', label: view.label, ok: inView && view.ok, fix: view.fix })
   if (spec.view === 'side') {
     const near = image ? nearSide(image, aspect) : null
     checks.push({
