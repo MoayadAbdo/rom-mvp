@@ -520,3 +520,87 @@ Live as `records-v1` (1f91bec), then `records-v2` (deep palette by default). Bui
 
 Tests: 279, plus a build and lint on every push.
 
+## Tester feedback round 2 and records-v4 (2026-12-21)
+
+Live as `records-v4` (f8a8705). Tests: 328.
+
+### What the team said
+
+1. Shoulder rotation lags and doesn't lock.
+2. Steps repeat, and things reset after an error.
+3. It keeps crashing.
+
+### What we found
+
+**1. Rotation lags and doesn't lock** (Panoptic and REHAB24-6 replays, three live clips)
+- The lag is real only without WebGPU. With WebGPU the model takes 37 ms at 20 fps. On the CPU it takes 250 ms at 4 fps, so the number trails a steady turn by about 0.5 s.
+- Holds failed on the arm-out check. The model reads the elbow a median 0.20 of the torso off shoulder height when it is really 0.13, right on the 0.20 limit.
+- Held 90/90 frames at 0.20: 48% usable, 10/15 holds locked. At 0.25: 74% usable, 12/15 locked. One live clip that never locked in 20 s (6 restarts) locked in 5.2 s.
+- 0.30 locks 14/15 but lets low arms through: at 65–75° arm height 57% of frames pass, against 27% at 0.25.
+- A lower frame rate doesn't help: the same clip locked 0/10 at 20, 10 and 5 fps.
+
+**2. Repeated steps and resets** (headless Chrome with a fake camera, and the session logic replayed)
+- A hold dropped to 0 after 3 bad frames in 0.1 s (0.89 → 0), or a 9° wobble (0.98 → 0). In the hand test one bad frame did it (0.77 → 0).
+- The unseen gap was 15 frames: 0.25 s at 60 fps, 1 s at 15 fps.
+- Skip during the arm switch or "Well done" did nothing, and the step came back. Setup had no Skip: a check that never passed kept the person there (60 s in the replay).
+- A reload, the browser's Back, or Back to visit lost every finished joint (saved sessions stayed at 2), and the visit started again at step 1.
+- When the engine file failed to download, the page reloaded itself and lost the plan. After a second failure Try again never worked ("previous call to initWasm() failed"; Start still off at 103 s).
+- A stopped camera left "Step into view" on screen for ever.
+- The hand test link loaded the page again and lost the ticked movements.
+
+**3. Crashes** (a 640 s visit at laptop and phone sizes, memory logged; the crash itself wasn't reproduced)
+- When the next joint opened, two model runs overlapped: "Session already started", then "Session mismatch", and one visit froze at 100% CPU.
+- A new voice was made on every render: 2,600 voice listeners on the laptop run, 18,681 on the phone run. One voice event took 432 ms.
+- Each 3D guide held 85 MB of textures, and the demo made a new 3D scene at every step (57 in one visit).
+- Both hand models stayed loaded after a visit's wrist and fingers.
+- The hand test link kept two copies of the app.
+- Peak page memory, before → after the fixes: laptop 1,506 → 1,120 MB, phone 1,465 → 1,139 MB, hand test from a visit 2,247 → 1,389 MB. Voice listeners: 1. Overlapping-run errors: 0.
+- Not changed: ONNX keeps 410 MB of GPU memory. Without WebGPU the page's main thread is busy 99% of the time, at 4.3 model runs a second, with freezes up to 1.8 s.
+
+**Hand test** (the owner's recordings, InterHand2.6M and FreiHAND)
+- Step 2: 59% (right hand) and 79% (left) of frames were too edge-on. The right finished after 68.5 s, the left never. A wider window (0.28–0.60) lets the left finish in 23 s, but the ring knuckle's error on held-out InterHand people goes 1.7° → 7.1°. So only the words changed.
+- Curls: one bent only at the knuckle (50/9/−4) passed, because the rule adds up the whole bend. Asking for PIP ≥ 45° never locks a stiff finger (0/7), so the hold now waits 4.5 s and asks for the middle of the finger.
+- Fist: in a fist the knuckle line runs along the hand, and leaning fists were refused (right 0/37 frames, left 3/113). Now the banner says it leans.
+- Wrong hand: both body wrists sat on the shown hand. Trusting MediaPipe's label (0.8 or more) there: false banners 69 → 0, holds on the wrong hand 5 → 0.
+- A thumbs-up fist for step 3 was scored on InterHand: it passes the view check 7% of the time against 22%, and reads the index PIP 8.7° off against 4.7°. Not used.
+
+### What shipped in records-v4
+
+- **Visits:** each joint saved as it finishes, "Not finished" for a visit left early. A joint measured again keeps both tries; summaries use the newest.
+- **Crashes:** one queue for model runs (a failed run is logged), one hand model at a time, one voice per page, tilt re-renders only when what's shown changes, 3D textures at 2048×1024 (21 MB a guide), one demo scene per visit, and the hand test in the same page.
+- **Errors:** the camera opens again when it stops ("The camera stopped." with Try again). The engine file is fetched up to 4 times, with no reload.
+- **Holds:** bad frames pause the bar. It restarts after 0.5 s bad or unseen, on any device. Skip shows only when it works, and setup has one.
+- **Position:** rotation's arm-out limit is 0.25. The turn messages say which way. A side or front view the camera can't judge (shoulder and hip not seen, or a trunk under 100 px) asks the person to move. Advanced shows the camera's real size and frame rate.
+- **Hand test:** step 2's words and title, the knuckle-only hint, the leaning-fist banner and the wrong-hand fix. Hand facts are kept apart from the points.
+
+### Rejected or parked
+
+Don't propose these again without new evidence. The code for most is on local `acc/*` branches, not pushed.
+
+| Idea | Why not now |
+|---|---|
+| Stricter turn limit (side 0.25, not 0.35) | Rotation error 4.3° → 3.1°, but usable frames 72% → 45%. Against goniometer-like truth only 0.2° better. No gain on other movements. |
+| Hand quality checks (`?track=quality`) | Thumb bend 16.3° → 14.2°, but frames read 87% → 80%; holds the same. Never tried live. |
+| Retry message (a plain fix after a 400 ms problem) | No one has tried it; no measured effect. |
+| 3D-hand mirror fix | MediaPipe's 3D points are mirrored in 5–12% of hands, but the app reads 2D points, so it changes nothing. |
+| Failed frames not counting (`?capture=gaps`) | Same error (4.3°) and readings (40/43), slower (90th percentile 5.5 → 6.1 s). |
+| No forced reading | A 12° wobble is read 6% of the time instead of 100%, but more failed tries, with no message yet. |
+| Stricter still rule (`?capture=still`) | Error unchanged. Still arms found 77% → 55% (Penn); on the live hand recording 52% against 76%. |
+| Elbow rule (`?geometry=elbow`) | External rotation 4.5° → 3.0°, but usable frames 23% → 14% (one person 228 → 11). Never tried live. |
+| Posture notes (`?geometry=posture`) | Notes only, limits not tuned. Flagged frames read worse on held-out people (15.6° vs 9.0°) but not on the others (9.7° vs 9.3°). |
+| `trial=1` (turn, quality and still rules together) | Gains almost only on rotation (0.2° or less elsewhere). Clip readings 35 → 30. |
+| Check-mode export | Changes no reading; only its wiring was checked. |
+| Stats script (`tools/validation_stats.mjs`) | Run only on made-up CSVs. |
+| Fist limit 0.40 | Left fist frames 3 → 32 of 113 (hold 16.3 → 11.9 s), right 0 → 1 of 37. Fist readings are 13–25° off at 25–60° of turn whatever the limit. |
+| 1080p camera | Not measured. |
+| Light model without WebGPU | 7.8 fps instead of 4.0 on the CPU, but no accuracy data, and it reads the elbow's height differently (median 0.17, not 0.20). |
+| Models in a worker | Not built or measured. |
+| Testing protocol doc | No study run. The number of people and the acceptable error need a researcher and an OT. |
+
+### Backlog
+
+- Older iPads without WebGPU (the CPU runs 4 fps), and the 410 MB of GPU memory ONNX keeps.
+- The phone New visit layout: the Wrist cards overlap the hands.
+- A real goniometer comparison.
+- Arabic.
+- Real sign-in.

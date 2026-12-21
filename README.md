@@ -24,6 +24,19 @@ Movements:
 - **Fingers:** MCP, PIP and DIP.
 - **Hand test:** 10 holds that cover every finger and thumb joint.
 
+## New in records-v4
+
+- **Visits:** each joint is saved as soon as it's finished. A visit left early is labelled "Not finished".
+- **Measured twice:** a joint measured again keeps both tries. The newest is shown.
+- **Hand test:** opens in the same page from a visit. "All joints" brings you back with the ticked movements kept.
+- **Camera and models:** the camera opens again when it stops. A model download that fails is tried again, with no page reload.
+- **Holds:** a bad frame pauses the bar instead of resetting it. It restarts only after 0.5 s of bad or unseen frames, the same on every device.
+- **Skip** shows only when it works.
+- **Turning:** the messages say which way to turn.
+- **Hand test steps:** step 2 says "Lower your hand a little", in its words and its title. A curl bent only at the knuckle asks you to bend the middle of the finger too. A fist leaning toward the camera gets its own banner. The "Use your … hand" banner no longer shows by mistake.
+- **Shoulder rotation:** the elbow may sit up to 0.25 of the torso off shoulder height (was 0.20).
+- **Advanced** shows the camera's real picture size and frame rate.
+
 ## Privacy and sign-in
 
 - The camera picture stays on the device and is never saved. Only the angles are saved.
@@ -60,7 +73,7 @@ Open http://localhost:5173 and allow the camera. The models are downloaded on fi
 - `npm run lint` and `npx tsc -b`.
 - `tools/run-harness.sh`: accuracy on labeled photos and videos (see `PLAN.md`). Test data goes in `testdata/`, which is never committed.
 
-Every push to `main` runs the tests, builds and deploys to GitHub Pages. Tags (`elbow-v1` … `records-v2`) mark each live version.
+Every push to `main` runs the tests, builds and deploys to GitHub Pages. Tags (`elbow-v1` … `records-v4`) mark each live version.
 
 ## Models
 
