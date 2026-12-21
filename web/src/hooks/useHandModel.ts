@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import { MEDIAPIPE_HAND_URL, RTM_HAND_FINDER_URL, RTM_HAND_URL, WASM_PATH, type HandEngine } from '../config'
 import type { HandFinder, HandModel } from '../vision/hand/HandModel'
-import { ModelSlot } from '../vision/ModelSlot'
+import { handModel, type HandModels } from '../vision/hand/handModelSlots'
+import type { ModelSlot } from '../vision/ModelSlot'
 
-type HandModels = { hand: HandModel; finder: HandFinder; dispose(): void }
-/** One slot per hand model, so the side-by-side screen can hold both; each loaded once for the page. */
-const handModels: Record<HandEngine, ModelSlot<HandModels>> = { rtm: new ModelSlot(), mp: new ModelSlot() }
-
-/** Loads the hand model and the hand finder the first time a movement needs them, and keeps them until the page closes. */
-export function useHandModel(needed: boolean, engine: HandEngine) {
+/**
+ * Loads the hand model and the hand finder the first time a movement needs them, and keeps them
+ * until a movement needs the other hand model (see handModel).
+ */
+export function useHandModel(needed: boolean, engine: HandEngine, slot: ModelSlot<HandModels> = handModel) {
   const [models, setModels] = useState<{ hand: HandModel; finder: HandFinder } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [wanted, setWanted] = useState(needed)
@@ -18,9 +18,10 @@ export function useHandModel(needed: boolean, engine: HandEngine) {
   useEffect(() => {
     if (!wanted) return
     let cancelled = false
+    setModels(null)
     setError(null)
     const load = engine === 'mp' ? loadMediapipe : loadRtm
-    handModels[engine]
+    slot
       .get(engine, async () => {
         const loaded = await load()
         return { ...loaded, dispose: () => disposeBoth(loaded) }
@@ -30,7 +31,7 @@ export function useHandModel(needed: boolean, engine: HandEngine) {
     return () => {
       cancelled = true
     }
-  }, [wanted, engine, attempt])
+  }, [wanted, engine, attempt, slot])
 
   /** Load again after a failure (a failed load isn't kept). */
   const retry = () => setAttempt((n) => n + 1)

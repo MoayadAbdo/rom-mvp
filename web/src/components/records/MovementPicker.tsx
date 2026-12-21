@@ -1,3 +1,4 @@
+import { openInPage } from '../../app/navigation'
 import type { Side } from '../../features/body/side'
 import { MOVEMENTS } from '../../features/movements/catalog'
 import type { Joint, JointId } from '../../features/movements/joints'
@@ -116,7 +117,7 @@ export function MovementPicker({ groups, picked, open, lit, sides, sidesWord, ro
           <td colSpan={3}>
             <div className="hand-entry">
               <span className="sub">{T.handTestHelp}</span>
-              <a className="button small" href={handTestHref}>
+              <a className="button small" href={handTestHref} onClick={(e) => openInPage(e, handTestHref)}>
                 {T.handTestOpen}
               </a>
             </div>

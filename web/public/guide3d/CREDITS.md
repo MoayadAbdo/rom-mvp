@@ -6,9 +6,11 @@
 
 Changed for this app by `tools/guide3d/convert-model.mjs --textured`: kept the high-detail body mesh,
 folded the face bones into the head bone, stored the model in metres, and put the body and head
-textures side by side: colour at full size (`skin.webp`), the normal maps at full size
-(`normal.webp`), and a small map made from the colour and specular textures with skin share and
-roughness (`surface.webp`). The model also keeps flat part colours, used if the textures don't load.
+textures side by side: colour (`skin.webp`) and the normal maps (`normal.webp`) at half size,
+2048×1024 (the TGAs halved with `tga.mjs` `shrink` first; full size cost each guide 85 MB of
+graphics memory and looked the same on screen), and a small map made from the colour and specular
+textures with skin share and roughness (`surface.webp`). The model also keeps flat part colours,
+used if the textures don't load.
 
 Paper: Gonzalez-Franco M, Ofek E, Pan Y, et al. "The Rocketbox library and the utility of freely
 available rigged avatars." Frontiers in Virtual Reality, 2020. DOI 10.3389/frvir.2020.561558
