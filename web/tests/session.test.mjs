@@ -113,14 +113,31 @@ test('after a skipped start, the end still needs a clear change', () => {
   assert.equal(run(s, 3.2, 120).phase, 'celebrate')
 })
 
-test('losing the position resets the hold', () => {
+test('losing the position pauses the hold; lost for over 0.5 s it restarts', () => {
   const s = new RomSession()
   s.begin(['left'], ELBOW)
   run(s, 1.1, 0)
-  run(s, SETTLE + 2, 0)
-  const st = run(s, 0.1, 0, false)
-  assert.equal(st.holdProgress, 0)
-  assert.equal(st.phase, 'step')
+  const before = run(s, SETTLE + 2, 0).holdProgress
+  // The first two bad frames still count (most of the last 5 were fine), as before; then it pauses.
+  const paused = run(s, 0.2, 0, false)
+  assert.ok(paused.holdProgress >= before, 'not back to 0')
+  assert.equal(run(s, 0.2, 0, false).holdProgress, paused.holdProgress, 'the bar stays where it was')
+  assert.equal(paused.phase, 'step')
+  const lost = run(s, 0.3, 0, false)
+  assert.equal(lost.holdProgress, 0)
+})
+
+test('a short stretch of bad frames: the hold carries on and finishes with the same reading', () => {
+  const s = new RomSession()
+  s.begin(['left'], ELBOW)
+  run(s, 1.2, 0)
+  run(s, SETTLE + 3.1, 0)
+  run(s, 1.6, 0)
+  run(s, SETTLE + 1.5, 120)
+  const paused = run(s, 0.4, 120, false)
+  assert.ok(paused.holdProgress > 0.4, `${paused.holdProgress}`)
+  run(s, 1.6, 120)
+  assert.equal(s.state().results.left.end, 120)
 })
 
 test('shoulder limits: the raise must be at least 60° past arm-down', () => {
@@ -221,7 +238,8 @@ test('a frame or two just outside the zone does not restart; really leaving it d
   run(t, SETTLE + 3.1, 0)
   run(t, 1.6, 0)
   run(t, SETTLE + 2, 120)
-  assert.equal(run(t, 0.5, 10).holdProgress, 0)
+  assert.ok(run(t, 0.3, 10).holdProgress > 0, 'paused first')
+  assert.equal(run(t, 0.4, 10).holdProgress, 0, 'out of the zone for over 0.5 s')
 })
 
 test('shoulder: a raise held with sway is read as the best 1.5 s', () => {

@@ -24,12 +24,11 @@ test('a hold restarts when the hand turns away or a joint moves more than 8°', 
   let out
   for (let t = 0; t <= 1000; t += 50) out = hold.update(frame({ 'index-mp': 10 }), t, rule)
   assert.ok(out.progress > 0.5)
+  const before = out.progress
   out = hold.update(frame({ 'index-mp': 10 }, false), 1050, rule)
-  out = hold.update(frame({ 'index-mp': 10 }, false), 1100, rule)
-  out = hold.update(frame({ 'index-mp': 10 }, false), 1150, rule)
-  out = hold.update(frame({ 'index-mp': 10 }, false), 1200, rule)
-  out = hold.update(frame({ 'index-mp': 10 }, false), 1250, rule)
-  assert.equal(out.progress, 0)
+  assert.equal(out.progress, before, 'one wrong frame: the bar pauses')
+  for (let t = 1100; t <= 1550; t += 50) out = hold.update(frame({ 'index-mp': 10 }, false), t, rule)
+  assert.equal(out.progress, 0, 'wrong for over 0.5 s: it restarts')
   const moving = new StillHold()
   for (let t = 0; t <= 2000; t += 50) out = moving.update(frame({ 'index-mp': t / 20 }), t, rule)
   assert.equal(out.readings, null, 'a finger still moving never counts')
@@ -460,4 +459,16 @@ test('step 2 is titled "Lower your hand a little"; step 8 keeps "Turn your palm 
   assert.equal(HAND_STEPS[7].id, 'open-little-turned')
   assert.equal(HAND_STEPS[7].title, 'Turn your palm a little')
   assert.ok(!HAND_STEPS[1].spoken.includes('Turn your palm'), 'nothing spoken still says to turn the palm')
+})
+
+test('a single wrong frame no longer restarts a hand-test hold; it finishes as it would have', () => {
+  const hold = new StillHold()
+  const rule = { needs: ['index-mp'], alsoReads: [] }
+  let out
+  for (let t = 0; t <= 2000; t += 50) {
+    out = hold.update(frame({ 'index-mp': 10 }, t !== 1000), t, rule)
+    if (out.readings) break
+  }
+  assert.ok(out.readings, 'done')
+  assert.equal(out.readings['index-mp'], 10)
 })

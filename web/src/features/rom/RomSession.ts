@@ -95,6 +95,8 @@ export class RomSession {
   private readonly zoneVote = new QualityVote()
   /** When the arm was last seen in this phase (null: not yet). */
   private seenAt: number | null = null
+  /** The last frame of this step that was seen, in position and in its zone (null: none yet). */
+  private goodAt: number | null = null
   private phase: Phase = 'intro'
   private steps: StepDef[] = []
   private stepIndex = 0
@@ -177,11 +179,17 @@ export class RomSession {
     if (this.options.holds === 'old') {
       return this.strict.update(settled && positionOk && inZone ? angle : null, timeMs)
     }
-    // DIGITS-style: the hold runs while the pose is in its zone, and only stops when most
-    // recent frames agree it left the zone or the position is wrong. Frames where the arm
-    // isn't seen are skipped, unless that lasts more than ~0.5 s.
+    // DIGITS-style: the hold runs while the pose is in its zone. When most recent frames agree it
+    // left the zone or the position is wrong, or the arm isn't seen, the bar pauses: it keeps its
+    // progress and those frames aren't read. It restarts only once that has lasted the allowed gap.
     const zoneOk = angle === null ? true : this.zoneVote.update(inZone)
-    if (!settled || !ok || !zoneOk || this.lost()) return this.hold.update(null, timeMs, best)
+    if (!settled) return this.hold.update(null, timeMs, best)
+    if (!ok || !zoneOk || angle === null) {
+      this.goodAt ??= timeMs
+      if (timeMs - this.goodAt > this.options.unseenGapMs) return this.hold.update(null, timeMs, best)
+      return { progress: this.progress, held: null }
+    }
+    this.goodAt = timeMs
     if (inZone) return this.hold.update(angle, timeMs, best)
     return { progress: this.progress, held: null }
   }
@@ -227,6 +235,7 @@ export class RomSession {
     this.strict.reset()
     this.zoneVote.reset()
     this.seenAt = null
+    this.goodAt = null
   }
 
   state(): SessionState {
