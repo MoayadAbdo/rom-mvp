@@ -37,7 +37,7 @@ export function SidePanel({ session, spec, checks, movements, wristSetup, steps,
       {session.phase === 'intro' && (
         <Intro spec={spec} movements={movements} wristSetup={wristSetup} steps={steps} onMovement={onMovement} onWristSetup={onWristSetup} onBegin={onBegin} arms={arms} onArms={onArms} blocker={blocker} />
       )}
-      {session.phase === 'setup' && <Setup session={session} spec={spec} checks={checks} />}
+      {session.phase === 'setup' && <Setup session={session} spec={spec} checks={checks} onSkip={onSkip} />}
       {inStep && session.steps[session.stepIndex] && <Step session={session} spec={spec} onSkip={onSkip} />}
       {session.phase === 'results' && <Results session={session} spec={spec} steps={steps} onRestart={onRestart} onKeep={onKeep} check={check} />}
     </aside>

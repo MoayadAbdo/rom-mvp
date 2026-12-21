@@ -371,3 +371,17 @@ test('other movements keep their start reading as it is', () => {
   const st = run(s, SETTLE + 3.1, 8)
   assert.equal(st.results.right.start, 8)
 })
+
+test('Skip shows only where it works: in setup and while a step runs, not during "Well done" or the arm switch', async () => {
+  const { canSkip } = await import('../build-tests/features/rom/RomSession.js')
+  assert.deepEqual(['intro', 'setup', 'step', 'celebrate', 'switch', 'results'].filter(canSkip), ['setup', 'step'])
+  const s = new RomSession()
+  s.begin(['left', 'right'], ELBOW)
+  assert.equal(s.state().phase, 'setup')
+  s.skip()
+  assert.deepEqual([s.state().phase, s.state().stepIndex], ['step', 1], 'from setup: on to the next step')
+  s.skip()
+  assert.equal(s.state().phase, 'switch')
+  s.skip()
+  assert.deepEqual([s.state().phase, s.state().stepIndex], ['switch', 2], 'the switch: nothing to skip')
+})

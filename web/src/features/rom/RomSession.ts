@@ -7,6 +7,9 @@ import { ZoneHold } from './ZoneHold'
 
 export type Phase = 'intro' | 'setup' | 'step' | 'celebrate' | 'switch' | 'results'
 
+/** Skip works while getting into position or holding a step; during "Well done" or the arm switch it would do nothing. */
+export const canSkip = (phase: Phase) => phase === 'setup' || phase === 'step'
+
 export interface StepDef {
   arm: Side
   pose: Pose
@@ -131,7 +134,7 @@ export class RomSession {
 
   /** Moves on without a reading for this step. */
   skip(): void {
-    if (this.phase !== 'step' && this.phase !== 'setup') return
+    if (!canSkip(this.phase)) return
     this.lastReading = null
     this.advance()
   }

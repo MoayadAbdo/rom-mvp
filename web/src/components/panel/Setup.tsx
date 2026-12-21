@@ -15,8 +15,8 @@ function CheckIcon({ ok }: { ok: boolean }) {
   )
 }
 
-/** Position checklist; fills while the good position is held. */
-export function Setup({ session, spec, checks }: { session: SessionState; spec: MovementSpec; checks: Check[] }) {
+/** Position checklist; fills while the good position is held. Skip moves on when a check can't pass. */
+export function Setup({ session, spec, checks, onSkip }: { session: SessionState; spec: MovementSpec; checks: Check[]; onSkip: () => void }) {
   const allOk = checks.length > 0 && checks.every((c) => c.ok)
   return (
     <>
@@ -34,6 +34,9 @@ export function Setup({ session, spec, checks }: { session: SessionState; spec: 
         <div className="card-bar-fill" style={{ width: `${session.holdProgress * 100}%` }} />
         <span>{allOk ? P.holdStill : P.waiting}</span>
       </div>
+      <button className="button" onClick={onSkip}>
+        {P.skip}
+      </button>
     </>
   )
 }

@@ -43,9 +43,11 @@ export function HandTestPanel({ state, step, hand, onBegin, onSkip, onRestart }:
             </li>
           ))}
         </ol>
-        <button className="button quiet" onClick={onSkip}>
-          Skip this step
-        </button>
+        {!done && (
+          <button className="button quiet" onClick={onSkip}>
+            Skip this step
+          </button>
+        )}
       </aside>
     )
   }
