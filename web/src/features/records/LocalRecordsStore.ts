@@ -146,7 +146,7 @@ export class LocalRecordsStore implements RecordsStore {
     const joint = JOINTS.find((j) => j.id === input.joint)
     if (!joint) throw new InvalidInputError('joint', 'notAllowed')
     if (readings.some((r) => !joint.movements.includes(r.movement))) throw new InvalidInputError('movement', 'notAllowed')
-    const visit = input.visit === undefined ? undefined : cleanVisit(input.visit, input.joint)
+    const visit = input.visit === undefined ? undefined : await this.visitAsSaved(patientId, cleanVisit(input.visit, input.joint), input.joint)
     const takenAt = this.deps.now().toISOString()
     const session: Session = {
       id: this.deps.newId(),
@@ -156,7 +156,7 @@ export class LocalRecordsStore implements RecordsStore {
       joint: input.joint,
       takenAt,
       notes: text(input.notes, 'notes'),
-      ...(visit ? { visit } : {}),
+      ...(visit ? { visit: visit.plan } : {}),
     }
     const measurements = readings
       .map((r) => ({ ...r, start: finite(r.start), end: finite(r.end) }))
@@ -175,10 +175,23 @@ export class LocalRecordsStore implements RecordsStore {
       }))
     await this.backend.write([
       { put: 'sessions', row: session },
+      ...(visit?.earlier ?? []).map((row) => ({ put: 'sessions' as const, row })),
       ...measurements.map((row) => ({ put: 'measurements' as const, row })),
       { put: 'patients', row: { ...patient, lastSessionAt: takenAt } },
     ])
     return { session, measurements }
+  }
+
+  /**
+   * The visit as the new session keeps it: finished once this joint completes the plan. Then the
+   * visit's earlier sessions are marked finished too, so deleting any one joint later changes nothing.
+   */
+  private async visitAsSaved(patientId: string, plan: VisitPlan, joint: Session['joint']) {
+    const own = (await this.listSessions(patientId)).filter((s) => s.visit?.id === plan.id)
+    const done = new Set([joint, ...own.map((s) => s.joint)])
+    const finished = plan.joints.every((j) => done.has(j))
+    const earlier = finished ? own.filter((s) => !s.visit!.finished).map((s) => ({ ...s, visit: { ...s.visit!, finished } })) : []
+    return { plan: { ...plan, finished }, earlier }
   }
 
   async updateMeasurement(id: string, change: MeasurementChange): Promise<Measurement> {

@@ -26,16 +26,20 @@ export function lastVisit(sessions: Session[]): Session[] {
 }
 
 /**
- * Visits left before every planned joint was done, by visit id. The newest session of a visit holds
- * its latest plan. Sessions without a visit (older records) were saved with the whole visit done.
+ * Visits left before every planned joint was done, by visit id: as recorded when each joint was saved,
+ * so deleting a joint later changes nothing. Records-v4 sessions have no record of it: those visits are
+ * judged by their joints, against the plan their newest session holds. Sessions without a visit (older
+ * records) were saved with the whole visit done.
  */
 export function unfinishedVisits(sessions: Session[]): Set<string> {
   const byVisit = new Map<string, Session[]>()
   for (const s of sessions) if (s.visit) byVisit.set(s.visit.id, [...(byVisit.get(s.visit.id) ?? []), s])
   const unfinished = new Set<string>()
   for (const [id, own] of byVisit) {
+    const recorded = own.map((s) => s.visit!.finished).filter((f) => f !== undefined)
     const plan = [...own].sort(oldestFirst).pop()!.visit!.joints
-    if (plan.some((j) => !own.some((s) => s.joint === j))) unfinished.add(id)
+    const left = recorded.length > 0 ? !recorded.includes(true) : plan.some((j) => !own.some((s) => s.joint === j))
+    if (left) unfinished.add(id)
   }
   return unfinished
 }

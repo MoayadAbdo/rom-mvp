@@ -43,8 +43,8 @@ test('a session keeps the visit it was saved in; a visit needs an id and known j
   const { store } = setup()
   const p = await store.addPatient({ name: 'P', fileNumber: '', affectedSide: 'right', notes: '' })
   const { session: s } = await store.saveSession(p.id, { romType: 'AROM', joint: 'shoulder', notes: '', visit: visit('v1', ['shoulder', 'elbow']) }, shoulder)
-  assert.deepEqual((await store.listSessions(p.id))[0].visit, { id: 'v1', joints: ['shoulder', 'elbow'] })
-  assert.deepEqual(s.visit, { id: 'v1', joints: ['shoulder', 'elbow'] })
+  assert.deepEqual((await store.listSessions(p.id))[0].visit, { id: 'v1', joints: ['shoulder', 'elbow'], finished: false })
+  assert.deepEqual(s.visit, { id: 'v1', joints: ['shoulder', 'elbow'], finished: false })
   const bad = [visit('', ['shoulder']), visit('v', ['knee', 'shoulder']), visit('v', ['elbow']), visit('x'.repeat(65), ['shoulder']), null]
   for (const v of bad) await assert.rejects(store.saveSession(p.id, { romType: 'AROM', joint: 'shoulder', notes: '', visit: v }, shoulder), InvalidInputError)
   const { session: plain } = await store.saveSession(p.id, { romType: 'AROM', joint: 'elbow', notes: '' }, elbow)
@@ -95,6 +95,50 @@ test('a visit is "Not finished" while a planned joint has no session; its newest
   const mixed = [session('old', '2026-11-01T09:00:00Z', 'wrist'), ...half]
   assert.deepEqual([...unfinishedVisits(mixed)], ['v1'])
   assert.equal(inUnfinishedVisit(mixed[0], unfinishedVisits(mixed)), false)
+})
+
+test('deleting a joint of a finished visit keeps it finished, so the next visit that day is a new one', async () => {
+  for (const removed of ['shoulder', 'elbow']) {
+    const { store } = setup()
+    const p = await store.addPatient({ name: 'P', fileNumber: '', affectedSide: 'right', notes: '' })
+    const saver = saverFor(store, p.id, ['shoulder', 'elbow'])
+    await saver.save('shoulder', shoulder)
+    await saver.save('elbow', elbow)
+    await saver.finish()
+    await store.deleteSession(saver.sessions.find((s) => s.joint === removed).id)
+    const left = await store.listSessions(p.id)
+    assert.equal(left.length, 1)
+    assert.equal(unfinishedVisits(left).size, 0, `${removed} deleted: still finished`)
+    assert.equal(visitToContinue(left, 'AROM', TODAY), null, `${removed} deleted: a new visit`)
+  }
+})
+
+test('deleting a joint of an unfinished visit keeps it unfinished and carried on', async () => {
+  const { store } = setup()
+  const p = await store.addPatient({ name: 'P', fileNumber: '', affectedSide: 'right', notes: '' })
+  const saver = saverFor(store, p.id, ['shoulder', 'elbow', 'wrist'])
+  await saver.save('shoulder', shoulder)
+  await saver.save('elbow', elbow)
+  await store.deleteSession(saver.sessions.find((s) => s.joint === 'elbow').id)
+  const left = await store.listSessions(p.id)
+  assert.deepEqual([...unfinishedVisits(left)], ['v1'])
+  assert.equal(visitToContinue(left, 'AROM', TODAY), 'v1')
+})
+
+test('records-v4 visits, saved before a visit kept whether it finished, still read by their joints', async () => {
+  const { backend, store } = setup()
+  const p = await store.addPatient({ name: 'P', fileNumber: '', affectedSide: 'right', notes: '' })
+  const v4 = (id, joint, takenAt) => ({ id, ownerId: ME.id, patientId: p.id, romType: 'AROM', joint, takenAt, notes: '', visit: visit('v4', ['shoulder', 'elbow']) })
+  await backend.write([{ put: 'sessions', row: v4('a', 'shoulder', '2026-12-01T09:00:30Z') }])
+  assert.deepEqual([...unfinishedVisits(await store.listSessions(p.id))], ['v4'])
+  assert.equal(visitToContinue(await store.listSessions(p.id), 'AROM', TODAY), 'v4')
+  await backend.write([{ put: 'sessions', row: v4('b', 'elbow', '2026-12-01T09:00:40Z') }])
+  assert.equal(unfinishedVisits(await store.listSessions(p.id)).size, 0)
+  // Carried on and finished now: every session of the visit says so.
+  await backend.write([{ delete: 'sessions', id: 'b' }])
+  await saverFor(store, p.id, ['shoulder', 'elbow'], { earlier: await store.listSessions(p.id) }).save('elbow', elbow)
+  const after = await store.listSessions(p.id)
+  assert.deepEqual(after.map((s) => [s.joint, s.visit.id, s.visit.finished]).sort(), [['elbow', 'v4', true], ['shoulder', 'v4', true]])
 })
 
 test('starting again the same day with the same ROM type carries on the unfinished visit, never another day\'s', () => {

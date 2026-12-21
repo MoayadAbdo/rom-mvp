@@ -45,8 +45,13 @@ export type PatientInput = Pick<Patient, 'name' | 'fileNumber' | 'affectedSide' 
 /** The visit a joint's session was saved in, as soon as that joint was done. */
 export interface VisitPlan {
   id: string
-  /** Every joint planned for the visit: one still missing means the visit was left before it finished. */
+  /** Every joint planned for the visit. */
   joints: JointId[]
+  /**
+   * Set by the store: true on every session of the visit once each planned joint is saved, so deleting
+   * a joint later changes nothing. Records-v4 sessions have none and are judged by their joints.
+   */
+  finished?: boolean
 }
 
 /** One sitting: one ROM type and one joint, with a reading per movement and side. */
