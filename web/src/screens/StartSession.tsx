@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import App from '../App'
 import { go } from '../app/navigation'
 import { useRecords } from '../app/RecordsContext'
@@ -8,7 +8,7 @@ import { jointById } from '../features/movements/joints'
 import { dayOf } from '../features/records/patientSheet'
 import { armOrder } from '../features/records/sessionPlan'
 import { VisitSaver } from '../features/records/VisitSaver'
-import { jointsOf, repeatVisit, visitToContinue, type VisitChoice } from '../features/records/visits'
+import { jointsOf, repeatVisit, type VisitChoice } from '../features/records/visits'
 import { text } from '../text'
 import { ChooseSession } from './ChooseSession'
 
@@ -29,41 +29,44 @@ function Flow({ record, repeat }: { record: PatientRecord; repeat: boolean }) {
   const [chosen, setChosen] = useState(initial)
   const [started, setStarted] = useState<VisitChoice | null>(null)
   const [index, setIndex] = useState(0)
-  const saver = useRef<VisitSaver | null>(null)
+  const [saver] = useState(() => new VisitSaver(store, patient.id, sessions))
   const [ending, setEnding] = useState<'saving' | 'failed' | null>(null)
+  const [unsaved, setUnsaved] = useState(false)
 
   const finish = async () => {
     setEnding('saving')
     try {
-      const last = await saver.current!.finish()
+      const last = await saver.finish()
       go({ screen: 'session', patientId: patient.id, sessionId: last.id, justSaved: true })
     } catch {
       setEnding('failed')
     }
   }
 
+  // After Stop, a joint whose save failed is tried again; while it still fails, its readings wait here.
+  const retry = async () => setUnsaved(!(await saver.retry()))
+
   const stop = () => {
     setStarted(null)
     setIndex(0)
+    void retry()
   }
 
   const begin = (choice: VisitChoice) => {
-    const known = [...sessions, ...(saver.current?.sessions ?? [])]
-    const id = visitToContinue(known, choice.romType, dayOf(new Date().toISOString())) ?? crypto.randomUUID()
-    saver.current = new VisitSaver(store, patient.id, choice.romType, { id, joints: jointsOf(choice.movements).map((g) => g.joint) })
+    saver.start(choice.romType, jointsOf(choice.movements).map((g) => g.joint), dayOf(new Date().toISOString()))
   }
 
-  if (started && ending) {
+  if ((started && ending) || (!started && unsaved)) {
     return (
       <main className="page narrow">
-        {ending === 'saving' ? (
+        {started && ending === 'saving' ? (
           <p className="muted" role="status">
             {text.measure.saving}
           </p>
         ) : (
           <div role="alert">
             <p className="error">{text.measure.saveFailed}</p>
-            <button className="button primary" onClick={() => void finish()}>
+            <button className="button primary" onClick={() => void (started ? finish() : retry())}>
               {text.measure.retry}
             </button>
           </div>
@@ -87,7 +90,7 @@ function Flow({ record, repeat }: { record: PatientRecord; repeat: boolean }) {
           title: text.sessionStart.measuringTitle(patient.name, text.romTypes[started.romType].name, joint.name, index + 1, plan.length),
           visit: { patientName: patient.name, fileNumber: patient.fileNumber, offset: visitOffset(plan, index), total: started.movements.length },
           onFinish: (readings) => {
-            void saver.current!.save(current.joint, readings)
+            void saver.save(current.joint, readings)
             if (index + 1 < plan.length) setIndex(index + 1)
             else void finish()
           },

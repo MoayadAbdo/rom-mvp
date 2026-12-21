@@ -207,7 +207,7 @@ export const en = {
     finish: 'Finish and save',
     again: 'Measure again',
     saving: 'Saving…',
-    saveFailed: 'The session could not be saved. Your readings are still here: try again.',
+    saveFailed: 'Couldn’t save. Try again.',
     retry: 'Try again',
     backToVisit: 'Back to visit',
     stepOf: (i: number, n: number, name: string) => `Step ${i} of ${n}: ${name}`,
