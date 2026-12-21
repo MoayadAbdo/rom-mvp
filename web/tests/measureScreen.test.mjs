@@ -69,3 +69,10 @@ test('"Back to visit" says finished joints are saved and only this one will be l
   assert.ok(app.includes('const losing = steps && (steps.hasReadings() || s.phase !== \'intro\')'), 'same condition as before')
   assert.ok(app.includes('if (losing && !confirm(text.measure.stopConfirm)) return'))
 })
+
+test('a camera that stopped and could not be opened again says so, and Start waits', () => {
+  const stopped = { ...ready, cameraStopped: true, cameraOn: false }
+  assert.deepEqual(trackingStatus(stopped), { text: 'The camera stopped.', tone: 'error' })
+  assert.equal(startBlocker(stopped), 'The camera stopped.')
+  assert.equal(trackingStatus({ ...ready, cameraStopped: false }).text, STATUS.good)
+})

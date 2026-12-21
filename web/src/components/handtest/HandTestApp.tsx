@@ -18,6 +18,7 @@ import { QualityBanner } from '../StageOverlays'
 import { HandTestPanel } from './HandTestPanel'
 import { CameraControls } from '../CameraControls'
 import { LoadError } from '../LoadError'
+import { STATUS } from '../../features/measure/trackingStatus'
 import './handtest.css'
 
 interface Props {
@@ -26,7 +27,7 @@ interface Props {
 
 /** The whole-hand test: every finger and thumb joint in a few holds, results as TAM, flexion and extension. */
 export function HandTestApp({ onHome }: Props) {
-  const { videoRef, facing, toggleFacing, error, cameras, cameraId, chooseCamera, zoom, setZoom } = useCamera()
+  const { videoRef, facing, toggleFacing, error, stopped, restart, cameras, cameraId, chooseCamera, zoom, setZoom } = useCamera()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [engine] = useState(() => initialEngine(location.search))
   const [settings] = useState(() => testSettings(location.search))
@@ -98,7 +99,9 @@ export function HandTestApp({ onHome }: Props) {
               <DemoInset figure={test.step.figure} finger={test.step.finger} edge={edgeOfView(test.step.view)} pose={test.step.pose} stepKey={`${test.state.handIndex}:${test.step.id}`} side={test.hand ?? 'right'} />
             )}
           </CameraView>
-          {loadError || handError ? (
+          {stopped ? (
+            <LoadError message={STATUS.cameraStopped} onRetry={restart} />
+          ) : loadError || handError ? (
             <LoadError message={(loadError ?? handError)!} onRetry={loadError ? retryBody : retryHand} />
           ) : status ? (
             <div className="readout dim">{status}</div>

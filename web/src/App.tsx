@@ -34,7 +34,7 @@ import { useVoice } from './hooks/useVoice'
 import { clearOverlay, drawPose } from './overlay/drawPose'
 import { useVideoPlaying } from './hooks/useVideoPlaying'
 import { ARM_CHOICES, nowLine } from './features/measure/armsLine'
-import { startBlocker, trackingStatus } from './features/measure/trackingStatus'
+import { startBlocker, STATUS, trackingStatus } from './features/measure/trackingStatus'
 import { readSwitches } from './features/display/displaySwitches'
 import './screens/measure.css'
 import { text } from './text'
@@ -51,7 +51,7 @@ interface Props {
 export default function App({ joint, onHome, plan }: Props) {
   const steps = usePlanSteps(plan)
   const [movements] = useState(() => plan?.movements ?? offered(joint, location.search))
-  const { videoRef, facing, toggleFacing, error, cameras, cameraId, chooseCamera, zoom, setZoom } = useCamera()
+  const { videoRef, facing, toggleFacing, error, stopped, restart, cameras, cameraId, chooseCamera, zoom, setZoom } = useCamera()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [engine, setEngine] = useState<EngineName>(() => initialEngine(location.search))
   const [chosen, setMovement] = useState<MovementId>(() => initialMovement(location.search, movements))
@@ -124,7 +124,7 @@ export default function App({ joint, onHome, plan }: Props) {
   }
 
   // One plain line under the camera, and why Start waits; developer words stay behind Advanced.
-  const ready = { cameraError: error, cameraOn, trackerError: loadError ?? handError, trackerReady: tracker !== null }
+  const ready = { cameraError: error, cameraStopped: stopped, cameraOn, trackerError: loadError ?? handError, trackerReady: tracker !== null }
   const status = trackingStatus({ ...ready, progress, fix: issue, checked: checks.length > 0 })
   const blocker = startBlocker(ready)
   const armOrder = s.phase !== 'intro' && s.steps.length > 0 ? [...new Set(s.steps.map((st) => st.arm))] : steps ? steps.plan.arms : ARM_CHOICES[armsChoice]
@@ -151,7 +151,9 @@ export default function App({ joint, onHome, plan }: Props) {
             <PeopleNote people={people} />
             <StepOverlay session={s} spec={spec} />
           </CameraView>
-          {loadError || handError ? (
+          {stopped ? (
+            <LoadError message={STATUS.cameraStopped} onRetry={restart} />
+          ) : loadError || handError ? (
             <LoadError message={status.text} onRetry={loadError ? retryBody : retryHand} />
           ) : (
             <>
