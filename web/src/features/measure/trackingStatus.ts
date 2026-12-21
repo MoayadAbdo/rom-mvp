@@ -20,7 +20,7 @@ export type TrackingTone = 'wait' | 'fix' | 'good' | 'error'
 export const STATUS = {
   cameraError: 'The camera could not start. Check that this page may use the camera, then reload.',
   starting: 'Starting the camera…',
-  trackerError: 'The tracker could not load. Use Try again.',
+  trackerError: 'Couldn’t load. Check the connection, then press Try again.',
   gettingReady: (progress: number | null) => (progress !== null && progress > 0 && progress < 1 ? `Getting ready… ${Math.round(progress * 100)}%` : 'Getting ready…'),
   stepIn: 'Step into view of the camera',
   good: 'Tracking well',

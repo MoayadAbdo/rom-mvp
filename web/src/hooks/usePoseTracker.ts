@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
 import type { EngineName } from '../config'
+import { STATUS } from '../features/measure/trackingStatus'
 import { createPoseTracker } from '../vision/createPoseTracker'
 import { ModelSlot } from '../vision/ModelSlot'
 import type { PoseTracker } from '../vision/PoseTracker'
-
-const RELOADED = 'rom-engine-reloaded'
 
 /** The body model, loaded once for the page and shared by every assessment. */
 const bodyModel = new ModelSlot<PoseTracker>()
@@ -28,20 +27,14 @@ export function usePoseTracker(engine: EngineName) {
       .get(engine, () => createPoseTracker(engine, (p) => showProgress?.(p)))
       .then((t) => {
         if (cancelled) return
-        sessionStorage.removeItem(RELOADED)
         t.reset?.()
         setTracker(t)
       })
-      .catch((e) => {
+      .catch((e: unknown) => {
         if (cancelled) return
-        // The ONNX engine's file sometimes fails to download on a first visit, and the engine can't
-        // try again on the same page: reload once.
-        if (/wasm/i.test(String(e)) && !sessionStorage.getItem(RELOADED)) {
-          sessionStorage.setItem(RELOADED, '1')
-          location.reload()
-          return
-        }
-        setError(`Model failed to load: ${String(e)}`)
+        // No reload: the engine's file is fetched with retries (onnxReady), and Try again loads on this page.
+        console.error('The body model failed to load:', e)
+        setError(STATUS.trackerError)
       })
     return () => {
       cancelled = true
