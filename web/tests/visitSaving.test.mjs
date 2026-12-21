@@ -5,6 +5,11 @@ import { MemoryBackend } from '../build-tests/features/records/MemoryBackend.js'
 import { InvalidInputError } from '../build-tests/features/records/RecordsStore.js'
 import { VisitSaver } from '../build-tests/features/records/VisitSaver.js'
 import { dayOf, inUnfinishedVisit, unfinishedVisits, visitToContinue } from '../build-tests/features/records/visits.js'
+import { currentReadings, currentSessions, earlierTries } from '../build-tests/features/records/earlierTries.js'
+import { buildSheet } from '../build-tests/features/records/patientSheet.js'
+import { patientLatest } from '../build-tests/features/records/latestSummary.js'
+import { limitedPoints } from '../build-tests/features/records/bodyStatus.js'
+import { changesSince } from '../build-tests/features/records/changes.js'
 
 const ME = { id: 'therapist-a', name: 'A' }
 const method = { model: 'test' }
@@ -33,18 +38,20 @@ test('a session keeps the visit it was saved in; a visit needs an id and known j
   assert.equal('visit' in plain, false, 'without a visit: saved as before')
 })
 
-test('a joint measured again in the same visit replaces its earlier session; other visits keep theirs', async () => {
+test('a joint measured again in the same visit keeps both sessions; nothing is deleted', async () => {
   const { store } = setup()
   const p = await store.addPatient({ name: 'P', fileNumber: '', affectedSide: 'right', notes: '' })
   const save = (v, readings = shoulder) => store.saveSession(p.id, { romType: 'AROM', joint: 'shoulder', notes: '', visit: v }, readings)
-  await save(visit('v1', ['shoulder', 'elbow']))
+  const first = await save(visit('v1', ['shoulder', 'elbow']))
   await save(visit('v0', ['shoulder']))
   const again = await save(visit('v1', ['shoulder', 'elbow']), [{ ...shoulder[0], end: 160 }])
   const sessions = await store.listSessions(p.id)
-  assert.deepEqual(sessions.map((s) => s.visit.id).sort(), ['v0', 'v1'])
-  const readings = await store.listMeasurements(p.id)
-  assert.deepEqual(readings.map((m) => m.end).sort(), [150, 160], 'the earlier v1 readings are gone with their session')
-  assert.equal(readings.find((m) => m.end === 160).sessionId, again.session.id)
+  assert.equal(sessions.length, 3)
+  assert.deepEqual([...earlierTries(sessions)], [first.session.id], 'only the earlier v1 shoulder; v0 is another visit')
+  const all = await store.listMeasurements(p.id)
+  assert.deepEqual(all.map((m) => m.end).sort(), [150, 150, 160], 'every reading kept')
+  const current = currentReadings(sessions, all)
+  assert.deepEqual(current.map((m) => m.sessionId).sort(), [again.session.id, sessions.find((s) => s.visit.id === 'v0').id].sort())
 })
 
 test('old records without a visit stay readable and count as finished visits', async () => {
@@ -125,7 +132,7 @@ test('the visit saver keeps failing joints for the retry button', async () => {
   await assert.rejects(saver.finish(), 'still not saved')
 })
 
-test('coming back after leaving: the carried-on visit has one session per joint, then it is finished', async () => {
+test('coming back after leaving: the carried-on visit keeps both shoulder tries, counts the newest, then it is finished', async () => {
   const { store } = setup()
   const p = await store.addPatient({ name: 'P', fileNumber: '', affectedSide: 'right', notes: '' })
   const plan = visit('v1', ['shoulder', 'elbow'])
@@ -139,7 +146,50 @@ test('coming back after leaving: the carried-on visit has one session per joint,
   await again.save('elbow', elbow)
   await again.finish()
   const after = await store.listSessions(p.id)
-  assert.deepEqual(after.map((s) => s.joint).sort(), ['elbow', 'shoulder'], 'no second shoulder, no second visit')
-  assert.equal(new Set(after.map((s) => s.visit.id)).size, 1)
+  assert.deepEqual(after.map((s) => s.joint).sort(), ['elbow', 'shoulder', 'shoulder'], 'both shoulder tries kept')
+  assert.deepEqual(currentSessions(after).map((s) => s.joint).sort(), ['elbow', 'shoulder'], 'one per joint counted')
+  assert.equal(new Set(after.map((s) => s.visit.id)).size, 1, 'one visit')
   assert.equal(unfinishedVisits(after).size, 0)
+})
+
+test('a re-measured joint: every summary shows the newest try, the details both; counts do not double', async () => {
+  const { store } = setup()
+  const p = await store.addPatient({ name: 'P', fileNumber: '', affectedSide: 'right', notes: '' })
+  const normal = { start: 0, end: 180, source: 'AAOS' }
+  const try1 = [{ ...shoulder[0], end: 100, normal }]
+  const try2 = [{ ...shoulder[0], end: 178, normal }]
+  const v = visit('v1', ['shoulder'])
+  const first = await store.saveSession(p.id, { romType: 'AROM', joint: 'shoulder', notes: '', visit: v }, try1)
+  const second = await store.saveSession(p.id, { romType: 'AROM', joint: 'shoulder', notes: '', visit: v }, try2)
+  assert.deepEqual([first.measurements[0].limited, second.measurements[0].limited], [true, false])
+  const sessions = await store.listSessions(p.id)
+  const all = await store.listMeasurements(p.id)
+  const current = currentReadings(sessions, all)
+  // Summaries: the sheet (cards, chart, report), the latest line, the limited marks and counts.
+  const sheet = buildSheet(current, 'AROM', 'right')
+  const row = sheet.groups.flatMap((g) => g.rows).find((r) => r.movement === 'shoulder-flexion')
+  assert.deepEqual(row.history.map((c) => c.reading.end), [178])
+  assert.equal(row.status, 'normal')
+  assert.deepEqual(patientLatest(current, 'right'), { limited: 0, total: 1, side: 'right', day: dayOf(second.session.takenAt) })
+  assert.deepEqual(limitedPoints(current), {}, 'the earlier try being limited marks nothing')
+  assert.equal(current.length, 1, 'readings counted once')
+  assert.equal(currentSessions(sessions).length, 1, 'sessions counted once')
+  assert.equal(changesSince(current, current).length, 1, 'one change line, not two')
+  // Details: both sessions with their own readings, the earlier one marked.
+  assert.equal(sessions.length, 2)
+  assert.deepEqual([...earlierTries(sessions)], [first.session.id])
+  assert.deepEqual(all.filter((m) => m.sessionId === first.session.id).map((m) => m.end), [100])
+})
+
+test('earlier tries: none in old records or across visits or joints', () => {
+  const old = [session('a', '2026-11-01T09:00:00Z', 'shoulder'), session('b', '2026-11-01T09:10:00Z', 'shoulder')]
+  assert.equal(earlierTries(old).size, 0, 'old records read the same')
+  const reading = (sessionId) => ({ id: `${sessionId}-r`, sessionId })
+  assert.equal(currentReadings(old, [reading('a'), reading('b')]).length, 2)
+  const mixed = [
+    session('c', '2026-12-01T09:00:00Z', 'shoulder', visit('v1', ['shoulder', 'elbow'])),
+    session('d', '2026-12-01T09:05:00Z', 'elbow', visit('v1', ['shoulder', 'elbow'])),
+    session('e', '2026-12-02T09:00:00Z', 'shoulder', visit('v2', ['shoulder'])),
+  ]
+  assert.equal(earlierTries(mixed).size, 0)
 })

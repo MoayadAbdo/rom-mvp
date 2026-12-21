@@ -10,6 +10,7 @@ import { patientLatest } from '../features/records/latestSummary'
 import type { Patient } from '../features/records/types'
 import { text } from '../text'
 import './patientList.css'
+import { currentReadings, currentSessions } from '../features/records/earlierTries'
 
 const T = text.patients
 
@@ -49,8 +50,10 @@ export function PatientList() {
     }
     return Promise.all(
       patients.map(async (patient) => {
-        const [measurements, sessions] = await Promise.all([store.listMeasurements(patient.id), store.listSessions(patient.id)])
-        return { patient, summary: patientLatest(measurements, patient.affectedSide), marks: limitedPoints(measurements), sessions: sessions.length, readings: measurements.length }
+        const [all, sessions] = await Promise.all([store.listMeasurements(patient.id), store.listSessions(patient.id)])
+        // A joint measured again in a visit counts once: its newest try.
+        const measurements = currentReadings(sessions, all)
+        return { patient, summary: patientLatest(measurements, patient.affectedSide), marks: limitedPoints(measurements), sessions: currentSessions(sessions).length, readings: measurements.length }
       }),
     )
   }, store.therapist.id)

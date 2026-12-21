@@ -147,9 +147,6 @@ export class LocalRecordsStore implements RecordsStore {
     if (!joint) throw new InvalidInputError('joint', 'notAllowed')
     if (readings.some((r) => !joint.movements.includes(r.movement))) throw new InvalidInputError('movement', 'notAllowed')
     const visit = input.visit === undefined ? undefined : cleanVisit(input.visit, input.joint)
-    // A visit keeps one session per joint: this joint measured again in it replaces the earlier one.
-    const replaced = visit ? (await this.listSessions(patientId)).filter((s) => s.visit?.id === visit.id && s.joint === input.joint) : []
-    const replacedReadings = (await Promise.all(replaced.map((s) => this.backend.find('measurements', 'sessionId', s.id)))).flat()
     const takenAt = this.deps.now().toISOString()
     const session: Session = {
       id: this.deps.newId(),
@@ -177,8 +174,6 @@ export class LocalRecordsStore implements RecordsStore {
         note: '',
       }))
     await this.backend.write([
-      ...replacedReadings.map((m) => ({ delete: 'measurements' as const, id: m.id })),
-      ...replaced.map((s) => ({ delete: 'sessions' as const, id: s.id })),
       { put: 'sessions', row: session },
       ...measurements.map((row) => ({ put: 'measurements' as const, row })),
       { put: 'patients', row: { ...patient, lastSessionAt: takenAt } },

@@ -177,7 +177,7 @@ export function SimpleProfile({ record }: { record: PatientRecord }) {
               {T.visitsTitle} ({sessions.length})
             </summary>
             <p className="pp-muted">{T.visitsHelp}</p>
-            <SessionTable sessions={sessions} measurements={measurements} />
+            <SessionTable sessions={sessions} measurements={record.allMeasurements} />
           </details>
         )}
       </main>

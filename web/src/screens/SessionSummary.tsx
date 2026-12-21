@@ -10,6 +10,7 @@ import { ReadingForm, type FormRow } from '../components/records/ReadingForm'
 import { href } from '../features/navigation/route'
 import { JOINTS } from '../features/movements/joints'
 import { changeHeadline, changesSince } from '../features/records/changes'
+import { earlierTries } from '../features/records/earlierTries'
 import { sessionRows } from '../features/records/history'
 import type { Measurement } from '../features/records/types'
 import { visitOf } from '../features/records/visits'
@@ -17,6 +18,7 @@ import { formatDate, formatDateTime, text } from '../text'
 import { patientLatest, type LatestSummary } from '../features/records/latestSummary'
 import { dayOf } from '../features/records/patientSheet'
 import { latestLine } from '../components/records/summaryLine'
+import { WordBadge } from '../components/records/Flag'
 import './summary.css'
 
 const T = text.summary
@@ -42,7 +44,7 @@ function Headline({ changes, latest }: { changes: ReturnType<typeof changesSince
 
 function Summary({ record, sessionId, justSaved, reload }: { record: PatientRecord; sessionId: string; justSaved: boolean; reload: () => void }) {
   const { store } = useRecords()
-  const { patient, sessions, measurements } = record
+  const { patient, sessions, measurements, allMeasurements } = record
   const session = sessions.find((s) => s.id === sessionId)
   const [note, setNote] = useState(session?.notes ?? '')
   const [noteSaved, setNoteSaved] = useState(false)
@@ -51,7 +53,9 @@ function Summary({ record, sessionId, justSaved, reload }: { record: PatientReco
   const [problem, setProblem] = useState<string | null>(null)
   if (!session) return <p className="page">{text.app.notFound}</p>
 
-  const own = measurements.filter((m) => m.sessionId === session.id)
+  // This session's own readings, also when it is an earlier try; the summaries use the newest tries only.
+  const own = allMeasurements.filter((m) => m.sessionId === session.id)
+  const earlier = earlierTries(sessions)
   // The top of the page is the whole visit (every joint saved that day, this type); the readings below are this session's.
   const visit = visitOf(sessions, session).filter((s) => s.romType === session.romType)
   const visitIds = new Set(visit.map((s) => s.id))
@@ -114,7 +118,9 @@ function Summary({ record, sessionId, justSaved, reload }: { record: PatientReco
         ) : (
           <h1 className="title">{T.title}</h1>
         )}
-        <p className="muted">{facts}</p>
+        <p className="muted">
+          {facts} {earlier.has(session.id) && <WordBadge tone="none">{text.profile.earlierTry}</WordBadge>}
+        </p>
         {others.length > 0 && (
           <p className="same-visit">
             {T.sameVisit}{' '}
@@ -122,6 +128,7 @@ function Summary({ record, sessionId, justSaved, reload }: { record: PatientReco
               <span key={s.id}>
                 {i > 0 && ', '}
                 <a href={href({ screen: 'session', patientId: patient.id, sessionId: s.id, justSaved: false })}>{jointName(s.joint)}</a>
+                {earlier.has(s.id) && <> <WordBadge tone="none">{text.profile.earlierTry}</WordBadge></>}
               </span>
             ))}
           </p>

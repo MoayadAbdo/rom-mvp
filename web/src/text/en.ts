@@ -124,6 +124,8 @@ export const en = {
     sessionsTitle: 'Sessions',
     /** A visit left before every planned joint was measured. */
     notFinished: 'Not finished',
+    /** A joint measured again later in the same visit: kept, but only the newest counts. */
+    earlierTry: 'Earlier try',
     date: 'Date',
     type: 'Type',
     joint: 'Joint',

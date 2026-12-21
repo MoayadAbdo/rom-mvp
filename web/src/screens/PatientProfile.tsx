@@ -63,7 +63,7 @@ function Profile({ record }: { record: PatientRecord }) {
         {T.visitsTitle} ({sessions.length})
       </summary>
       <p className="pp-muted">{T.visitsHelp}</p>
-      <SessionTable sessions={sessions} measurements={measurements} />
+      <SessionTable sessions={sessions} measurements={record.allMeasurements} />
     </details>
   )
   const empty = used.length === 0 && (
