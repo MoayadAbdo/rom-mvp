@@ -83,10 +83,13 @@ export function useCamera() {
         if (range && video) {
           const value = startZoom(range, Number(saved(ZOOM_KEY) ?? NaN) || null)
           await video.applyConstraints({ advanced: [{ zoom: value } as MediaTrackConstraintSet] }).catch(() => {})
+          // Reopened or left while waiting: this run's camera is already stopped.
+          if (cancelled || !videoRef.current) return
           setZoomState({ range, value })
         } else setZoomState(null)
         videoRef.current.srcObject = stream
         await videoRef.current.play()
+        if (cancelled) return
         setError(null)
         setStopped(false)
         // The track ended: open the camera again.
