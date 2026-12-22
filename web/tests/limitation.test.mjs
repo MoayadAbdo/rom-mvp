@@ -84,3 +84,12 @@ test("a session's readings become one row per movement with both sides", () => {
   assert.equal(rows[0].left.end, 148)
   assert.equal(rows[0].right.end, 100)
 })
+
+test('a start tolerance on the normal range: adduction/abduction starts up to 15° are not limited', () => {
+  const ABDUCTION = { start: 0, end: 180, source: 'AAOS', startTolerance: 15 }
+  assert.equal(checkLimit({ start: 12, end: 175 }, ABDUCTION).status, 'normal')
+  assert.equal(checkLimit({ start: -8, end: 175 }, ABDUCTION).status, 'normal')
+  assert.equal(checkLimit({ start: 16, end: 175 }, ABDUCTION).status, 'limited')
+  // Without one, the usual 10° margin still applies (older records).
+  assert.equal(checkLimit({ start: 12, end: 175 }, { start: 0, end: 180, source: 'AAOS' }).status, 'limited')
+})

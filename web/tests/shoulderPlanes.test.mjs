@@ -136,14 +136,20 @@ test('start readings keep the position nearest 0°, from either side', () => {
   assert.equal(bestSustained(samples, 250, 'nearZero'), -4)
 })
 
-test('adduction/abduction: 0 down to 180 up; across the body and past straight up not counted', () => {
+const atSide = (a) => (a >= 90 ? a : ((a - 8.9) * 90) / (90 - 8.9))
+
+test('adduction/abduction: 0 at the side, 180 up, negative across the body', () => {
   const reading = (arm) => shoulderAdductionAbduction2D(front(arm), 'left', ASPECT)
-  close(reading(0), 0)
-  close(reading(60), 60)
+  // The model's arm at the side leans out 8.9°: that reading is the 0°.
+  close(reading(8.9), 0)
+  close(reading(0), atSide(0))
+  close(reading(60), atSide(60))
   close(reading(90), 90)
   close(reading(175), 175)
-  close(reading(-30), 0, 0) // across the body (hyperadduction)
+  assert.ok(reading(-30) < -30, 'across the body reads negative')
+  close(reading(-30), atSide(-30))
   close(reading(200), 180, 0) // over the head past straight up (hyperabduction)
+  close(reading(-60), 0, 0) // further across than 45°: an arm raised across the chest, not counted
   const spec = MOVEMENTS['shoulder-abduction']
   assert.equal(spec.name, 'Shoulder adduction/abduction')
   assert.equal(MOVEMENTS['shoulder-adduction'], undefined, 'one movement, not two')
@@ -155,7 +161,7 @@ test('adduction/abduction works with the back to the camera too (out = away from
     const p = front(arm)
     // Seen from behind the picture is flipped left to right.
     const back = p.map((q) => ({ ...q, x: 1 - q.x }))
-    close(shoulderAdductionAbduction2D(back, 'left', ASPECT), arm)
+    close(shoulderAdductionAbduction2D(back, 'left', ASPECT), atSide(arm))
   }
   // An arm raised across the body above the shoulder is not over the head: not counted.
   close(shoulderAdductionAbduction2D(front(-100), 'left', ASPECT), 0, 0)

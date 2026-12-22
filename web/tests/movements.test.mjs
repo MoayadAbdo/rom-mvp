@@ -59,9 +59,10 @@ test('shoulder raise: hanging 0°, straight out 90°, straight up 180°', () => 
 })
 
 test('side raise is measured from the spine line, so narrower hips do not add degrees', () => {
+  const atSide = (a) => (a >= 90 ? a : ((a - 8.9) * 90) / (90 - 8.9))
   for (const raised of [0, 45, 90, 175]) {
     const reading = shoulderAdductionAbduction2D(facing({ raised, hipInset: 0.02 }), 'right', ASPECT)
-    assert.equal(Math.round(reading), raised)
+    assert.equal(Math.round(reading), Math.round(atSide(raised)))
   }
   // The same-side shoulder→hip line leans in and would read a hanging arm a few degrees out.
   const sameSide = shoulderRaise2D(facing({ raised: 0, hipInset: 0.02 }), 'right', ASPECT)

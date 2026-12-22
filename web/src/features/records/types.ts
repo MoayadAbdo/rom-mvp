@@ -20,6 +20,8 @@ export interface NormalRange {
   start: number
   end: number
   source: string
+  /** How far the start may sit past the normal start before it counts as limited; the default margin when missing. */
+  startTolerance?: number
 }
 
 export interface Patient {

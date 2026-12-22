@@ -95,18 +95,28 @@ export function armOutTowardCamera(image: Point3D[], side: Side, aspect: number,
 /** Past straight up by up to this much is the arm over the head; further round is across the body. */
 const OVER_THE_HEAD = 45
 const OTHER: Record<Side, Side> = { left: 'right', right: 'left' }
+/**
+ * An arm resting on the trunk reads this far out: the shoulder→elbow line leans out from the spine's
+ * (563 COCO arms, the development half: median 8.9°). Taken off below 90°, fading to nothing there,
+ * so the resting arm reads about 0° (held-out arms at the side: median 1.3°).
+ */
+const AT_SIDE_LEAN = 8.9
+/** Further across the body than this is an arm raised across the chest, not adduction: not counted. */
+const ACROSS_MAX = 45
 
 /**
  * Adduction/abduction seen from the front or the back, one scale against a line parallel to the
- * spine: 0 = arm down, 180 = straight up; raising it out to the side is abduction, bringing it back
- * down is adduction. Out to the side is away from the other shoulder, so it works facing the camera
- * or with the back to it. Beyond either end isn't counted: across the body reads 0, over the head
- * past straight up reads 180.
+ * spine: 0 = arm resting at the side, 180 = straight up, negative = across the body; raising it out
+ * to the side is abduction, bringing it back down is adduction. Out to the side is away from the
+ * other shoulder, so it works facing the camera or with the back to it. Over the head past straight
+ * up reads 180; further across than 45° reads 0 (not counted).
  */
 export function shoulderAdductionAbduction2D(image: Point3D[], side: Side, aspect: number): number {
   const shoulder = image[SHOULDER[side]]
   const out: 1 | -1 = shoulder.x >= image[SHOULDER[OTHER[side]]].x ? 1 : -1
   const signed = signedFrom(spineDown(image, aspect), vec(shoulder, image[ELBOW[side]], aspect), out)
   const raised = signed < -(180 - OVER_THE_HEAD) ? signed + 360 : signed
-  return Math.min(180, Math.max(0, raised))
+  if (raised < -ACROSS_MAX) return 0
+  const level = Math.min(180, raised)
+  return level >= 90 ? level : ((level - AT_SIDE_LEAN) * 90) / (90 - AT_SIDE_LEAN)
 }

@@ -107,6 +107,6 @@ export interface MovementSpec {
   /** The resting arm's own reading is taken as 0° (see features/rom/restZero). */
   zeroAtRest?: boolean
   /** Typical adult range; null when the reference form lists none. */
-  normal: { start: number; end: number; source: string } | null
+  normal: { start: number; end: number; source: string; startTolerance?: number } | null
   figure: Figure
 }

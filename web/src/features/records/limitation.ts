@@ -26,7 +26,7 @@ export function checkLimit(reading: Reading, normal: NormalRange | null, margin 
   if (!normal) return { status: 'unknown', endShort: null, startShort: null }
   const endShort = reading.end === null ? null : normal.end - reading.end
   const startShort = reading.start === null ? null : reading.start - normal.start
-  const limited = (endShort ?? 0) > margin || (startShort ?? 0) > margin
+  const limited = (endShort ?? 0) > margin || (startShort ?? 0) > (normal.startTolerance ?? margin)
   const status: LimitStatus = limited ? 'limited' : reading.end === null ? 'unknown' : 'normal'
   return { status, endShort, startShort }
 }

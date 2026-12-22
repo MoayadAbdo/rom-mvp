@@ -123,7 +123,6 @@ export const SHOULDER_MOVEMENTS: Record<ShoulderId, MovementSpec> = {
     name: 'Shoulder adduction/abduction',
     view: 'front',
     angle: shoulderAdductionAbduction2D,
-    zeroAtRest: true,
     headroom: true,
     start: ARM_DOWN_PALM_FORWARD,
     end: {
@@ -132,7 +131,8 @@ export const SHOULDER_MOVEMENTS: Record<ShoulderId, MovementSpec> = {
       spoken: 'Keep your arm straight and your palm facing forward. Raise it out to the side and up as high as you can, and hold still.',
       result: 'Highest',
     },
-    normal: { start: 0, end: 180, source: 'AAOS' },
+    // A resting arm's start varies a few degrees either way, so only a start over 15° is a limitation.
+    normal: { start: 0, end: 180, source: 'AAOS', startTolerance: 15 },
     figure: 'shoulder-front',
   },
   'shoulder-external-rotation': {
