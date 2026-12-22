@@ -1,10 +1,11 @@
 import { ARM } from '../elbow/elbowAngle'
 import type { Side } from '../body/side'
-import { SHOULDER_POINTS, shoulderRaise2D } from '../shoulder/shoulderAngle'
+import { SHOULDER_POINTS } from '../shoulder/shoulderAngle'
 import {
   armOutTowardCamera,
   shoulderAdductionAbduction2D,
   shoulderExtension2D,
+  shoulderFlexion2D,
   shoulderExternalRotation2D,
   shoulderInternalRotation2D,
 } from '../shoulder/shoulderPlanes'
@@ -78,7 +79,8 @@ export const SHOULDER_MOVEMENTS: Record<ShoulderId, MovementSpec> = {
     id: 'shoulder-flexion',
     name: 'Shoulder flexion',
     view: 'side',
-    angle: shoulderRaise2D,
+    angle: shoulderFlexion2D,
+    needsFacing: true,
     headroom: true,
     start: ARM_DOWN,
     end: {

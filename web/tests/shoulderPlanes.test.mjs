@@ -6,6 +6,7 @@ import {
   armOutTowardCamera,
   shoulderAdductionAbduction2D,
   shoulderExtension2D,
+  shoulderFlexion2D,
   shoulderExternalRotation2D,
   shoulderInternalRotation2D,
 } from '../build-tests/features/shoulder/shoulderPlanes.js'
@@ -67,6 +68,21 @@ test('extension reads negative when the arm is in front, even raised over the to
   close(shoulderExtension2D(sideOn({ arm: 170 }), 'right', ASPECT), -170)
   // Just past straight up still counts as forward, not as a huge backward raise.
   close(shoulderExtension2D(sideOn({ arm: 190 }), 'right', ASPECT), -190)
+})
+
+test('flexion: forward is positive, the other way (behind the body) is negative', () => {
+  for (const facing of [1, -1]) {
+    close(shoulderFlexion2D(sideOn({ facing, arm: 0 }), 'right', ASPECT), 0)
+    close(shoulderFlexion2D(sideOn({ facing, arm: 90 }), 'right', ASPECT), 90)
+    close(shoulderFlexion2D(sideOn({ facing, arm: 170 }), 'right', ASPECT), 170)
+    close(shoulderFlexion2D(sideOn({ facing, arm: -30 }), 'right', ASPECT), -30)
+  }
+  // Just past straight up still counts as forward.
+  close(shoulderFlexion2D(sideOn({ arm: 190 }), 'right', ASPECT), 190)
+})
+
+test('flexion is unknown without the face', () => {
+  assert.ok(Number.isNaN(shoulderFlexion2D(sideOn({ arm: 90, nose: false }), 'right', ASPECT)))
 })
 
 test('extension is unknown without the face', () => {

@@ -38,6 +38,18 @@ function otherWay(signed: number): number {
 }
 
 /**
+ * Forward raise seen from the side (flexion), in degrees: 0 = hanging down, 180 = straight up,
+ * negative = the arm is behind the body (it went the other way). NaN if the facing can't be told.
+ */
+export function shoulderFlexion2D(image: Point3D[], side: Side, aspect: number): number {
+  const forward = facingSign(image, aspect)
+  if (forward === null) return NaN
+  const signed = armFromTrunk(image, side, aspect, forward)
+  // Just past straight up reads as about -180; keep it as just over +180.
+  return signed < -OVER_THE_TOP ? signed + 360 : signed
+}
+
+/**
  * Backward raise seen from the side (extension), in degrees. Negative = the arm is in front
  * of the body. NaN if the facing can't be told.
  */
