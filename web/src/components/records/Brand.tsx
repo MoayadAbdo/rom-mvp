@@ -1,4 +1,4 @@
-import { text } from '../../text'
+import { Wordmark } from './Wordmark'
 
 /** The app's mark: a joint opening into its rows. */
 export function BrandMark() {
@@ -11,13 +11,15 @@ export function BrandMark() {
   )
 }
 
-/** Mark and name; a link home when `href` is given. */
-export function Brand({ href, children = text.app.name }: { href?: string; children?: string }) {
-  const inner = (
+/** The madaLense wordmark, or the mark and other words (the report's title); a link home when `href` is given. */
+export function Brand({ href, children }: { href?: string; children?: string }) {
+  const inner = children ? (
     <>
       <BrandMark />
       {children}
     </>
+  ) : (
+    <Wordmark />
   )
   return href ? (
     <a className="brand" href={href}>

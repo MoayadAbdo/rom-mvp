@@ -77,6 +77,8 @@ input:focus-visible, textarea:focus-visible { outline-offset: -3px; }
 }
 .brand { display: inline-flex; align-items: center; gap: var(--space-xs); font-family: var(--font-display); font-weight: 600; font-size: var(--text-md); letter-spacing: -0.01em; color: var(--color-ink); text-decoration: none; }
 .brand-mark { flex: none; display: block; }
+/* The name as drawn letters: one line of text high, in the text colour. */
+.brand-wordmark { display: block; height: 1.35em; width: auto; overflow: visible; }
 [dir='rtl'] .brand-mark { transform: scaleX(-1); }
 .topbar nav { display: flex; align-self: stretch; padding-inline-start: var(--space-lg); border-inline-start: var(--rule-hair) solid var(--color-seam); }
 .nav-link { display: inline-flex; align-items: center; font-size: var(--text-sm); font-weight: 500; color: var(--color-ink-2); text-decoration: none; }

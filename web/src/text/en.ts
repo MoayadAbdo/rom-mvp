@@ -13,7 +13,7 @@ export const en = {
   dir: 'ltr' as 'ltr' | 'rtl',
   locale: 'en-GB',
   app: {
-    name: 'Range of motion',
+    name: 'madaLense',
     mainNav: 'Main',
     signedName,
     signOut: 'Sign out',
