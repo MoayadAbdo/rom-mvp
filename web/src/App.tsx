@@ -73,7 +73,7 @@ export default function App({ joint, onHome, plan }: Props) {
   const s = rom.state
   const measuring = s.phase !== 'intro' && s.phase !== 'results'
   const sideChoice: SideChoice = measuring && s.arm ? s.arm : 'auto'
-  const { angle, people, side, checks, debug, handleFrame } = useJointSession(spec, sideChoice)
+  const { angle, people, side, checks, debug, handleFrame } = useJointSession(spec, sideChoice, s)
   useEffect(() => {
     if (!withHand) return
     withHand.side = side

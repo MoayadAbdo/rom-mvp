@@ -24,13 +24,16 @@ export interface Camera {
   pixelsTall?: number | null
 }
 
-/** The measured arm for the elbow's bend check: its straight lengths (learned at the start) and this frame's angle. */
+/** The measured arm for the elbow's checks: its straight lengths (learned at the start) and this frame's angle. */
 export interface ArmState {
   straight: ArmLengths | null
   angle: number | null
+  /** False once the upper arm has left the side (see elbow/elbowAtSide). */
+  atSide?: boolean
 }
 
 export const BEND_ACROSS_FIX = 'Bend your elbow straight forward, not toward the camera'
+export const ELBOW_AT_SIDE_FIX = 'Keep your elbow at your side'
 
 const SHOULDER = { left: 11, right: 12 } as const
 const ELBOW = { left: 13, right: 14 } as const
@@ -155,6 +158,7 @@ export function movementChecks(
     checks.push({ id: `position-${rule.id}`, label: rule.label, ok: inView && image !== null && rule.ok(image, side, aspect), fix: rule.fix })
   }
   if (spec.checksBend && image !== null && arm) {
+    checks.push({ id: 'position-at-side', label: 'Elbow at your side', ok: inView && arm.atSide !== false, fix: ELBOW_AT_SIDE_FIX })
     const across = bendsAcross(image, side, aspect, arm.straight, arm.angle)
     checks.push({ id: 'bend-across', label: 'Elbow bends across the camera\'s view', ok: inView && across !== false, fix: BEND_ACROSS_FIX })
   }

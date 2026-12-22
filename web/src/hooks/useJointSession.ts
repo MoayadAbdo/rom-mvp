@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ANGLE_UI_INTERVAL_MS, MIN_VISIBILITY } from '../config'
 import { pickSide, type SideChoice } from '../features/body/pickSide'
 import type { Side } from '../features/body/side'
+import { ElbowAtSide, startHoldOf } from '../features/elbow/elbowAtSide'
 import { StraightArm } from '../features/elbow/straightArm'
 import { movementChecks, type Camera, type Check } from '../features/movements/movementChecks'
 import type { MovementSpec } from '../features/movements/types'
+import type { SessionState } from '../features/rom/RomSession'
 import { AngleSmoother } from '../smoothing/AngleSmoother'
 import type { PoseFrame } from '../vision/PoseTracker'
 
@@ -36,21 +38,25 @@ const EMPTY: JointReading = {
  * Turns pose frames into a steady angle for the chosen movement, and its position checklist.
  * handleFrame returns this frame's values; the screen copy updates 10× a second.
  */
-export function useJointSession(spec: MovementSpec, choice: SideChoice) {
+export function useJointSession(spec: MovementSpec, choice: SideChoice, session: SessionState) {
   const [reading, setReading] = useState<JointReading>(EMPTY)
   const specRef = useRef(spec)
   specRef.current = spec
   const choiceRef = useRef(choice)
   choiceRef.current = choice
+  const sessionRef = useRef(session)
+  sessionRef.current = session
   const side = useRef<Side>('left')
   const smoother = useRef(new AngleSmoother())
   const lastUpdate = useRef(0)
   const frames = useRef(0)
   const straightArm = useRef(new StraightArm())
+  const elbowAtSide = useRef(new ElbowAtSide())
 
   useEffect(() => {
     smoother.current.reset()
     straightArm.current.reset()
+    elbowAtSide.current.reset()
   }, [choice, spec])
 
   const handleFrame = useCallback((frame: PoseFrame | null, aspect: number, timeMs: number, camera: Camera = {}) => {
@@ -71,7 +77,8 @@ export function useJointSession(spec: MovementSpec, choice: SideChoice) {
     const angle = smoother.current.update(raw2d, timeMs)
     // The elbow's bend check needs the arm's straight lengths, learned in the start position.
     if (s.checksBend && seen) straightArm.current.update(frame.image, side.current, aspect, raw2d)
-    const arm = s.checksBend ? { straight: straightArm.current.lengths(side.current), angle: raw2d } : null
+    const atSide = s.checksBend && elbowAtSide.current.update(seen ? frame.image : null, side.current, aspect, startHoldOf(sessionRef.current, side.current))
+    const arm = s.checksBend ? { straight: straightArm.current.lengths(side.current), angle: raw2d, atSide } : null
     const checks = movementChecks(frame?.image ?? null, s, side.current, aspect, camera, arm)
 
     const elapsed = timeMs - lastUpdate.current
