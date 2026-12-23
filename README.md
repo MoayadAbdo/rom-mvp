@@ -24,6 +24,17 @@ Movements:
 - **Fingers:** MCP, PIP and DIP.
 - **Hand test:** 10 holds that cover every finger and thumb joint.
 
+## New in records-v5 to records-v11
+
+- **Visits (v5):** Stop and Start keep one visit. A save that fails is kept and tried again ("Couldn't save. Try again."). Deleting a joint no longer marks a finished visit "Not finished".
+- **Name (v6):** madaLense. Its wordmark is in the top bar and on sign-in, and its mark is the tab icon.
+- **Shoulder flexion (v7):** negative when the arm goes behind the body, positive forward.
+- **Elbow (v8):** "Keep your elbow at your side" shows when the upper arm moves 30° from where it was at the start. The hold pauses, then restarts.
+- **Shoulder adduction/abduction (v8):** the start is shown as measured: about 0° with the arm at the side, negative across the body. A start up to 15° isn't marked limited.
+- **Shoulder rotation (v9):** an elbow or wrist the model scores 0.3 or more counts as seen, since the arm points at the camera. The facing is remembered while the nose can't be told.
+- **Hand test (v10):** left hand before right, with Both hands, Left only or Right only. It starts on Both hands.
+- **Wrist, forearm, thumb and fingers (v11):** the hand may be missing for 1.5 s before a hold restarts. The arms keep 0.5 s, and a wrong position still restarts after 0.5 s.
+
 ## New in records-v4
 
 - **Visits:** each joint is saved as soon as it's finished. A visit left early is labelled "Not finished".
@@ -73,7 +84,7 @@ Open http://localhost:5173 and allow the camera. The models are downloaded on fi
 - `npm run lint` and `npx tsc -b`.
 - `tools/run-harness.sh`: accuracy on labeled photos and videos (see `PLAN.md`). Test data goes in `testdata/`, which is never committed.
 
-Every push to `main` runs the tests, builds and deploys to GitHub Pages. Tags (`elbow-v1` … `records-v4`) mark each live version.
+Every push to `main` runs the tests, builds and deploys to GitHub Pages. Tags (`elbow-v1` … `records-v11`) mark each live version.
 
 ## Models
 

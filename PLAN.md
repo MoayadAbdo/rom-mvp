@@ -604,3 +604,27 @@ Don't propose these again without new evidence. The code for most is on local `a
 - A real goniometer comparison.
 - Arabic.
 - Real sign-in.
+
+## records-v5 to records-v11 (2026-12-22 to 2026-12-23)
+
+Each change was approved on its own before it was built. Tests: 356.
+
+| Release | Commit | What changed | Checked on |
+|---|---|---|---|
+| v5 | 7109e79 | One visit across Stop and Start; a failed save is kept and tried again; deleting a joint no longer marks a finished visit "Not finished" | Headless Chrome, before and after |
+| v6 | f887ce0 | madaLense wordmark (logo A-02) in the top bar and on sign-in, the mark as the tab icon, the tab name | — |
+| v7 | f8b4967 | Shoulder flexion negative behind the body (facing-signed); NaN when the facing can't be told | Unit tests |
+| v8 | 4ad9e53, 5fbc80d | Elbow: a blocking "Keep your elbow at your side" at 30° from each arm's start hold (passes again under 25°). Abduction: the start as measured, the 8.9° at-side lean (563 COCO arms) faded out by 90°, negative across the body, a 15° start tolerance | 0 false blocks on 14 still arm-down clips and Penn Action (0/87 still windows); the 4 straight-arm start holds still take 5.5 s |
+| v9 | 885bd65, 5688561 | Rotation: elbow and wrist seen from a 0.3 score (they point at the camera, and a dark sleeve scored under 0.5); the facing kept while the nose can't be told, changed only after the other way is seen 5 frames in a row | A live external rotation clip: 48% of its frames had no facing, none wrong |
+| v10 | 03ce43c, 9840b2f | Hand test: left before right, Both hands / Left only / Right only, starts on Both | — |
+| v11 | bf5ba73 | Wrist, forearm, thumb and fingers: the hand may be unseen 1.5 s before a hold restarts (`HAND_UNSEEN_GAP_MS`); arms keep 0.5 s; a wrong position still restarts after 0.5 s (`badGapMs`) | See below |
+
+### Upright wrist felt worse (records-v11)
+
+The owner said the upright wrist felt worse than before, as if it had a bug.
+
+- The four Dec 3 upright wrist screen recordings were cut to the camera picture, flipped back, and played as a fake camera in headless Chrome (12–15 fps, as on the owner's Mac). They went through a621370 (before records-v4) and 9840b2f.
+- Both versions read the angle and passed the position checks on exactly the same frames, on all four runs. The hand model, the hand matching, the wrist rules and the camera request hadn't changed.
+- The one difference was the hold's unseen gap. 15 frames was about 1 s at the wrist's 12–15 fps; records-v4 made it 0.5 s. On one run a hold at 93% restarted when the hand came back 1.4 s later. With 1.5 s it finishes, and 1 s wasn't enough there.
+- At a steady 14 fps the gap changed the outcome on only one of the four runs, so it isn't the whole story.
+- The main limit is in every version: the hand is lost. The angle couldn't be read in 58–94% of frames. The body points were always seen; the hand's wrist point wasn't (no hand kept, or a score of about 0.36 against the 0.5 needed). The clips have the app's lines drawn over the hand, and the 3D guide covered the right arm, so real numbers will be better. Working on this needs a clean camera recording.
