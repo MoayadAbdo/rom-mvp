@@ -53,7 +53,7 @@ export function HandCompareApp({ onHome }: Props) {
   const rtm = useHandModel(body !== null, 'rtm')
   const mp = useHandModel(rtm.hand !== null, 'mp', secondHandModel)
   const tests = [useHandTest(), useHandTest()]
-  const [hands, setHands] = useState<HandsChoice>('right')
+  const [hands, setHands] = useState<HandsChoice>('both')
   const [lines, setLines] = useState<[string | null, string | null]>([null, null])
   const [fixes, setFixes] = useState<[string | null, string | null]>([null, null])
   const lastShown = useRef(0)

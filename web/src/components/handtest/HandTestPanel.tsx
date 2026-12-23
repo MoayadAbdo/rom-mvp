@@ -18,7 +18,7 @@ interface Props {
 
 /** The hand test's side panel: the setup, then each step with its hold, then the results. */
 export function HandTestPanel({ state, step, hand, onBegin, onSkip, onRestart }: Props) {
-  const [hands, setHands] = useState<HandsChoice>('right')
+  const [hands, setHands] = useState<HandsChoice>('both')
   if (state.phase === 'results') return <aside className="panel wide"><HandResults results={state.results} onRestart={onRestart} /></aside>
   if (step && hand) {
     const done = state.phase === 'done-step'
