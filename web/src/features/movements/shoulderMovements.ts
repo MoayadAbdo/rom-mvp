@@ -68,6 +68,14 @@ const upperArmChain = (side: Side) => {
 const RAISE_LIMITS = { maxStart: 45, minChange: 60, minEndAlone: 90 }
 const ROTATION_LIMITS = { maxStart: 30, minChange: 30, minEndAlone: 45 }
 
+/**
+ * With the upper arm pointing at the camera the model is often unsure of the elbow (and the wrist)
+ * though it puts them in the right place: in a dark sleeve the elbow scored a median 0.43–0.47, so a
+ * 0.5 limit kept 3–26% of frames. At 0.3 those false "Show your whole arm" went 100/100/169 → 1/0/0;
+ * on Panoptic, frames really out of view let through rose 1.2% → 1.8%.
+ */
+const rotationLowerLimits = (side: Side) => ({ [SHOULDER_POINTS[side].elbow]: 0.3, [ARM[side].wrist]: 0.3 })
+
 const common = { measured: shoulderChain, required: shoulderChain, headroom: false }
 
 // Normal adult ranges: American Academy of Orthopaedic Surgeons; the same values as the
@@ -143,6 +151,7 @@ export const SHOULDER_MOVEMENTS: Record<ShoulderId, MovementSpec> = {
     view: 'side',
     angle: shoulderExternalRotation2D,
     needsFacing: true,
+    lowerLimits: rotationLowerLimits,
     positions: [ARM_OUT],
     start: FOREARM_FORWARD,
     end: {
@@ -162,6 +171,7 @@ export const SHOULDER_MOVEMENTS: Record<ShoulderId, MovementSpec> = {
     view: 'side',
     angle: shoulderInternalRotation2D,
     needsFacing: true,
+    lowerLimits: rotationLowerLimits,
     positions: [ARM_OUT],
     start: FOREARM_FORWARD,
     end: {

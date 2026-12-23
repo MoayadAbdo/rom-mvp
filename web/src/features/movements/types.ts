@@ -85,6 +85,8 @@ export interface MovementSpec {
   measured(side: Side): number[]
   /** Points that must be seen and inside the picture. */
   required(side: Side): number[]
+  /** A lower score limit for some required landmarks (by landmark number), where the model is often unsure but right. */
+  lowerLimits?(side: Side): Partial<Record<number, number>>
   /** Needs space above the head for a raised arm. */
   headroom: boolean
   /** The angle's direction depends on which way the person faces, told from the nose. */

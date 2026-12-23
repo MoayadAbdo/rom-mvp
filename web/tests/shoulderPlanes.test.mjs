@@ -166,3 +166,20 @@ test('adduction/abduction works with the back to the camera too (out = away from
   // An arm raised across the body above the shoulder is not over the head: not counted.
   close(shoulderAdductionAbduction2D(front(-100), 'left', ASPECT), 0, 0)
 })
+
+test('rotation accepts an unsure elbow and wrist (score 0.3 up); other movements keep 0.5', () => {
+  const unsure = () => {
+    const p = sideOn({ arm: 90, forearm: 180 })
+    p[14] = { ...p[14], visibility: 0.42 }
+    p[16] = { ...p[16], visibility: 0.42 }
+    return p
+  }
+  const hidden = (spec) => movementChecks(unsure(), spec, 'right', ASPECT).some((c) => !c.ok && /whole arm/i.test(c.label + ' ' + (c.fix ?? '')))
+  assert.equal(hidden(MOVEMENTS['shoulder-external-rotation']), false)
+  assert.equal(hidden(MOVEMENTS['shoulder-internal-rotation']), false)
+  assert.equal(hidden(MOVEMENTS['shoulder-flexion']), true)
+  // Under 0.3 is still not seen, even for rotation.
+  const gone = sideOn({ arm: 90, forearm: 180 })
+  gone[14] = { ...gone[14], visibility: 0.2 }
+  assert.equal(movementChecks(gone, MOVEMENTS['shoulder-external-rotation'], 'right', ASPECT).some((c) => !c.ok && /whole arm/i.test(c.label + ' ' + (c.fix ?? ''))), true)
+})

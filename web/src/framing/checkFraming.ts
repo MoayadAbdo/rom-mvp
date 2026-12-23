@@ -11,6 +11,8 @@ export interface FramingRule {
   maxSize: number
   /** Keep-out border, as a fraction of the picture. */
   margin: number
+  /** A lower score limit for some landmarks, by landmark number; the rest use MIN_VISIBILITY. */
+  lowerLimits?: Partial<Record<number, number>>
 }
 
 export const FRAMING_MESSAGES = {
@@ -33,7 +35,8 @@ export function checkFraming(
   if (!image) return [FRAMING_MESSAGES.noPerson]
 
   const points = rule.required.map((i) => image[i])
-  if (points.some((p) => !p || p.visibility < MIN_VISIBILITY)) {
+  const limit = (i: number) => rule.lowerLimits?.[i] ?? MIN_VISIBILITY
+  if (rule.required.some((i) => !image[i] || image[i].visibility < limit(i))) {
     return [FRAMING_MESSAGES.hidden]
   }
   if (points.some((p) => !isInside(p, rule.margin))) {

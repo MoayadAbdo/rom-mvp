@@ -52,6 +52,10 @@ export const STEP_INTO_VIEW = 'Step into view of the camera'
  * gives the hand as many pixels as the FreiHAND pictures the finger readings were tested on.
  */
 function framingRule(spec: MovementSpec, side: Side): FramingRule {
+  return { ...baseFramingRule(spec, side), lowerLimits: spec.lowerLimits?.(side) }
+}
+
+function baseFramingRule(spec: MovementSpec, side: Side): FramingRule {
   const required = spec.required(side)
   if (spec.view === 'end-on') return { required, sizeRef: [HAND.indexKnuckle, HAND.littleKnuckle], minSize: 0.06, maxSize: 0.35, margin: 0 }
   if (spec.view === 'fingers') return { required, sizeRef: [HAND.wrist, HAND.middleKnuckle], minSize: 0.12, maxSize: 0.4, margin: 0 }
