@@ -47,7 +47,7 @@ interface Props {
 
 /** The hand test's results: TAM, flexion and extension for each finger and the thumb, on a hand. */
 export function HandResults({ results, onRestart }: Props) {
-  const hands = (['right', 'left'] as Side[]).filter((h) => results[h])
+  const hands = (['left', 'right'] as Side[]).filter((h) => results[h])
   const [tab, setTab] = useState<Tab>('tam')
   const [hand, setHand] = useState<Side>(hands[0] ?? 'right')
   const readings = results[hand]
