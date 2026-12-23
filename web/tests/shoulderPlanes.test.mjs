@@ -183,3 +183,16 @@ test('rotation accepts an unsure elbow and wrist (score 0.3 up); other movements
   gone[14] = { ...gone[14], visibility: 0.2 }
   assert.equal(movementChecks(gone, MOVEMENTS['shoulder-external-rotation'], 'right', ASPECT).some((c) => !c.ok && /whole arm/i.test(c.label + ' ' + (c.fix ?? ''))), true)
 })
+
+test('rotation uses a remembered facing when the nose is hidden; the check passes with it', () => {
+  const p = sideOn({ arm: 90, forearm: 180, nose: false })
+  assert.ok(Number.isNaN(shoulderExternalRotation2D(p, 'right', ASPECT)), 'no facing, no angle')
+  close(shoulderExternalRotation2D(p, 'right', ASPECT, 1), 90)
+  close(shoulderInternalRotation2D(sideOn({ arm: 90, forearm: 20, nose: false }), 'right', ASPECT, 1), 70)
+  const facingOk = (facing) => movementChecks(p, MOVEMENTS['shoulder-external-rotation'], 'right', ASPECT, {}, null, facing).find((c) => c.id === 'facing').ok
+  assert.equal(facingOk(undefined), false)
+  assert.equal(facingOk(1), true)
+  assert.equal(facingOk(null), false)
+  assert.equal(MOVEMENTS['shoulder-external-rotation'].remembersFacing, true)
+  assert.equal(MOVEMENTS['shoulder-flexion'].remembersFacing, undefined, 'flexion still reads the nose each frame')
+})

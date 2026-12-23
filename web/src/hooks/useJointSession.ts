@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ANGLE_UI_INTERVAL_MS, MIN_VISIBILITY } from '../config'
+import { FacingMemory } from '../features/body/facingMemory'
+import { facingSign } from '../features/body/nearSide'
 import { pickSide, type SideChoice } from '../features/body/pickSide'
 import type { Side } from '../features/body/side'
 import { ElbowAtSide, startHoldOf } from '../features/elbow/elbowAtSide'
@@ -52,11 +54,13 @@ export function useJointSession(spec: MovementSpec, choice: SideChoice, session:
   const frames = useRef(0)
   const straightArm = useRef(new StraightArm())
   const elbowAtSide = useRef(new ElbowAtSide())
+  const facingMemory = useRef(new FacingMemory())
 
   useEffect(() => {
     smoother.current.reset()
     straightArm.current.reset()
     elbowAtSide.current.reset()
+    facingMemory.current.reset()
   }, [choice, spec])
 
   const handleFrame = useCallback((frame: PoseFrame | null, aspect: number, timeMs: number, camera: Camera = {}) => {
@@ -64,14 +68,20 @@ export function useJointSession(spec: MovementSpec, choice: SideChoice, session:
     frames.current += 1
     if (frame) {
       const next = pickSide(frame.image, choiceRef.current, side.current, aspect)
-      if (next !== side.current) smoother.current.reset()
+      if (next !== side.current) {
+        smoother.current.reset()
+        facingMemory.current.reset()
+      }
       side.current = next
     }
     const points = s.measured(side.current)
     const visibility = frame ? Math.min(...points.map((i) => frame.image[i]?.visibility ?? 0)) : 0
-    const seen = frame !== null && visibility >= MIN_VISIBILITY
+    // Each point against its own limit: some movements accept a lower score for points the model is unsure of.
+    const limits = s.lowerLimits?.(side.current)
+    const seen = frame !== null && points.every((i) => (frame.image[i]?.visibility ?? 0) >= (limits?.[i] ?? MIN_VISIBILITY))
+    const facing = s.remembersFacing ? facingMemory.current.update(frame ? facingSign(frame.image, aspect) : null) : undefined
     // NaN = this frame can't give the angle (e.g. the facing can't be told): same as not seen.
-    const measuredAngle = seen ? s.angle(frame.image, side.current, aspect) : NaN
+    const measuredAngle = seen ? s.angle(frame.image, side.current, aspect, facing) : NaN
     const raw2d = Number.isFinite(measuredAngle) ? measuredAngle : null
     // The steadied angle is for the screen; readings use the raw angle (no delay).
     const angle = smoother.current.update(raw2d, timeMs)
@@ -79,7 +89,7 @@ export function useJointSession(spec: MovementSpec, choice: SideChoice, session:
     if (s.checksBend && seen) straightArm.current.update(frame.image, side.current, aspect, raw2d)
     const atSide = s.checksBend && elbowAtSide.current.update(seen ? frame.image : null, side.current, aspect, startHoldOf(sessionRef.current, side.current))
     const arm = s.checksBend ? { straight: straightArm.current.lengths(side.current), angle: raw2d, atSide } : null
-    const checks = movementChecks(frame?.image ?? null, s, side.current, aspect, camera, arm)
+    const checks = movementChecks(frame?.image ?? null, s, side.current, aspect, camera, arm, facing)
 
     const elapsed = timeMs - lastUpdate.current
     if (elapsed >= ANGLE_UI_INTERVAL_MS) {

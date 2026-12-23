@@ -78,7 +78,8 @@ export interface MovementSpec {
   name: string
   view: View
   /** Angle in degrees from picture points. aspect = picture width ÷ height. */
-  angle(image: Point3D[], side: Side, aspect: number): number
+  /** `facing`, when given, is the remembered facing (see remembersFacing); otherwise the angle reads it from the nose. */
+  angle(image: Point3D[], side: Side, aspect: number, facing?: 1 | -1 | null): number
   /** The model's 3D guess of the same angle, for comparison only. */
   angle3d?(world: Point3D[], side: Side): number
   /** Points the angle is made from, also highlighted on the video (drawn in order). */
@@ -91,6 +92,8 @@ export interface MovementSpec {
   headroom: boolean
   /** The angle's direction depends on which way the person faces, told from the nose. */
   needsFacing?: boolean
+  /** Keep the last facing while the nose can't be told (features/body/facingMemory). */
+  remembersFacing?: boolean
   positions?: PositionRule[]
   /** Runs the hand model too (its points follow the body's in the picture-point list). */
   usesHand?: boolean

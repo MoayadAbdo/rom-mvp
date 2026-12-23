@@ -112,6 +112,8 @@ export function movementChecks(
   aspect: number,
   camera: Camera = {},
   arm: ArmState | null = null,
+  /** The remembered facing, for movements that keep it (undefined = read it from this frame's nose). */
+  facing?: 1 | -1 | null,
 ): Check[] {
   const framing = checkFraming(image, framingRule(spec, side), aspect)
   const has = (message: string) => framing.includes(message)
@@ -154,7 +156,7 @@ export function movementChecks(
     checks.push({
       id: 'facing',
       label: 'Face seen from the side',
-      ok: inView && image !== null && facingSign(image, aspect) !== null,
+      ok: inView && image !== null && (facing === undefined ? facingSign(image, aspect) : facing) !== null,
       fix: 'Keep your face in view, looking straight ahead',
     })
   }

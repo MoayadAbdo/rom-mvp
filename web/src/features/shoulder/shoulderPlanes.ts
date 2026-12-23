@@ -62,8 +62,8 @@ export function shoulderExtension2D(image: Point3D[], side: Side, aspect: number
  * Rotation in the 90/90 position seen from the side: arm out at shoulder height, elbow bent,
  * forearm pointing forward = 0. Positive = forearm turned up (external), negative = down (internal).
  */
-export function shoulderRotation2D(image: Point3D[], side: Side, aspect: number): number {
-  const forward = facingSign(image, aspect)
+export function shoulderRotation2D(image: Point3D[], side: Side, aspect: number, facing?: 1 | -1 | null): number {
+  const forward = facing === undefined ? facingSign(image, aspect) : facing
   if (forward === null) return NaN
   const down = vec(image[SHOULDER[side]], image[HIP[side]], aspect)
   const fromDown = signedFrom(down, vec(image[ELBOW[side]], image[WRIST[side]], aspect), forward)
@@ -72,11 +72,11 @@ export function shoulderRotation2D(image: Point3D[], side: Side, aspect: number)
   return turned - 90
 }
 
-export const shoulderExternalRotation2D = (image: Point3D[], side: Side, aspect: number) =>
-  shoulderRotation2D(image, side, aspect)
+export const shoulderExternalRotation2D = (image: Point3D[], side: Side, aspect: number, facing?: 1 | -1 | null) =>
+  shoulderRotation2D(image, side, aspect, facing)
 
-export const shoulderInternalRotation2D = (image: Point3D[], side: Side, aspect: number) =>
-  -shoulderRotation2D(image, side, aspect)
+export const shoulderInternalRotation2D = (image: Point3D[], side: Side, aspect: number, facing?: 1 | -1 | null) =>
+  -shoulderRotation2D(image, side, aspect, facing)
 
 /**
  * Is the arm out to the side at shoulder height, pointing at the camera? Seen from the side the
