@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { RomSession, SESSION_DEFAULTS } from '../build-tests/features/rom/RomSession.js'
+import { HAND_UNSEEN_GAP_MS, RomSession, SESSION_DEFAULTS } from '../build-tests/features/rom/RomSession.js'
 
 /** Seconds to get into the pose before a hold counts. */
 const SETTLE = SESSION_DEFAULTS.settleMs / 1000
@@ -220,6 +220,54 @@ test('the unseen gap is timed: 0.4 s is bridged and 0.6 s restarts the hold, at 
       assert.equal(play(s, gap, null).holdProgress > 0, bridged, `${fps} fps, ${gap} s unseen`)
     }
   }
+})
+
+/** Frames at a steady rate for one session; returns the last state. */
+function player(fps) {
+  let t = 0
+  return (session, seconds, angle, ok = true) => {
+    let state = session.state()
+    for (let i = 0; i < Math.round(seconds * fps); i++) {
+      t += 1000 / fps
+      state = session.update(angle, ok, t)
+    }
+    return state
+  }
+}
+
+test('hand movements: the hand may go unseen for 1.5 s, at 15 and 30 fps', () => {
+  assert.equal(HAND_UNSEEN_GAP_MS, 1500)
+  for (const fps of [15, 30]) {
+    for (const [gap, bridged] of [[1.2, true], [1.7, false]]) {
+      const play = player(fps)
+      const s = new RomSession({ unseenGapMs: HAND_UNSEEN_GAP_MS })
+      s.begin(['left'], ELBOW)
+      play(s, 1.2, 0)
+      assert.ok(play(s, SETTLE + 1.5, 0).holdProgress > 0.3)
+      assert.equal(play(s, gap, null).holdProgress > 0, bridged, `${fps} fps, ${gap} s unseen`)
+    }
+  }
+})
+
+test('hand movements: a wrong position still restarts the hold after 0.5 s', () => {
+  assert.equal(SESSION_DEFAULTS.badGapMs, 500)
+  const play = player(15)
+  const s = new RomSession({ unseenGapMs: HAND_UNSEEN_GAP_MS })
+  s.begin(['left'], ELBOW)
+  play(s, 1.2, 0)
+  assert.ok(play(s, SETTLE + 1.5, 0).holdProgress > 0.3)
+  assert.equal(play(s, 0.8, 0, false).holdProgress, 0)
+})
+
+test('hand movements: the hand back after 1.2 s finishes the hold with its reading', () => {
+  const play = player(15)
+  const s = new RomSession({ unseenGapMs: HAND_UNSEEN_GAP_MS })
+  s.begin(['left'], ELBOW)
+  play(s, 1.2, 0)
+  play(s, SETTLE + 2.5, 0)
+  play(s, 1.2, null)
+  assert.equal(play(s, 1, 0).phase, 'celebrate')
+  assert.equal(s.state().results.left.start, 0)
 })
 
 test('a frame or two just outside the zone does not restart; really leaving it does', () => {

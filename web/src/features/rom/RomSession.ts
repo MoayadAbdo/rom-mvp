@@ -58,8 +58,10 @@ export interface SessionOptions {
   switchMs: number
   /** The reading is the best position held at least this long within the hold. */
   sustainMs: number
-  /** How long the arm may go unseen before the hold restarts; shorter gaps are skipped. Timed, so it is the same at any frame rate. */
+  /** How long the arm (or hand) may go unseen before the hold restarts; shorter gaps are skipped. Timed, so it is the same at any frame rate. */
   unseenGapMs: number
+  /** How long the position may be wrong, or the pose out of its zone, before the hold restarts. */
+  badGapMs: number
   /** 'new' = DIGITS-style zone hold with a quality vote; 'old' = ±3°, any bad frame restarts. */
   holds: 'new' | 'old'
 }
@@ -76,8 +78,17 @@ export const SESSION_DEFAULTS: SessionOptions = {
   // (tools/compare_holds.mjs).
   sustainMs: 1500,
   unseenGapMs: 500,
+  badGapMs: 500,
   holds: 'new',
 }
+
+/**
+ * The hand model loses the hand for a moment more often than the body model loses the arm, and the
+ * hand movements run two models a frame (12–15 fps, 30 for the arm), so the 15-frame gap they had
+ * until records-v4 was about 1 s. At 0.5 s, a hold at 93% restarted when the hand came back 1.4 s
+ * later on a replayed upright wrist clip; at 1.5 s it finished (tools in rom-mvp-diag-data/wrist-upright).
+ */
+export const HAND_UNSEEN_GAP_MS = 1500
 
 const emptyResults = (): Record<Side, ArmResult> => ({
   left: { start: null, end: null },
@@ -189,7 +200,8 @@ export class RomSession {
     if (!settled) return this.hold.update(null, timeMs, best)
     if (!ok || !zoneOk || angle === null) {
       this.goodAt ??= timeMs
-      if (timeMs - this.goodAt > this.options.unseenGapMs) return this.hold.update(null, timeMs, best)
+      const allowed = angle === null ? this.options.unseenGapMs : this.options.badGapMs
+      if (timeMs - this.goodAt > allowed) return this.hold.update(null, timeMs, best)
       return { progress: this.progress, held: null }
     }
     this.goodAt = timeMs

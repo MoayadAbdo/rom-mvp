@@ -28,6 +28,7 @@ import { AccuracyPanel } from './components/check/AccuracyPanel'
 import { useJointSession } from './hooks/useJointSession'
 import { usePlanSteps, type MeasurePlan } from './hooks/usePlanSteps'
 import { usePoseLoop } from './hooks/usePoseLoop'
+import { HAND_UNSEEN_GAP_MS } from './features/rom/RomSession'
 import { usePoseTracker } from './hooks/usePoseTracker'
 import { useRomSession } from './hooks/useRomSession'
 import { useVoice } from './hooks/useVoice'
@@ -69,7 +70,7 @@ export default function App({ joint, onHome, plan }: Props) {
   const { hand, finder: handFinder, error: handError, retry: retryHand } = useHandModel(spec.usesHand === true, handEngine(location.search, spec.view === 'fingers' ? 'fingers' : 'wrist'))
   const withHand = useMemo(() => (body && hand ? new WithHand(body, hand, handFinder ?? undefined) : null), [body, hand, handFinder])
   const tracker = spec.usesHand ? withHand : body
-  const rom = useRomSession({ holds: test.holds })
+  const rom = useRomSession({ holds: test.holds, ...(spec.usesHand ? { unseenGapMs: HAND_UNSEEN_GAP_MS } : {}) })
   const s = rom.state
   const measuring = s.phase !== 'intro' && s.phase !== 'results'
   const sideChoice: SideChoice = measuring && s.arm ? s.arm : 'auto'
