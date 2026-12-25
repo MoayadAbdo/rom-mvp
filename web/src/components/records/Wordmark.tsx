@@ -1,8 +1,20 @@
-/** The app's name, madaLense: the L is a joint, two bones bending at a pivot. Drawn in the text colour. */
+/**
+ * The app's name, madaLense, with the goniometer mark (logo E-03, "Scale"): the goniometer's two arms
+ * with its scale ticks between them. Drawn in the text colour; the name is set in Outfit 500.
+ */
 export function Wordmark({ className = 'brand-wordmark' }: { className?: string }) {
   return (
-    <svg className={className} viewBox="-40 130 3010.2 510" role="img" aria-label="madaLense">
-      <path d="M26,300 V600 M26,414 A88,88 0 0 1 202,414 V600 M202,414 A88,88 0 0 1 378,414 V600" fill="none" stroke="currentColor" strokeWidth="52" strokeLinejoin="miter" /><circle cx="594" cy="450" r="124" fill="none" stroke="currentColor" strokeWidth="52" /><path d="M718,300 V600" fill="none" stroke="currentColor" strokeWidth="52" strokeLinejoin="miter" /><circle cx="934" cy="450" r="124" fill="none" stroke="currentColor" strokeWidth="52" /><path d="M1058,170 V600" fill="none" stroke="currentColor" strokeWidth="52" strokeLinejoin="miter" /><circle cx="1274" cy="450" r="124" fill="none" stroke="currentColor" strokeWidth="52" /><path d="M1398,300 V600" fill="none" stroke="currentColor" strokeWidth="52" strokeLinejoin="miter" /><path d="M1522,170 V554" fill="none" stroke="currentColor" strokeWidth="52" strokeLinejoin="miter" /><path d="M1522,554 L1719.3,482.2" fill="none" stroke="currentColor" strokeWidth="52" strokeLinejoin="miter" /><circle cx="1522" cy="554" r="46" fill="currentColor" /><path d="M1794.2,450 H2066 M2040.4,471.5 A124,124 0 1 0 2013.2,529.7" fill="none" stroke="currentColor" strokeWidth="52" strokeLinejoin="miter" /><path d="M2134.2,300 V600 M2134.2,414 A88,88 0 0 1 2310.2,414 V600" fill="none" stroke="currentColor" strokeWidth="52" strokeLinejoin="miter" /><path d="M2560.4,358.9 A84,62 0 0 0 2402.2,388 A84,62 0 0 0 2486.2,450 A84,62 0 0 1 2570.2,512 A84,62 0 0 1 2412.1,541.1" fill="none" stroke="currentColor" strokeWidth="52" strokeLinejoin="miter" /><path d="M2656.2,450 H2928 M2902.4,471.5 A124,124 0 1 0 2875.2,529.7" fill="none" stroke="currentColor" strokeWidth="52" strokeLinejoin="miter" />
+    <svg className={className} viewBox="0 0 2105.6 460" role="img" aria-label="madaLense">
+      <g transform="translate(6.7 27.9) scale(0.42123)" stroke="currentColor" strokeLinecap="round">
+        <line x1="220" y1="790" x2="880" y2="790" strokeWidth="92" />
+        <line x1="220" y1="790" x2="445.7" y2="169.8" strokeWidth="92" />
+        <line x1="735" y1="627.6" x2="849.5" y2="591.5" strokeWidth="56" />
+        <line x1="662.3" y1="480.3" x2="760.6" y2="411.4" strokeWidth="56" />
+        <line x1="548.7" y1="361.6" x2="621.8" y2="266.4" strokeWidth="56" />
+      </g>
+      <text x="478.5" y="380" fontFamily="Outfit, sans-serif" fontWeight="500" fontSize="300" fill="currentColor">
+        madaLense
+      </text>
     </svg>
   )
 }
