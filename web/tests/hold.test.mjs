@@ -65,3 +65,24 @@ test('rest zero: the resting reading becomes 0°, fading to no change at 90°', 
   assert.equal(fromRest(40, null), 40)
   assert.equal(fromRest(40, 25), 40, 'not a resting lean')
 })
+
+test('zone hold: a pause stops the clock and keeps the progress; the stopped time does not count', () => {
+  const h = new ZoneHold(1000, 500)
+  h.update(0, 0, 'nearZero')
+  assert.equal(h.update(0, 400, 'nearZero').progress, 0.4)
+  assert.equal(h.pause(500).progress, 0.5)
+  assert.equal(h.pause(1500).progress, 0.5, 'still 0.5 a second later')
+  assert.equal(h.update(0, 1600, 'nearZero').progress, 0.5)
+  assert.ok(Math.abs(h.update(0, 2000, 'nearZero').progress - 0.9) < 1e-9, '0.5 s before the pause + 0.4 s after')
+  assert.equal(h.update(0, 2100, 'nearZero').held, 0, 'done after 1 s of counted time')
+})
+
+test('zone hold: a pause before the hold starts stays at 0, and reset clears a pause', () => {
+  const h = new ZoneHold(1000, 500)
+  assert.equal(h.pause(100).progress, 0)
+  h.update(0, 200, 'nearZero')
+  h.pause(500)
+  h.reset()
+  h.update(0, 900, 'nearZero')
+  assert.equal(h.update(0, 1400, 'nearZero').progress, 0.5)
+})

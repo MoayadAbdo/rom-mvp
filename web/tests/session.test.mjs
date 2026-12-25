@@ -270,6 +270,38 @@ test('hand movements: the hand back after 1.2 s finishes the hold with its readi
   assert.equal(s.state().results.left.start, 0)
 })
 
+test('hand movements: Start with no hand in view stays in "Get into position"', () => {
+  for (const fps of [15, 30]) {
+    const play = player(fps)
+    const s = new RomSession({ unseenGapMs: HAND_UNSEEN_GAP_MS })
+    s.begin(['left'], ELBOW)
+    const st = play(s, 1.4, null, false)
+    assert.equal(st.phase, 'setup', `${fps} fps`)
+    assert.equal(st.holdProgress, 0, `${fps} fps`)
+  }
+})
+
+test('setup: frames without the hand wait, and only seen time counts toward the 1 s', () => {
+  const play = player(15)
+  const s = new RomSession({ unseenGapMs: HAND_UNSEEN_GAP_MS })
+  s.begin(['left'], ELBOW)
+  const before = play(s, 0.6, 0).holdProgress
+  const during = play(s, 1, null, false)
+  assert.equal(during.phase, 'setup', 'seen 0.6 s, unseen 1 s: not yet')
+  assert.ok(Math.abs(during.holdProgress - before) < 0.08, `kept ${before} → ${during.holdProgress}`)
+  assert.equal(play(s, 0.3, 0).phase, 'setup', 'seen 0.9 s in all: not yet')
+  assert.equal(play(s, 0.2, 0).phase, 'step', 'seen over 1 s: done')
+})
+
+test('setup: the hand unseen for longer than its gap starts the 1 s again', () => {
+  const play = player(15)
+  const s = new RomSession({ unseenGapMs: HAND_UNSEEN_GAP_MS })
+  s.begin(['left'], ELBOW)
+  play(s, 0.6, 0)
+  assert.equal(play(s, 1.7, null, false).holdProgress, 0)
+  assert.equal(play(s, 0.6, 0).phase, 'setup', 'counting from 0 again')
+})
+
 test('a frame or two just outside the zone does not restart; really leaving it does', () => {
   const s = new RomSession()
   s.begin(['left'], ELBOW)

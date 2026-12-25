@@ -50,6 +50,8 @@ function moving(samples: Sample[], now: number): boolean {
 export class ZoneHold {
   private start: number | null = null
   private samples: Sample[] = []
+  /** When the clock was stopped by a frame that told nothing (null: running). */
+  private pausedAt: number | null = null
 
   constructor(
     private readonly holdMs = 3000,
@@ -63,6 +65,11 @@ export class ZoneHold {
       return { progress: 0, held: null }
     }
     if (this.start === null) this.start = timeMs
+    if (this.pausedAt !== null) {
+      // The stopped time doesn't count toward the hold.
+      this.start += timeMs - this.pausedAt
+      this.pausedAt = null
+    }
     this.samples.push({ t: timeMs, angle })
     const elapsed = timeMs - this.start
     const progress = Math.min(1, elapsed / this.holdMs)
@@ -73,8 +80,16 @@ export class ZoneHold {
     return { progress: 1, held }
   }
 
+  /** A frame that tells nothing (the arm or hand not seen): the clock stops and the progress stays. */
+  pause(timeMs: number): { progress: number; held: null } {
+    if (this.start === null) return { progress: 0, held: null }
+    this.pausedAt ??= timeMs
+    return { progress: Math.min(1, (this.pausedAt - this.start) / this.holdMs), held: null }
+  }
+
   reset(): void {
     this.start = null
     this.samples = []
+    this.pausedAt = null
   }
 }

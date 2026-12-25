@@ -172,7 +172,10 @@ export class RomSession {
     const ok = o.holds === 'old' ? positionOk : voted
 
     if (this.phase === 'setup') {
-      const r = this.setupHold.update(ok ? 0 : null, timeMs, 'nearZero')
+      // A frame where the arm or hand isn't seen tells nothing about the position: it doesn't count
+      // toward the 1 s, it only waits (with the hand's 1.5 s gap, unseen frames alone filled it).
+      const waits = o.holds === 'new' && angle === null && !lost
+      const r = waits ? this.setupHold.pause(timeMs) : this.setupHold.update(ok ? 0 : null, timeMs, 'nearZero')
       this.progress = r.progress
       if (r.held !== null) this.enter('step')
     } else if (this.phase === 'step') {
